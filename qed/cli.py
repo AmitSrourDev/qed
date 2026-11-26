@@ -1,0 +1,142 @@
+"""Command line: `qed` (TUI), `qed check`, `qed translate`, `qed eval`, `qed tutor`."""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+from .lang.parser import parse_document
+from .lang.pretty import pretty_goal
+from .lang.translate import translate_document
+
+ROOT = Path(__file__).resolve().parents[1]
+TUTOR = ROOT / "tutor" / "tutor.qed"
+
+C = {"ok": "32", "done": "1;32", "error": "31", "warn": "33", "false": "35", "info": "36",
+     "pending": "33", "blocked": "2", "dim": "2", "bold": "1"}
+
+
+def color(text: str, key: str, enabled: bool) -> str:
+    return f"\033[{C[key]}m{text}\033[0m" if enabled and text else text
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    from .engine.repl import LeanRepl, ReplError
+    from .engine.session import Session
+
+    text = Path(args.file).read_text() if args.file != "-" else sys.stdin.read()
+    tty = sys.stdout.isatty() and not args.no_color
+    repl = LeanRepl()
+    try:
+        repl.start()
+    except ReplError as e:
+        print(f"qed: {e}", file=sys.stderr)
+        return 2
+    report = Session(repl).check(text)
+    lines = text.splitlines()
+    width = min(max((len(l) for l in lines), default=20) + 2, 64)
+    print(color(f"qed check {args.file}   (Lean ready in {repl.startup_seconds:.1f}s)", "dim", tty))
+    for i, src in enumerate(lines):
+        res = report.results.get(i)
+        num = color(f"{i + 1:4} │", "dim", tty)
+        if res is None:
+            if src.strip():
+                print(f"{num} {color(src, 'dim', tty) if src.lstrip().startswith('#') else src}")
+            continue
+        pad = " " * max(2, width - len(src))
+        print(f"{num} {src}{pad}{color(res.inline, res.status, tty)}")
+        if res.status == "error" and res.detail and res.detail not in res.inline:
+            print(f"      {color('→ ' + res.detail, 'error', tty)}")
+        if args.raw and res.raw:
+            for raw_line in res.raw.splitlines()[:8]:
+                print(f"      {color('lean: ' + raw_line, 'dim', tty)}")
+        if args.goals and res.goals is not None:
+            show_goals(res.goals, tty, args.ascii)
+    counts = report.counts()
+    summary = "  ".join(f"{sym} {counts[k]}" for k, sym in
+                        (("ok", "✔"), ("done", "∎"), ("false", "✗false"), ("warn", "⚠"), ("error", "✘"))
+                        if counts.get(k))
+    print(color("─" * 40, "dim", tty))
+    print(f"{summary}   {color(f'({report.elapsed:.1f}s)', 'dim', tty)}")
+    repl.close()
+    return 1 if counts.get("error") else 0
+
+
+def show_goals(goals: list[str], tty: bool, ascii: bool) -> None:
+    from .engine.insights import classify
+
+    if not goals:
+        print(color("        no goals left", "dim", tty))
+        return
+    for g in goals[:1]:
+        hyps, target = pretty_goal(g, ascii)
+        for h in hyps:
+            print(color(f"        {h}", "dim", tty))
+        print(color(f"        ⊢ {target}", "info", tty) + color(f"     ({classify(g).move})", "dim", tty))
+    if len(goals) > 1:
+        print(color(f"        (+{len(goals) - 1} more goal{'s' if len(goals) > 2 else ''})", "dim", tty))
+
+
+def cmd_translate(args: argparse.Namespace) -> int:
+    text = Path(args.file).read_text() if args.file != "-" else sys.stdin.read()
+    print(translate_document(parse_document(text)))
+    return 0
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".qed", delete=False) as f:
+        f.write(" ".join(args.expr) + "\n")
+    ns = argparse.Namespace(file=f.name, raw=args.raw, goals=False, ascii=False, no_color=False)
+    return cmd_check(ns)
+
+
+def cmd_tui(args: argparse.Namespace) -> int:
+    from .tui.app import run
+
+    path = Path(args.file) if args.file else Path("scratch.qed")
+    return run(path)
+
+
+def cmd_tutor(args: argparse.Namespace) -> int:
+    from .tui.app import run
+
+    target = Path.home() / ".qed" / "tutor.qed"
+    target.parent.mkdir(exist_ok=True)
+    if args.reset or not target.exists():
+        shutil.copy(TUTOR, target)
+    return run(target)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    commands = {"check", "translate", "eval", "tutor"}
+    if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
+        argv = ["edit", *argv]
+    p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("edit", help="open the interactive editor (default)")
+    e.add_argument("file", nargs="?")
+    e.set_defaults(fn=cmd_tui)
+    c = sub.add_parser("check", help="check a .qed file and print results")
+    c.add_argument("file")
+    c.add_argument("--goals", action="store_true", help="show the goal after every proof step")
+    c.add_argument("--raw", action="store_true", help="also show Lean's own error text")
+    c.add_argument("--ascii", action="store_true", help="show goals in ASCII qed spelling")
+    c.add_argument("--no-color", action="store_true")
+    c.set_defaults(fn=cmd_check)
+    t = sub.add_parser("translate", help="print the Lean 4 that a .qed file becomes")
+    t.add_argument("file")
+    t.set_defaults(fn=cmd_translate)
+    v = sub.add_parser("eval", help="evaluate one line, e.g.  qed eval '2^10 > 1000'")
+    v.add_argument("expr", nargs="+")
+    v.add_argument("--raw", action="store_true")
+    v.set_defaults(fn=cmd_eval)
+    tu = sub.add_parser("tutor", help="interactive lessons (like vimtutor)")
+    tu.add_argument("--reset", action="store_true", help="start the lessons over")
+    tu.set_defaults(fn=cmd_tutor)
+    args = p.parse_args(argv)
+    return args.fn(args)

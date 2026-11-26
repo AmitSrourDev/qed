@@ -1,0 +1,436 @@
+"""Parser: expressions (Pratt) and documents (indentation-based lines).
+
+Document shape:
+
+    let a := 5                     # definition
+    f(x) := x^2 + 1                # function definition
+    2 + 3*4                        # evaluate
+    claim sq: all x in R: x^2 >= 0 # start a proof
+      take x                       # proof steps (indented)
+      positivity
+    qed
+"""
+
+from __future__ import annotations
+
+import re
+
+from . import ast as A
+from .lexer import QedSyntaxError, Token, tokenize
+
+# Binding powers (higher binds tighter).
+INFIX = {
+    "<=>": 10, "=>": 20, "->": 20,
+    "or": 30, "||": 30,
+    "and": 40, "&&": 40,
+    "==": 50, "=": 50, "!=": 50, "<": 50, "<=": 50, ">": 50, ">=": 50,
+    "in": 50, "notin": 50, "sub": 50, "dvd": 50,
+    "+": 60, "-": 60, "cup": 60,
+    "*": 70, "/": 70, "mod": 70, "cap": 70,
+    "^": 85,
+}
+RIGHT_ASSOC = {"=>", "->", "^", "and", "&&", "or", "||"}
+CANON = {"||": "or", "&&": "and", "->": "=>", "=": "=="}
+NOT_BP, NEG_BP, APP_BP, POSTFIX_BP = 45, 75, 80, 90
+
+# Words that apply to one operand without parentheses: `even n`, `det A`.
+PREFIX_FUNS = {
+    "even", "odd", "prime", "abs", "sqrt", "det", "trace", "rank", "transpose",
+    "injective", "surjective", "bijective", "span", "independent", "floor", "ceil", "fib",
+}
+
+KEYWORDS = {"all", "some", "sum", "in", "notin", "and", "or", "not", "sub", "cap", "cup",
+            "dvd", "mod", "by", "claim", "let", "qed"}
+
+
+class ExprParser:
+    def __init__(self, src: str):
+        self.src = src
+        self.toks = tokenize(src)
+        self.i = 0
+
+    # ── token helpers ──
+    def peek(self, k: int = 0) -> Token:
+        return self.toks[min(self.i + k, len(self.toks) - 1)]
+
+    def next(self) -> Token:
+        t = self.peek()
+        self.i += 1
+        return t
+
+    def at(self, text: str) -> bool:
+        t = self.peek()
+        return t.kind in ("op", "name") and t.text == text
+
+    def expect(self, text: str) -> Token:
+        if not self.at(text):
+            t = self.peek()
+            got = repr(t.text) if t.kind != "end" else "end of line"
+            raise QedSyntaxError(f"expected {text!r} but found {got}", t.col)
+        return self.next()
+
+    def done(self) -> bool:
+        return self.peek().kind == "end"
+
+    def ident(self) -> str:
+        t = self.peek()
+        if t.kind != "name" or t.text in KEYWORDS:
+            raise QedSyntaxError(f"expected a name, found {t.text!r}", t.col)
+        return self.next().text
+
+    # ── grammar ──
+    def parse(self) -> A.Expr:
+        e = self.expr(0)
+        if not self.done():
+            t = self.peek()
+            raise QedSyntaxError(f"unexpected {t.text!r}", t.col)
+        return e
+
+    def expr(self, min_bp: int) -> A.Expr:
+        left = self.prefix()
+        while True:
+            t = self.peek()
+            if t.kind not in ("op", "name"):
+                break
+            if t.text == "!" and POSTFIX_BP > min_bp:  # factorial
+                self.next()
+                left = A.Postfix("!", left)
+                continue
+            bp = INFIX.get(t.text)
+            if bp is None or bp <= min_bp:
+                break
+            self.next()
+            op = CANON.get(t.text, t.text)
+            if op == "^":
+                left = self.power(left)
+                continue
+            rbp = bp - 1 if op in RIGHT_ASSOC else bp
+            left = A.BinOp(op, left, self.expr(rbp))
+        return left
+
+    def power(self, base: A.Expr) -> A.Expr:
+        if self.at("T"):
+            self.next()
+            return A.Postfix("T", base)
+        if self.at("-") and self.peek(1).kind == "num" and self.peek(1).text == "1":
+            self.i += 2
+            return A.Postfix("inv", base)
+        return A.BinOp("^", base, self.expr(INFIX["^"] - 1))
+
+    def prefix(self) -> A.Expr:
+        t = self.next()
+        if t.kind == "num":
+            return A.Num(t.text)
+        if t.kind == "raw":
+            return A.Raw(t.text)
+        if t.kind == "end":
+            raise QedSyntaxError("expression expected", t.col)
+        if t.text in ("all", "some"):
+            return self.binder(t.text)
+        if t.text == "sum":
+            return self.sum()
+        if t.text in ("not", "!"):
+            return A.UnOp("not", self.expr(NOT_BP))
+        if t.text == "-":
+            return A.UnOp("-", self.expr(NEG_BP))
+        if t.text == "(":
+            e = self.expr(0)
+            self.expect(")")
+            return e
+        if t.text == "[":
+            return self.bracket()
+        if t.text == "{":
+            return self.brace()
+        if t.kind == "name" and t.text not in KEYWORDS:
+            nxt = self.peek()
+            if nxt.text == "(" and nxt.col == t.col + len(t.text):  # f(x, y): no space
+                self.next()
+                return A.Call(t.text, self.args(")"))
+            if t.text in PREFIX_FUNS and self.starts_operand():
+                return A.Call(t.text, [self.expr(APP_BP)])
+            return A.Name(t.text)
+        raise QedSyntaxError(f"unexpected {t.text!r}", t.col)
+
+    def starts_operand(self) -> bool:
+        t = self.peek()
+        if t.kind in ("num", "raw"):
+            return True
+        if t.kind == "name":
+            return t.text not in KEYWORDS or t.text in ("all", "some", "sum")
+        return t.text in ("(", "[", "{", "-")
+
+    def args(self, close: str) -> list[A.Expr]:
+        items: list[A.Expr] = []
+        if self.at(close):
+            self.next()
+            return items
+        while True:
+            items.append(self.expr(0))
+            if self.at(","):
+                self.next()
+                continue
+            self.expect(close)
+            return items
+
+    def bracket(self) -> A.Expr:
+        if self.at("["):  # matrix: [[1,2],[3,4]]
+            rows = []
+            while True:
+                self.expect("[")
+                rows.append(self.args("]"))
+                if self.at(","):
+                    self.next()
+                    continue
+                self.expect("]")
+                break
+            widths = {len(r) for r in rows}
+            if len(widths) != 1:
+                raise QedSyntaxError("matrix rows must have the same length", self.peek().col)
+            return A.MatLit(rows)
+        return A.VecLit(self.args("]"))
+
+    def brace(self) -> A.Expr:
+        # set builder {x in S | P}  vs  set literal {1, 2, 3}
+        if self.peek().kind == "name" and self.peek(1).text == "in":
+            save = self.i
+            var = self.ident()
+            self.expect("in")
+            domain = self.expr(INFIX["in"])
+            if self.at("|"):
+                self.next()
+                cond = self.expr(0)
+                self.expect("}")
+                return A.SetBuilder(var, domain, cond)
+            self.i = save
+        return A.SetLit(self.args("}"))
+
+    def binder(self, quant: str) -> A.Expr:
+        groups: list[A.BinderGroup] = []
+        while True:
+            names = [self.ident()]
+            while not self.at("in"):
+                if self.at(","):
+                    self.next()
+                names.append(self.ident())
+            self.expect("in")
+            domain = self.expr(INFIX["=>"] - 1)  # allow R -> R as a domain
+            groups.append(A.BinderGroup(names, domain))
+            if self.at(","):
+                self.next()
+                continue
+            self.expect(":")
+            return A.Binder(quant, groups, self.expr(0))
+
+    def sum(self) -> A.Expr:
+        var = self.ident()
+        self.expect("in")
+        lo = self.expr(INFIX["+"] - 1)
+        if self.at("..<"):
+            inclusive = False
+        elif self.at(".."):
+            inclusive = True
+        else:
+            raise QedSyntaxError("expected a range like 0..n", self.peek().col)
+        self.next()
+        hi = self.expr(INFIX["+"] - 1)
+        self.expect(":")
+        return A.Sum(var, lo, hi, inclusive, self.expr(0))
+
+
+def parse_expr(src: str) -> A.Expr:
+    return ExprParser(src).parse()
+
+
+# ── documents ────────────────────────────────────────────────────────────────
+
+AUTOMATION = {"simp", "ring", "linarith", "nlinarith", "positivity", "norm", "decide",
+              "omega", "tauto", "trivial", "rfl", "auto", "exfalso", "assumption", "field_simp"}
+RELATIONS = ("==", "=", "!=", "<=", ">=", "<", ">")
+
+_LET = re.compile(r"^(?:let\s+)?([A-Za-z_][A-Za-z0-9_']*)\s*(\(([^)]*)\))?\s*:=\s*(.+)$")
+_CLAIM = re.compile(r"^claim\b\s*(?:([A-Za-z_][A-Za-z0-9_']*)\s*:(?!=))?\s*(.*)$")
+
+
+def strip_comment(line: str) -> str:
+    out, in_raw = [], False
+    for ch in line:
+        if ch == "`":
+            in_raw = not in_raw
+        if ch == "#" and not in_raw:
+            break
+        out.append(ch)
+    return "".join(out).rstrip()
+
+
+def split_by(src: str) -> tuple[str, str | None]:
+    """Split `P by ring` at the last top-level ` by `."""
+    depth, cut = 0, None
+    for m in re.finditer(r"[()\[\]{}]|\bby\b", src):
+        tok = m.group()
+        if tok in "([{":
+            depth += 1
+        elif tok in ")]}":
+            depth -= 1
+        elif depth == 0:
+            cut = m.start()
+    if cut is None:
+        return src, None
+    return src[:cut].rstrip(), src[cut + 2 :].strip()
+
+
+def parse_document(text: str) -> list[A.Line]:
+    items: list[A.Line] = []
+    claim: A.Claim | None = None
+    for lineno, raw in enumerate(text.splitlines()):
+        code = strip_comment(raw)
+        if not code.strip():
+            continue
+        indented = code[0].isspace()
+        body = code.strip()
+        if claim is not None and (indented or body == "qed"):
+            if body == "qed":
+                claim.qed_line = lineno
+                claim = None
+                continue
+            try:
+                step = parse_step(lineno, body, claim.steps[-1] if claim.steps else None)
+            except QedSyntaxError as e:
+                items.append(A.Problem(lineno, raw, e.message, e.col))
+                continue
+            if step is not None:  # None: a calc continuation merged into the previous step
+                claim.steps.append(step)
+            continue
+        claim = None  # dedent ends an unfinished claim
+        try:
+            item = parse_top(lineno, body, raw)
+        except QedSyntaxError as e:
+            items.append(A.Problem(lineno, raw, e.message, e.col + (len(raw) - len(raw.lstrip()))))
+            continue
+        items.append(item)
+        if isinstance(item, A.Claim) and item.inline_by is None:
+            claim = item
+    return items
+
+
+def parse_top(lineno: int, body: str, raw: str) -> A.Line:
+    if body == "qed":
+        raise QedSyntaxError("qed without an open claim")
+    if body.startswith("lean:"):
+        return A.RawCommand(lineno, raw, body[5:].strip())
+    m = _CLAIM.match(body)
+    if m:
+        name = m.group(1) or f"claim_{lineno + 1}"
+        stmt_src, by_src = split_by(m.group(2))
+        if not stmt_src:
+            raise QedSyntaxError("claim needs a statement, e.g.  claim sq: all x in R: x^2 >= 0")
+        claim = A.Claim(lineno, raw, name, parse_expr(stmt_src))
+        if by_src is not None:
+            claim.inline_by = parse_step(lineno, by_src, None)
+        return claim
+    m = _LET.match(body)
+    if m and m.group(1) not in KEYWORDS:
+        params = [p.strip() for p in (m.group(3) or "").split(",") if p.strip()]
+        return A.Let(lineno, raw, m.group(1), params, parse_expr(m.group(4)))
+    return A.Evaluate(lineno, raw, parse_expr(body))
+
+
+def _names(src: str) -> list[str]:
+    names = [n for n in re.split(r"[\s,]+", src.strip()) if n]
+    for n in names:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_']*", n):
+            raise QedSyntaxError(f"{n!r} is not a name")
+    return names
+
+
+def parse_step(lineno: int, body: str, prev: A.Step | None) -> A.Step | None:
+    body = re.sub(r"^[-·*]\s+", "", body)  # optional bullets
+    rel = next((r for r in RELATIONS if body.startswith(r) and not body.startswith(r + "=")), None)
+    if body.startswith("_"):
+        rel = "_"
+    if rel and prev is not None and prev.verb == "calc":
+        rest = body[len(rel):].strip() if rel != "_" else body[1:].strip()
+        if rel == "_":
+            rel = next(r for r in RELATIONS if rest.startswith(r))
+            rest = rest[len(rel):].strip()
+        expr_src, by_src = split_by(rest)
+        prev.args["links"].append((CANON.get(rel, rel), parse_expr(expr_src),
+                                   parse_step(lineno, by_src, None) if by_src else None))
+        prev.lines.append(lineno)
+        return None
+
+    verb, _, rest = body.partition(" ")
+    rest = rest.strip()
+    step = A.Step(lineno, body, verb, {}, [lineno])
+    a = step.args
+    if verb == "take":
+        a["names"] = _names(rest)
+    elif verb == "assume":
+        names, _, prop = rest.partition(":")
+        a["names"] = _names(names) if names.strip() else ["h"]
+        a["prop"] = parse_expr(prop) if prop.strip() else None
+    elif verb == "pick":
+        a["exprs"] = _expr_list(rest)
+    elif verb == "get":
+        pats, sep, src = rest.rpartition(" from ")
+        if not sep:
+            raise QedSyntaxError("write it as:  get x, hx from h")
+        a["names"], a["source"] = _names(pats), src.strip()
+    elif verb in ("split", "left", "right"):
+        pass
+    elif verb == "cases":
+        h, _, alts = rest.partition(" as ")
+        a["source"] = h.strip() or "h"
+        a["alts"] = [x.strip() for x in alts.split("|")] if alts else [a["source"], a["source"]]
+    elif verb == "contra":
+        a["name"] = rest or "h"
+    elif verb == "have":
+        head, by_src = split_by(rest)
+        name, sep, prop = head.partition(":")
+        if not sep:
+            raise QedSyntaxError("write it as:  have h: x > 0 by linarith")
+        a["name"], a["prop"] = name.strip(), parse_expr(prop)
+        a["by"] = parse_step(lineno, by_src, None) if by_src else None
+    elif verb == "use":
+        a["expr"] = parse_expr(rest)
+    elif verb == "rw":
+        target, sep, at = rest.partition(" at ")
+        a["rules"] = [r.strip() for r in target.split(",") if r.strip()]
+        a["at"] = at.strip() or None
+    elif verb == "unfold":
+        target, sep, at = rest.partition(" at ")
+        a["names"], a["at"] = _names(target), at.strip() or None
+    elif verb == "calc":
+        a["start"], a["links"] = parse_expr(rest), []
+    elif verb == "induct":
+        var, _, names = rest.partition(" as ")
+        a["var"] = var.strip()
+        a["names"] = _names(names) if names else ["k", "ih"]
+    elif verb == "show":
+        a["prop"] = parse_expr(rest)
+    elif verb == "ext":
+        a["names"] = _names(rest) if rest else []
+    elif verb == "todo":
+        pass
+    elif verb in AUTOMATION:
+        head, _, at = rest.partition(" at ")
+        head = head.strip()
+        if head.startswith("with "):
+            a["with"] = _expr_list(head[5:])
+        elif head:
+            raise QedSyntaxError(f"write extra facts as:  {verb} with fact1, fact2")
+        a["at"] = at.strip() or None
+    else:
+        step.verb = "raw"
+        a["lean"] = body
+    return step
+
+
+def _expr_list(src: str) -> list[A.Expr]:
+    p = ExprParser(src)
+    items = [p.expr(0)]
+    while p.at(","):
+        p.next()
+        items.append(p.expr(0))
+    if not p.done():
+        raise QedSyntaxError(f"unexpected {p.peek().text!r}", p.peek().col)
+    return items

@@ -1,0 +1,138 @@
+"""Immediate insight about a goal: its shape, whose move it is, and a hint ladder.
+
+Hints come in rungs so nothing is spoiled by accident:
+  1. a guiding question about the goal's shape
+  2. the moves that fit this shape
+  3. a tactic that Lean confirms works (Mathlib `hint`)
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from ..lang.pretty import split_goal
+
+
+@dataclass(frozen=True)
+class Shape:
+    key: str
+    move: str  # whose move, in one short phrase
+    verbs: tuple[str, ...]
+    question: str
+
+
+SHAPES = {
+    "forall": Shape("forall", "opponent picks → take",
+                    ("take",),
+                    "It must hold for EVERY value — you don't get to choose it. Who gives you the value?"),
+    "exists": Shape("exists", "you pick → pick",
+                    ("pick",),
+                    "You must name ONE value that works. Which value makes the statement true?"),
+    "implies": Shape("implies", "assume the 'if' part → assume",
+                     ("assume",),
+                     "To prove 'if P then Q', what are you allowed to suppose, and what is left to show?"),
+    "not": Shape("not", "assume it, reach a contradiction → assume",
+                 ("assume", "contra"),
+                 "'not P' means 'P leads to something false'. If you suppose P, what breaks?"),
+    "iff": Shape("iff", "two directions → split",
+                 ("split",),
+                 "An 'if and only if' is two implications. What are the two directions?"),
+    "and": Shape("and", "two parts → split",
+                 ("split",),
+                 "Two things must be true at once. Can you prove each one separately?"),
+    "or": Shape("or", "choose a side → left / right",
+                ("left", "right", "cases"),
+                "Only one side needs to be true. Which side can you actually prove from the givens?"),
+    "hidden_exists": Shape("hidden_exists", "∃ in disguise → unfold, pick",
+                           ("unfold", "pick"),
+                           "even / odd / divides secretly say 'there exists'. What value would witness it?"),
+    "false": Shape("false", "givens clash → contradiction",
+                   ("linarith", "simp at h", "contra"),
+                   "You have to show the givens can't all be true. Which two of them disagree?"),
+    "subset": Shape("subset", "take an element → take x, assume hx",
+                    ("take", "assume"),
+                    "A ⊆ B means every element of A is in B. Take an arbitrary element of A — what do you know about it?"),
+    "eq": Shape("eq", "an equation → ring / rw / calc",
+                ("ring", "rw", "calc", "simp", "norm"),
+                "Are both sides the same after expanding? Or can a given rewrite one side into the other?"),
+    "ineq": Shape("ineq", "an inequality → linarith / nlinarith / positivity",
+                  ("linarith", "nlinarith", "positivity", "calc"),
+                  "Does it follow linearly from the givens? Is there a square or a product that is never negative?"),
+    "other": Shape("other", "look at the definitions → unfold, simp",
+                   ("unfold", "simp", "auto"),
+                   "What does this statement mean when you unfold the definitions?"),
+}
+
+_HIDDEN_EXISTS = re.compile(r"^(Even|Odd)\b|∣")
+
+
+def _top_level(target: str, symbol: str) -> bool:
+    depth = 0
+    i = 0
+    while i < len(target):
+        ch = target[i]
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+        elif depth == 0 and target.startswith(symbol, i):
+            return True
+        i += 1
+    return False
+
+
+def classify(goal: str) -> Shape:
+    _, target, _ = split_goal(goal)
+    t = target.strip()
+    if t.startswith("∀") or t.startswith("Function.Injective"):
+        return SHAPES["forall"]
+    if t.startswith("∃"):
+        return SHAPES["exists"]
+    if t == "False":
+        return SHAPES["false"]
+    for sym, key in (("↔", "iff"), ("→", "implies"), ("∨", "or"), ("∧", "and")):
+        if _top_level(t, sym):
+            return SHAPES[key]
+    if t.startswith("¬"):
+        return SHAPES["not"]
+    if _top_level(t, "⊆"):
+        return SHAPES["subset"]
+    if _HIDDEN_EXISTS.search(t) and not _top_level(t, "="):
+        return SHAPES["hidden_exists"]
+    if _top_level(t, "=") and not _top_level(t, "≠"):
+        return SHAPES["eq"]
+    if any(_top_level(t, s) for s in ("≤", "<", "≥", ">")):
+        return SHAPES["ineq"]
+    return SHAPES["other"]
+
+
+def hint_rung(goal: str, rung: int) -> str:
+    shape = classify(goal)
+    if rung <= 1:
+        return f"💭 {shape.question}"
+    if rung == 2:
+        return "🧭 moves that fit this goal: " + " · ".join(shape.verbs)
+    return ""  # rung 3 asks Lean (`hint`) — done by the session
+
+
+def parse_try_this(messages: list[str]) -> list[str]:
+    """Pull tactic suggestions out of `hint` / `exact?` output."""
+    found = []
+    for msg in messages:
+        for line in msg.splitlines():
+            m = re.search(r"\[apply\]\s*(?:🎉️?\s*)?(.+)$", line)
+            if m:
+                found.append(m.group(1).strip())
+    return found
+
+
+def tactic_to_qed(tactic: str) -> str:
+    """Show a Lean suggestion in qed spelling where it's a simple shape."""
+    m = re.fullmatch(r"exact ([\w.']+)((?:\s+[\w.']+)*)", tactic)
+    if m:
+        args = m.group(2).split()
+        return f"use {m.group(1)}" + (f"({', '.join(args)})" if args else "")
+    if tactic == "norm_num":
+        return "norm"
+    return tactic

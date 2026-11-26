@@ -1,0 +1,523 @@
+"""Translate qed syntax trees to Lean 4 + Mathlib text.
+
+Each qed construct maps to one Lean construct; nothing is searched or guessed except the
+literal type of pure-number expressions (ℤ by default, ℚ with division, ℕ for primes and
+factorials) and the meaning of `*` (scalar · vector → `•`, matrix · vector → `mulVec`).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from . import ast as A
+from .lexer import QedSyntaxError
+from .parser import parse_expr
+
+TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ"}
+NONCOMPUTABLE_TYPES = {"ℝ", "ℂ"}
+
+# Lean operator, precedence, associativity ("l", "r", "n").
+OPS = {
+    "<=>": ("↔", 20, "n"), "=>": ("→", 25, "r"), "or": ("∨", 30, "r"), "and": ("∧", 35, "r"),
+    "==": ("=", 50, "n"), "!=": ("≠", 50, "n"), "<": ("<", 50, "n"), "<=": ("≤", 50, "n"),
+    ">": (">", 50, "n"), ">=": ("≥", 50, "n"), "in": ("∈", 50, "n"), "notin": ("∉", 50, "n"),
+    "sub": ("⊆", 50, "n"), "dvd": ("∣", 50, "n"),
+    "+": ("+", 65, "l"), "-": ("-", 65, "l"), "cup": ("∪", 65, "l"),
+    "*": ("*", 70, "l"), "/": ("/", 70, "l"), "mod": ("%", 70, "l"), "cap": ("∩", 70, "l"),
+    "•": ("•", 73, "r"), "^": ("^", 75, "r"),
+}
+LOGIC = {"<=>", "=>", "or", "and"}
+COMPARE = {"==", "!=", "<", "<=", ">", ">=", "in", "notin", "sub", "dvd"}
+ATOM = 1024
+
+# qed word → (Lean head, result sort)
+BUILTINS = {
+    "even": ("Even", "prop"), "odd": ("Odd", "prop"), "prime": ("Nat.Prime", "prop"),
+    "gcd": ("gcd", "num"), "lcm": ("lcm", "num"), "sqrt": ("Real.sqrt", "num"),
+    "det": ("Matrix.det", "num"), "trace": ("Matrix.trace", "num"), "rank": ("Matrix.rank", "num"),
+    "transpose": ("Matrix.transpose", "mat"), "injective": ("Function.Injective", "prop"),
+    "surjective": ("Function.Surjective", "prop"), "bijective": ("Function.Bijective", "prop"),
+    "max": ("max", "num"), "min": ("min", "num"), "choose": ("Nat.choose", "num"),
+    "factorial": ("Nat.factorial", "num"), "fib": ("Nat.fib", "num"),
+}
+NAT_ONLY = {"prime", "choose", "factorial", "fib"}
+CONSTANTS = {"true": ("True", "prop"), "false": ("False", "prop"), "pi": ("Real.pi", "num")}
+# Names `unfold` should see by their Lean spelling.
+UNFOLD_NAMES = {k: v[0] for k, v in BUILTINS.items() if v[1] == "prop"}
+
+AUTO_CHAIN = ["rfl", "decide", "norm_num", "simp", "ring", "linarith", "nlinarith",
+              "positivity", "omega", "tauto"]
+AUTO_TACTIC = "first | " + " | ".join(f"({t}; done)" for t in AUTO_CHAIN)  # each must close the goal
+VERB_TACTIC = {"norm": "norm_num", "split": "constructor", "left": "left", "right": "right",
+               "todo": "sorry", "exfalso": "exfalso"}
+
+
+@dataclass(frozen=True)
+class Kind:
+    sort: str = "unknown"  # num | vec | mat | set | prop | fun | type | unknown
+    ty: str | None = None  # number / element type, e.g. "ℝ"
+    dims: tuple = ()
+
+
+UNKNOWN, PROP = Kind(), Kind("prop")
+
+
+@dataclass
+class T:
+    text: str
+    prec: int
+    kind: Kind
+
+
+@dataclass
+class Definition:
+    kind: Kind
+    params: list[tuple[str, Kind]] = field(default_factory=list)
+    lean_type: str | None = None
+
+
+def paren(t: T, need: int) -> str:
+    return f"({t.text})" if t.prec < need else t.text
+
+
+class Translator:
+    """Stateful: remembers `let` definitions so later lines get their kinds right."""
+
+    def __init__(self) -> None:
+        self.defs: dict[str, Definition] = {}
+        self._ascribe: str | None = None
+
+    # ── public entry points ──────────────────────────────────────────────────
+
+    def expr(self, e: A.Expr, env: dict[str, Kind] | None = None) -> T:
+        env = dict(env or {})
+        self._ascribe = self._literal_type(e, env)
+        try:
+            return self._t(e, env)
+        finally:
+            self._ascribe = None
+
+    def let(self, item: A.Let) -> str:
+        env: dict[str, Kind] = {}
+        params_lean, params = [], []
+        for p in item.params:
+            name, _, dom = p.partition(" in ")
+            name = name.strip()
+            ty_src = dom.strip() or "Q"
+            ty_expr = parse_expr(ty_src)
+            ty = self._t(ty_expr, {})
+            if ty.kind.sort != "type":
+                raise QedSyntaxError(f"{ty_src!r} is not a type (try R, Z, Q, N)")
+            k = self._kind_of_type(ty_expr)
+            env[name] = k
+            params.append((name, k))
+            params_lean.append(f"({name} : {ty.text})")
+        body = self.expr(item.value, env)
+        kind = body.kind if not params else Kind("fun", body.kind.ty)
+        self.defs[item.name] = Definition(kind, params)
+        noncomp = any(k.ty in NONCOMPUTABLE_TYPES for _, k in params) or body.kind.ty in NONCOMPUTABLE_TYPES \
+            or "Real." in body.text
+        head = "noncomputable def" if noncomp else "def"
+        sig = " ".join([item.name, *params_lean])
+        return f"{head} {sig} := {body.text}"
+
+    def claim_statement(self, claim: A.Claim) -> tuple[str, dict[str, Kind]]:
+        env = self._binder_env(claim.statement)
+        return self.expr(claim.statement).text, env
+
+    def claim(self, claim: A.Claim) -> str:
+        stmt, env = self.claim_statement(claim)
+        steps = [claim.inline_by] if claim.inline_by else claim.steps
+        body = "\n".join(indent(self.step(s, env), 2) for s in steps) or "  sorry"
+        return f"theorem {claim.name} : {stmt} := by\n{body}"
+
+    def step(self, s: A.Step, env: dict[str, Kind]) -> str:
+        a, v = s.args, s.verb
+        if v == "take":
+            self._take(a["names"], env)
+            return "intro " + " ".join(a["names"])
+        if v == "assume":
+            if a["prop"] is not None:
+                return f"intro ({a['names'][0]} : {self.expr(a['prop'], env).text})"
+            return "intro " + " ".join(a["names"])
+        if v == "pick":
+            return "use " + ", ".join(self.expr(x, env).text for x in a["exprs"])
+        if v == "get":
+            return f"obtain ⟨{', '.join(a['names'])}⟩ := {a['source']}"
+        if v == "cases":
+            return f"rcases {a['source']} with {' | '.join(a['alts'])}"
+        if v == "contra":
+            return f"by_contra {a['name']}"
+        if v == "have":
+            head = f"have {a['name']} : {self.expr(a['prop'], env).text}"
+            return head + (f" := by {self.step(a['by'], env)}" if a["by"] else "")
+        if v == "use":
+            return "apply " + self.expr(a["expr"], env).text
+        if v == "rw":
+            rules = []
+            for r in a["rules"]:
+                back = r.startswith("<-") or r.startswith("←")
+                r = r.lstrip("<-←").strip()
+                rules.append(("← " if back else "") + self.expr(parse_expr(r), env).text)
+            return f"rw [{', '.join(rules)}]" + (f" at {a['at']}" if a["at"] else "")
+        if v == "unfold":
+            names = [UNFOLD_NAMES.get(n, n) for n in a["names"]]
+            return "unfold " + " ".join(names) + (f" at {a['at']}" if a["at"] else "")
+        if v == "calc":
+            return self._calc(a, env)
+        if v == "induct":
+            k, ih = (a["names"] + ["ih"])[:2]
+            return f"induction' {a['var']} with {k} {ih}"
+        if v == "show":
+            return "show " + self.expr(a["prop"], env).text
+        if v == "ext":
+            return "ext " + " ".join(a["names"]) if a["names"] else "ext"
+        if v == "raw":
+            return a["lean"]
+        if v == "auto":
+            return AUTO_TACTIC
+        if v in VERB_TACTIC:
+            return VERB_TACTIC[v]
+        # automation: simp, ring, linarith, ...  [with facts] [at h]
+        tac = v
+        if a.get("with"):
+            tac += " [" + ", ".join(self.expr(x, env).text for x in a["with"]) + "]"
+        if a.get("at"):
+            tac += f" at {a['at']}"
+        return tac
+
+    # ── steps helpers ────────────────────────────────────────────────────────
+
+    def _take(self, names: list[str], env: dict[str, Kind]) -> None:
+        # `take x` names the next ∀-variable; reuse the kind of the binder it replaces
+        pending = env.setdefault("__binders__", [])  # type: ignore[arg-type]
+        for n in names:
+            if pending:
+                env[n] = pending.pop(0)[1]
+
+    def _calc(self, a: dict, env: dict[str, Kind]) -> str:
+        if not a["links"]:
+            raise QedSyntaxError("calc needs at least one line like:  == b  by ring")
+        start = self.expr(a["start"], env).text
+        lines = []
+        for i, (rel, rhs, by) in enumerate(a["links"]):
+            op = OPS[rel][0]
+            proof = self.step(by, env) if by else AUTO_TACTIC
+            lhs = start if i == 0 else "_"
+            lines.append(f"{lhs} {op} {self.expr(rhs, env).text} := by {proof}")
+        return "calc " + "\n    ".join(lines)
+
+    def _binder_env(self, e: A.Expr) -> dict[str, Kind]:
+        env: dict = {"__binders__": []}
+        while isinstance(e, A.Binder) and e.quant == "all":
+            for g in e.groups:
+                k = self._kind_of_type(g.domain) if self._is_type(g.domain) else UNKNOWN
+                for n in g.names:
+                    env[n] = k
+                    env["__binders__"].append((n, k))
+            e = e.body
+        return env
+
+    # ── literal typing ───────────────────────────────────────────────────────
+
+    def _literal_type(self, e: A.Expr, env: dict) -> str | None:
+        """Type to give the first number literal in a variable-free expression."""
+        names: set[str] = set()
+        has_num = [False]
+        flags: set[str] = set()
+
+        def walk(x: A.Expr, bound: frozenset) -> None:
+            if isinstance(x, A.Num):
+                has_num[0] = True
+                if "." in x.text:
+                    flags.add("Q")
+            elif isinstance(x, A.Name):
+                if x.id not in TYPES and x.id not in CONSTANTS:  # any variable, bound or free
+                    names.add(x.id)
+            elif isinstance(x, A.BinOp):
+                if x.op == "/":
+                    flags.add("Q")
+                walk(x.left, bound)
+                walk(x.right, bound)
+            elif isinstance(x, (A.UnOp, A.Postfix)):
+                if isinstance(x, A.Postfix) and x.op == "!":
+                    flags.add("N")
+                walk(x.operand, bound)
+            elif isinstance(x, A.Call):
+                if x.func in NAT_ONLY:
+                    flags.add("N")
+                if x.func in ("det", "span", "independent", "transpose", "trace", "rank"):
+                    flags.add("Q")
+                if x.func not in BUILTINS and x.func not in ("span", "independent", "abs", "floor", "ceil"):
+                    names.add(x.func)
+                for y in x.args:
+                    walk(y, bound)
+            elif isinstance(x, A.Binder):
+                for g in x.groups:
+                    walk(g.domain, bound)
+                walk(x.body, bound | {n for g in x.groups for n in g.names})
+            elif isinstance(x, A.Sum):
+                walk(x.lo, bound)
+                walk(x.hi, bound)
+                walk(x.body, bound | {x.var})
+            elif isinstance(x, (A.VecLit, A.SetLit)):
+                if isinstance(x, A.VecLit):
+                    flags.add("Q")
+                for y in x.items:
+                    walk(y, bound)
+            elif isinstance(x, A.MatLit):
+                flags.add("Q")
+                for row in x.rows:
+                    for y in row:
+                        walk(y, bound)
+            elif isinstance(x, A.SetBuilder):
+                walk(x.domain, bound)
+                walk(x.cond, bound | {x.var})
+            elif isinstance(x, A.Raw):
+                names.add("`raw`")
+
+        walk(e, frozenset(env))
+        if names or not has_num[0]:
+            return None
+        if "N" in flags:
+            return "ℕ"
+        if "Q" in flags:
+            return "ℚ"
+        return "ℤ"
+
+    # ── core expression translation ──────────────────────────────────────────
+
+    def _t(self, e: A.Expr, env: dict) -> T:
+        if isinstance(e, A.Num):
+            if self._ascribe:
+                ty, self._ascribe = self._ascribe, None
+                return T(f"({e.text} : {ty})", ATOM, Kind("num", ty))
+            return T(e.text, ATOM, Kind("num"))
+        if isinstance(e, A.Raw):
+            return T(e.text if re.fullmatch(r"[\w.']+", e.text) else f"({e.text})", ATOM, UNKNOWN)
+        if isinstance(e, A.Name):
+            return self._name(e.id, env)
+        if isinstance(e, A.UnOp):
+            if e.op == "not":
+                inner = self._t(e.operand, env)
+                return T(f"¬{paren(inner, 40)}", ATOM, PROP)
+            inner = self._t(e.operand, env)
+            return T(f"-{paren(inner, ATOM)}", 75, inner.kind)
+        if isinstance(e, A.Postfix):
+            inner = self._t(e.operand, env)
+            if e.op == "!":
+                return T(f"Nat.factorial {paren(inner, ATOM)}", ATOM, Kind("num", "ℕ"))
+            if e.op == "T":
+                return T(f"Matrix.transpose {paren(inner, ATOM)}", ATOM, inner.kind)
+            return T(f"{paren(inner, ATOM)}⁻¹", ATOM, inner.kind)
+        if isinstance(e, A.BinOp):
+            return self._binop(e, env)
+        if isinstance(e, A.Call):
+            return self._call(e, env)
+        if isinstance(e, A.Binder):
+            return self._binder(e, env)
+        if isinstance(e, A.Sum):
+            lo, hi = self._t(e.lo, env), self._t(e.hi, env)
+            if isinstance(e.lo, A.Num) and e.lo.text == "0":
+                rng = f"Finset.range ({hi.text} + 1)" if e.inclusive else f"Finset.range {paren(hi, ATOM)}"
+            else:
+                fn = "Finset.Icc" if e.inclusive else "Finset.Ico"
+                rng = f"{fn} {paren(lo, ATOM)} {paren(hi, ATOM)}"
+            body = self._t(e.body, {**env, e.var: Kind("num", lo.kind.ty or "ℕ")})
+            return T(f"∑ {e.var} ∈ {rng}, {paren(body, ATOM)}", 67, body.kind)
+        if isinstance(e, A.VecLit):
+            items = [self._t(x, env) for x in e.items]
+            ty = next((i.kind.ty for i in items if i.kind.ty), None)
+            return T("![" + ", ".join(i.text for i in items) + "]", ATOM, Kind("vec", ty, (len(items),)))
+        if isinstance(e, A.MatLit):
+            rows = [[self._t(x, env) for x in r] for r in e.rows]
+            ty = next((c.kind.ty for r in rows for c in r if c.kind.ty), None)
+            text = "!![" + "; ".join(", ".join(c.text for c in r) for r in rows) + "]"
+            return T(text, ATOM, Kind("mat", ty, (len(rows), len(rows[0]))))
+        if isinstance(e, A.SetLit):
+            items = [self._t(x, env) for x in e.items]
+            ty = next((i.kind.ty for i in items if i.kind.ty), None)
+            inner = "{" + ", ".join(i.text for i in items) + "}"
+            if ty and all(i.kind.sort == "num" for i in items):
+                return T(f"({inner} : Set {ty})", ATOM, Kind("set", ty))
+            return T(inner, ATOM, Kind("set", ty))
+        if isinstance(e, A.SetBuilder):
+            if self._is_type(e.domain):
+                k = self._kind_of_type(e.domain)
+                cond = self._t(e.cond, {**env, e.var: k})
+                return T(f"{{{e.var} : {self._t(e.domain, env).text} | {cond.text}}}", ATOM, Kind("set", k.ty))
+            dom = self._t(e.domain, env)
+            cond = self._t(e.cond, {**env, e.var: Kind("num", dom.kind.ty)})
+            return T(f"{{{e.var} ∈ {dom.text} | {cond.text}}}", ATOM, Kind("set", dom.kind.ty))
+        raise QedSyntaxError(f"cannot translate {type(e).__name__}")
+
+    def _name(self, n: str, env: dict) -> T:
+        if n in env:
+            return T(n, ATOM, env[n])
+        if n in TYPES:
+            return T(TYPES[n], ATOM, Kind("type", TYPES[n]))
+        if n in CONSTANTS:
+            text, sort = CONSTANTS[n]
+            return T(text, ATOM, Kind(sort, "ℝ" if sort == "num" else None))
+        if n in self.defs:
+            return T(n, ATOM, self.defs[n].kind)
+        return T(n, ATOM, UNKNOWN)
+
+    def _binop(self, e: A.BinOp, env: dict) -> T:
+        l, r = self._t(e.left, env), self._t(e.right, env)
+        op = e.op
+        if op == "=>" and l.kind.sort == "type" and r.kind.sort == "type":
+            return T(f"{paren(l, 26)} → {paren(r, 25)}", 25, Kind("type", "fun"))
+        if op == "^" and l.kind.sort == "type" and isinstance(e.right, A.Num):
+            return T(f"Fin {e.right.text} → {l.text}", 25, Kind("type", l.kind.ty, ("vec", int(e.right.text))))
+        if op == "*":
+            if l.kind.sort == "mat" and r.kind.sort == "vec":
+                return T(f"Matrix.mulVec {paren(l, ATOM)} {paren(r, ATOM)}", ATOM, Kind("vec", l.kind.ty or r.kind.ty))
+            if l.kind.sort == "num" and r.kind.sort in ("vec", "mat"):
+                op = "•"
+        sym, prec, assoc = OPS[op]
+        need_l = prec if assoc == "l" else prec + 1
+        need_r = prec if assoc == "r" else prec + 1
+        if op in LOGIC or op in COMPARE:
+            kind = PROP
+        elif op in ("cup", "cap"):
+            kind = l.kind if l.kind.sort == "set" else r.kind
+        elif op == "^":
+            kind = l.kind
+        else:
+            kind = self._merge(l.kind, r.kind)
+        return T(f"{paren(l, need_l)} {sym} {paren(r, need_r)}", prec, kind)
+
+    @staticmethod
+    def _merge(a: Kind, b: Kind) -> Kind:
+        for sort in ("mat", "vec"):
+            if a.sort == sort or b.sort == sort:
+                pick = a if a.sort == sort else b
+                return Kind(sort, pick.ty or a.ty or b.ty, pick.dims)
+        if a.sort == "num" or b.sort == "num":
+            return Kind("num", a.ty or b.ty)
+        return a if a.sort != "unknown" else b
+
+    def _call(self, e: A.Call, env: dict) -> T:
+        f, args = e.func, e.args
+        if f == "Mat" and len(args) == 3:
+            m, n, ty = (self._t(x, env) for x in args)
+            return T(f"Matrix (Fin {m.text}) (Fin {n.text}) {ty.text}", ATOM, Kind("type", ty.kind.ty, ("mat",)))
+        if f == "Set" and len(args) == 1:
+            ty = self._t(args[0], env)
+            return T(f"Set {paren(ty, ATOM)}", ATOM, Kind("type", ty.kind.ty, ("set",)))
+        ts = [self._t(x, env) for x in args]
+        if f == "abs":
+            return T(f"|{ts[0].text}|", ATOM, ts[0].kind)
+        if f in ("floor", "ceil"):
+            l, r = ("⌊", "⌋") if f == "floor" else ("⌈", "⌉")
+            return T(f"{l}{ts[0].text}{r}", ATOM, Kind("num", "ℤ"))
+        if f == "span":
+            ty = self._field_of(args[0], ts[0], env) if ts else "ℝ"
+            return T(f"Submodule.span {ty} {paren(ts[0], ATOM)}", ATOM, Kind("set", ty))
+        if f == "independent":
+            ty = self._field_of(args[0], ts[0], env) if ts else "ℝ"
+            fam = ts[0].text if isinstance(args[0], A.VecLit) else paren(ts[0], ATOM)
+            return T(f"LinearIndependent {ty} {fam}", ATOM, PROP)
+        if f in BUILTINS:
+            head, sort = BUILTINS[f]
+            ty = None
+            if sort == "num":
+                ty = "ℕ" if f in NAT_ONLY else next((t.kind.ty for t in ts if t.kind.ty), None)
+            kind = Kind(sort, ty) if sort != "mat" else (ts[0].kind if ts else Kind("mat"))
+            return T(" ".join([head, *(paren(t, ATOM) for t in ts)]), ATOM, kind)
+        kind = UNKNOWN
+        if f in self.defs:
+            d = self.defs[f]
+            kind = Kind("num", d.kind.ty) if d.kind.sort == "fun" else d.kind
+        return T(" ".join([f, *(paren(t, ATOM) for t in ts)]), ATOM, kind)
+
+    def _field_of(self, src: A.Expr, t: T, env: dict) -> str:
+        # field of a span / independent family: element type of its vectors, ℝ by default
+        items = getattr(src, "items", None) or []
+        for it in items:
+            k = self._t(it, env).kind
+            if k.ty:
+                return k.ty
+        return t.kind.ty or "ℝ"
+
+    def _binder(self, e: A.Binder, env: dict) -> T:
+        env = dict(env)
+        parts = []
+        for g in e.groups:
+            if self._is_type(g.domain):
+                ty = self._t(g.domain, env)
+                k = self._kind_of_type(g.domain)
+                for n in g.names:
+                    env[n] = k
+                sym = "∀" if e.quant == "all" else "∃"
+                parts.append(f"{sym} {' '.join(g.names)} : {ty.text},")
+            else:
+                dom = self._t(g.domain, env)
+                for n in g.names:
+                    env[n] = Kind("num", dom.kind.ty)
+                    sym = "∀" if e.quant == "all" else "∃"
+                    parts.append(f"{sym} {n} ∈ {paren(dom, 51)},")
+        body = self._t(e.body, env)
+        return T(" ".join(parts) + " " + body.text, 0, PROP)
+
+    # ── types ────────────────────────────────────────────────────────────────
+
+    def _is_type(self, e: A.Expr) -> bool:
+        if isinstance(e, A.Name):
+            return e.id in TYPES
+        if isinstance(e, A.BinOp):
+            if e.op == "^":
+                return self._is_type(e.left) and isinstance(e.right, A.Num)
+            if e.op == "=>":
+                return self._is_type(e.left) and self._is_type(e.right)
+        if isinstance(e, A.Call):
+            return e.func in ("Mat", "Set")
+        return False
+
+    def _kind_of_type(self, e: A.Expr) -> Kind:
+        if isinstance(e, A.Name):
+            return Kind("num", TYPES[e.id])
+        if isinstance(e, A.BinOp) and e.op == "^":
+            return Kind("vec", TYPES.get(getattr(e.left, "id", ""), None), (int(e.right.text),))
+        if isinstance(e, A.BinOp) and e.op == "=>":
+            return Kind("fun")
+        if isinstance(e, A.Call) and e.func == "Mat":
+            ty = TYPES.get(getattr(e.args[2], "id", ""), None)
+            return Kind("mat", ty)
+        if isinstance(e, A.Call) and e.func == "Set":
+            return Kind("set", TYPES.get(getattr(e.args[0], "id", ""), None))
+        return UNKNOWN
+
+
+def indent(text: str, n: int) -> str:
+    pad = " " * n
+    return "\n".join(pad + line for line in text.splitlines())
+
+
+def translate_document(items: list[A.Line]) -> str:
+    """Whole-file translation (used by `qed translate` and `:export`)."""
+    tr = Translator()
+    out = ["import Qed", ""]
+    for item in items:
+        out.append(f"-- line {item.lineno + 1}: {item.text.strip()}")
+        try:
+            if isinstance(item, A.Let):
+                out.append(tr.let(item))
+            elif isinstance(item, A.Claim):
+                out.append(tr.claim(item))
+            elif isinstance(item, A.Evaluate):
+                t = tr.expr(item.expr)
+                if t.kind.sort == "prop":
+                    out.append(f"example : {t.text} := by\n  {AUTO_TACTIC}")
+                else:
+                    out.append(f"#eval {t.text}")
+            elif isinstance(item, A.RawCommand):
+                out.append(item.lean)
+            elif isinstance(item, A.Problem):
+                out.append(f"-- ✘ {item.message}")
+        except QedSyntaxError as e:
+            out.append(f"-- ✘ {e.message}")
+        out.append("")
+    return "\n".join(out)
