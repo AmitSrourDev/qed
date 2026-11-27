@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from prompt_toolkit.document import Document
 
-from ..help import help_text
 from ..lang.parser import parse_document
 from ..lang.translate import translate_document
 
@@ -23,67 +23,169 @@ TUTOR = ROOT / "tutor"
 TUTOR_HOME = Path.home() / ".qed" / "tutor"
 
 
+@dataclass(frozen=True)
+class Command:
+    names: tuple[str, ...]  # the first is the one shown in help
+    args: str  # usage, e.g. "[file]"
+    summary: str
+    run: Callable[["QedApp", str, bool], None]
+    keys: str = ""  # the shortcut that does the same thing, if any
+    detail: str = ""  # a longer explanation for :help
+
+    @property
+    def name(self) -> str:
+        return self.names[0]
+
+    @property
+    def usage(self) -> str:
+        return f":{self.name}" + (f" {self.args}" if self.args else "")
+
+
+def _write(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.save(Path(arg).expanduser() if arg else None)
+
+
+def _quit(ui: "QedApp", arg: str, force: bool) -> None:
+    if ui.viewer.open:  # in help, :q closes help (as in vim)
+        ui.viewer.close()
+    elif ui.modified and not force:
+        ui.say("No write since last change (:w to save, :q! to discard)", error=True)
+    else:
+        ui.app.exit()
+
+
+def _write_quit(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.save()
+    ui.app.exit()
+
+
+def _edit(ui: "QedApp", arg: str, force: bool) -> None:
+    if not arg:
+        ui.say("usage: :e file.qed", error=True)
+    elif ui.modified and not force:
+        ui.say("No write since last change (:w first, or :e! to discard)", error=True)
+    else:
+        open_file(ui, Path(arg).expanduser())
+
+
+def _export(ui: "QedApp", arg: str, force: bool) -> None:
+    target = Path(arg).expanduser() if arg else ui.path.with_suffix(".lean")
+    if ui.report and ui.report.lean_file:
+        target.write_text(ui.report.lean_file + "\n")  # only what Lean accepted
+        ui.say(f"verified Lean 4 written to {target}")
+    else:
+        target.write_text(translate_document(parse_document(ui.buffer.text)))
+        ui.say(f"Lean 4 translation (not yet checked) written to {target}")
+
+
+def _help(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.viewer.show(arg or "index")
+
+
+def _facts(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.say(facts_text(arg))
+
+
+def _notation(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.palette.show(arg, from_insert=False)
+
+
+def _aliases(ui: "QedApp", arg: str, force: bool) -> None:
+    from .. import config
+    from ..lang import symbols
+
+    mine = "  ".join(f"{k} → {v}" for k, v in symbols.ALIASES.items()) or "none yet"
+    ui.say(f"your aliases: {mine}\nadd them in {config.PATH}  (qed config creates it with examples)")
+
+
+def _tutor(ui: "QedApp", arg: str, force: bool) -> None:
+    open_file(ui, tutor_chapter(int(arg) if arg.isdigit() else None, reset=force))
+
+
+def _chapters(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.viewer.show("chapters")
+
+
+def _check(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.schedule_check()
+    ui.say("checking again")
+
+
+def _lean(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.show_lean = not ui.show_lean
+
+
+def _restart(ui: "QedApp", arg: str, force: bool) -> None:
+    ui.lean_state = "starting"
+    ui.in_background(lambda: (ui.session.repl.restart(), setattr(ui, "lean_state", "ready"), ui.schedule_check()))
+
+
+COMMANDS: list[Command] = [
+    Command(("write", "w"), "[file]", "save the file (or save as file)", _write,
+            detail="Saves in the notation you see. Press Space u first to save plain ASCII."),
+    Command(("quit", "q"), "", "quit; in help, close help", _quit,
+            detail="Refuses if there are unsaved changes. :q! quits and throws them away."),
+    Command(("wq", "x"), "", "save, then quit", _write_quit),
+    Command(("edit", "e"), "file", "open another file", _edit,
+            detail="Refuses if there are unsaved changes. :e! file opens it anyway. A new name starts an empty file."),
+    Command(("next", "n"), "", "next chapter (next .qed file in this folder)", lambda ui, a, f: step(ui, +1), keys="gt",
+            detail="Saves your work first, then opens the next file in the folder. In the tutor: the next chapter."),
+    Command(("prev", "previous", "N"), "", "previous chapter (previous .qed file in this folder)",
+            lambda ui, a, f: step(ui, -1), keys="gT",
+            detail="Saves your work first, then opens the previous file in the folder. In the tutor: the chapter before."),
+    Command(("chapters", "toc"), "", "list the tutor chapters; Enter opens one", _chapters, keys="Space c",
+            detail="Shows every chapter with whether it is done. Move to one and press Enter."),
+    Command(("tutor",), "[N]", "open the tutor (chapter N; :tutor! starts over)", _tutor,
+            detail="Without N: the first chapter that still has a todo. Your work is kept in ~/.qed/tutor; "
+                   ":tutor! copies fresh chapters over it."),
+    Command(("help", "h"), "[topic]", "this help (or the page for a topic, command, verb or key)", _help, keys="F1",
+            detail="Examples:  :help next   :help take   :help matrices   :help Space s"),
+    Command(("notation", "symbols", "digraphs"), "[search]", "the notation palette, optionally searching",
+            _notation, keys="Ctrl-k  ·  Space n"),
+    Command(("aliases",), "", "show your typing shortcuts (from ~/.qed/config.toml)", _aliases),
+    Command(("facts",), "[topic]", "library facts by topic", _facts, keys="Space f"),
+    Command(("set",), "option", "ascii · symbols · rnu · nornu · raw · noraw", lambda ui, a, f: set_option(ui, a),
+            keys="Space u (ascii ⇄ symbols)  ·  Space r (raw)",
+            detail="ascii / symbols: plain typing or paper notation for the whole file. rnu / nornu: relative "
+                   "line numbers. raw / noraw: also show Lean's own error text."),
+    Command(("export",), "[file]", "write the Lean 4 that Lean accepted", _export,
+            detail="Default file: the same name ending in .lean. Only lines Lean accepted are written."),
+    Command(("check",), "", "check the whole file again", _check),
+    Command(("lean",), "", "show or hide the Lean pane", _lean, keys="Space t"),
+    Command(("restart",), "", "restart Lean (if it got stuck)", _restart),
+]
+BY_NAME = {name: c for c in COMMANDS for name in c.names}
+
+
 def run_command(ui: "QedApp", text: str) -> None:
     cmd, _, arg = text.strip().partition(" ")
     arg = arg.strip()
     force = cmd.endswith("!")
     cmd = cmd.rstrip("!")
-
-    if cmd in ("w", "write"):
-        ui.save(Path(arg).expanduser() if arg else None)
-    elif cmd in ("q", "quit"):
-        if ui.modified and not force:
-            ui.say("No write since last change (:w to save, :q! to discard)", error=True)
-        else:
-            ui.app.exit()
-    elif cmd in ("wq", "x"):
-        ui.save()
-        ui.app.exit()
-    elif cmd in ("e", "edit"):
-        if not arg:
-            ui.say("usage: :e file.qed", error=True)
-        elif ui.modified and not force:
-            ui.say("No write since last change (:w first, or :e! to discard)", error=True)
-        else:
-            open_file(ui, Path(arg).expanduser())
-    elif cmd == "export":
-        target = Path(arg).expanduser() if arg else ui.path.with_suffix(".lean")
-        if ui.report and ui.report.lean_file:
-            target.write_text(ui.report.lean_file + "\n")  # only what Lean accepted
-            ui.say(f"verified Lean 4 written to {target}")
-        else:
-            target.write_text(translate_document(parse_document(ui.buffer.text)))
-            ui.say(f"Lean 4 translation (not yet checked) written to {target}")
-    elif cmd == "set":
-        set_option(ui, arg)
-    elif cmd in ("h", "help"):
-        ui.say(help_text(arg or None))
-    elif cmd == "facts":
-        ui.say(facts_text(arg))
-    elif cmd in ("notation", "symbols", "digraphs"):
-        ui.palette.show(arg, from_insert=False)
-    elif cmd == "aliases":
-        from .. import config
-        from ..lang import symbols
-
-        mine = "  ".join(f"{k} → {v}" for k, v in symbols.ALIASES.items()) or "none yet"
-        ui.say(f"your aliases: {mine}\nadd them in {config.PATH}  (qed config creates it with examples)")
-    elif cmd == "tutor":
-        open_file(ui, tutor_chapter(int(arg) if arg.isdigit() else None, reset=force))
-    elif cmd in ("next", "n", "prev", "previous", "N"):
-        step(ui, -1 if cmd in ("prev", "previous", "N") else +1)
-    elif cmd == "check":
-        ui.schedule_check()
-    elif cmd == "lean":
-        ui.show_lean = not ui.show_lean
-    elif cmd == "restart":
-        ui.lean_state = "starting"
-        ui.in_background(lambda: (ui.session.repl.restart(), setattr(ui, "lean_state", "ready"), ui.schedule_check()))
-    elif cmd.isdigit():  # :42 jumps to line 42
+    if cmd.isdigit():  # :42 jumps to line 42
         row = max(0, min(int(cmd) - 1, ui.buffer.document.line_count - 1))
         ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(row, 0)
+    elif cmd in BY_NAME:
+        BY_NAME[cmd].run(ui, arg, force)
     elif cmd:
-        ui.say(f"not a command: {cmd}   (:help lists them)", error=True)
+        close = sorted(BY_NAME, key=lambda n: -_similar(n, cmd))[:3]
+        ui.say(f"not a command: {cmd}   did you mean: {'  '.join(':' + c for c in close)}?   (:help commands)",
+               error=True)
+
+
+def command_completer():
+    """Tab completion for the : line, showing what each command does and its shortcut."""
+    from prompt_toolkit.completion import WordCompleter
+
+    meta = {}
+    for c in COMMANDS:
+        for n in c.names:
+            meta[n] = c.summary + (f"   [{c.keys}]" if c.keys else "")
+    return WordCompleter(list(meta), meta_dict=meta, sentence=True, match_middle=False)
+
+
+def _similar(a: str, b: str) -> int:
+    return sum(1 for x, y in zip(a, b) if x == y) + (2 if a.startswith(b[:1]) else 0)
 
 
 def open_file(ui: "QedApp", path: Path) -> None:
@@ -91,7 +193,8 @@ def open_file(ui: "QedApp", path: Path) -> None:
     text = ui.render(path.read_text()) if path.exists() else ""
     ui.saved_text = text
     ui.buffer.set_document(Document(text, 0), bypass_readonly=True)
-    ui.say(f"opened {path.name}" + ("   — :next for the next chapter" if path.parent == TUTOR_HOME else ""))
+    ui.say(f"opened {path.name}" + ("   — gt / :next next chapter · gT / :prev previous · :chapters all"
+                                    if path.parent.name == "tutor" else ""))
 
 
 def step(ui: "QedApp", direction: int) -> None:
@@ -109,6 +212,29 @@ def step(ui: "QedApp", direction: int) -> None:
     open_file(ui, files[i])
 
 
+def _progress_file(folder: Path) -> Path:
+    return folder / ".progress.json"
+
+
+def mark_done(chapter: Path) -> None:
+    """Remember that a tutor chapter was finished (shown in :chapters)."""
+    path = _progress_file(chapter.parent)
+    done = json.loads(path.read_text()) if path.exists() else {}
+    done[chapter.name] = True
+    try:
+        path.write_text(json.dumps(done, indent=1))
+    except OSError:
+        pass
+
+
+def is_done(chapter: Path) -> bool:
+    path = _progress_file(chapter.parent)
+    try:
+        return bool(json.loads(path.read_text()).get(chapter.name))
+    except (OSError, ValueError):
+        return False
+
+
 def tutor_chapter(number: int | None = None, reset: bool = False) -> Path:
     """Copy the lessons to ~/.qed/tutor (keeping your work) and pick a chapter:
     the one asked for, else the first that still has a `todo`."""
@@ -117,6 +243,8 @@ def tutor_chapter(number: int | None = None, reset: bool = False) -> Path:
         dst = TUTOR_HOME / src.name
         if reset or not dst.exists():
             shutil.copy(src, dst)
+    if reset and _progress_file(TUTOR_HOME).exists():
+        _progress_file(TUTOR_HOME).unlink()
     chapters = sorted(TUTOR_HOME.glob("*.qed"))
     if number is not None:
         match = [c for c in chapters if c.name.startswith(f"{number:02d}")]

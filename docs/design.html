@@ -208,7 +208,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--mute
     <span><b>~30</b> words for a first proofs course</span>
     <span><b>1</b> Lean step per line</span>
     <span><b>16</b>-chapter tutor</span>
-    <span><b>175</b> tests, real Lean included</span>
+    <span><b>195</b> tests, real Lean included</span>
     <span>Mathlib <b>v4.35.0</b></span>
   </div>
   <figure class="board" style="margin:0">
@@ -604,9 +604,12 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <dt><kbd>]e</kbd> <kbd>[e</kbd></dt><dd>next or previous problem</dd>
       <dt><kbd>:w</kbd> <kbd>:q</kbd> <kbd>:wq</kbd> <kbd>:e</kbd></dt><dd>write, quit, both, open a file</dd>
       <dt><kbd>:export</kbd></dt><dd>write the Lean 4 that Lean accepted</dd>
-      <dt><kbd>:next</kbd> <kbd>:prev</kbd></dt><dd>next or previous tutor chapter</dd>
+      <dt><kbd>gt</kbd> <kbd>gT</kbd></dt><dd>next or previous tutor chapter (also <kbd>:next</kbd> <kbd>:prev</kbd>); saves first</dd>
+      <dt><kbd>Space</kbd> <kbd>c</kbd></dt><dd>list of chapters, done or open; Enter opens one</dd>
+      <dt><kbd>F1</kbd> <kbd>:help</kbd></dt><dd>scrollable help: j/k, / to search, Enter follows a link, Backspace back, q closes</dd>
       <dt><kbd>:set rnu</kbd></dt><dd>relative line numbers</dd>
-      <dt><kbd>:help take</kbd></dt><dd>help for one verb; <kbd>:help</kbd> for everything</dd>
+      <dt><kbd>:help next</kbd></dt><dd>straight to one page: any command, verb, key or topic</dd>
+      <dt><kbd>:</kbd> <kbd>Tab</kbd></dt><dd>command line with completion: each command, what it does, its shortcut</dd>
       <dt><kbd>:tutor 5</kbd></dt><dd>open tutor chapter 5</dd>
     </dl>
   </div>
@@ -621,7 +624,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <div class="stack">
       <h3>How this was verified</h3>
       <ul class="list">
-        <li><b>175 tests pass</b>, including end-to-end runs against real Lean: parser, golden translations, paper notation, the notation catalog, matrices, sequences, reserved letters, aliases, goal shapes, editor keys and palette, every example, every broken example, and a full play-through of the tutor.</li>
+        <li><b>195 tests pass</b>, including end-to-end runs against real Lean: parser, golden translations, paper notation, the notation catalog, matrices, sequences, reserved letters, aliases, goal shapes, editor keys and palette, every example, every broken example, a full play-through of the tutor, and a check that every help link leads somewhere.</li>
         <li><b>Six example files</b> check with no errors: 20 proofs verified by Lean, plus calculator lines and decided statements.</li>
         <li><b>The exported Lean compiles on its own.</b> Each file's accepted Lean was compiled with plain <code>lake env lean</code>, with zero errors.</li>
         <li><b>Facts can't drift.</b> All 92 fact statements were read from Lean itself.</li>

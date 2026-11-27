@@ -29,6 +29,7 @@ STYLE = Style.from_dict({
     "status.err": "reverse #e06c75", "cmdline": "",
     "line-number": "#5c6370", "line-number.current": "bold #e5c07b",
     "palette.sel": "reverse", "matrix": "#61afef",
+    "help.title": "bold #e5c07b", "help.heading": "bold #c678dd", "help.link": "underline #61afef",
 })
 
 KEYWORDS = {"claim", "qed", "let", "lean"}
@@ -125,7 +126,9 @@ def message_fragments(app: "QedApp") -> StyleAndTextTuples:
     preview = app.matrix_preview()
     if preview:
         return [("class:matrix", " " + "\n ".join(preview))]
-    return [("class:dim", " ? hint · K what-is · Ctrl-k / Space n notation · Space s search · Space t Lean · :help")]
+    if app.chapter_position():
+        return [("class:dim", " ? hint · K what-is · gt / gT next / previous chapter · :chapters · F1 or :help")]
+    return [("class:dim", " ? hint · K what-is · Ctrl-k / Space n notation · Space s search · F1 or :help")]
 
 
 def lean_fragments(app: "QedApp") -> StyleAndTextTuples:
@@ -143,12 +146,16 @@ def status_fragments(app: "QedApp") -> StyleAndTextTuples:
     mode = app.mode_name()
     doc = app.buffer.document
     counts = app.report.counts() if app.report else {}
-    tally = "  ".join(f"{s}{counts[k]}" for k, s in (("done", "∎"), ("ok", "✔"), ("error", "✘"), ("warn", "⚠"))
-                      if counts.get(k))
+    tally = "  ".join(f"{s}{counts[k]}" for k, s in (("done", "∎"), ("ok", "✔"), ("false", "false "),
+                                                      ("error", "✘"), ("warn", "⚠")) if counts.get(k))
     todos = app.todo_count()
     if todos:
         tally += f"  todo {todos}"
     tally += "   " + ("ASCII" if app.ascii else "∀∃ℝ")
+    chapter = app.chapter_position()
+    if chapter:
+        left_extra = f"  {chapter} · gT ◀ ▶ gt"
+        tally = left_extra + "   " + tally
     modified = " [+]" if app.modified else ""
     lean = app.lean_status_text()
     mode_cls = "class:status.insert" if mode == "INSERT" else "class:status.mode"

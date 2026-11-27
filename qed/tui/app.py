@@ -29,8 +29,12 @@ from .. import config
 from ..lang import symbols
 from ..lang.symbols import finish_word, live, to_ascii, to_unicode
 from . import panes
-from .palette import Palette
+from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.widgets import SearchToolbar
+
+from .commands import command_completer, mark_done
+from .palette import Palette
+from .viewer import Viewer
 
 WELCOME = """\
 # qed scratchpad — type a line; Lean answers on the right as you type.
@@ -51,7 +55,8 @@ class QedApp:
                              on_text_changed=lambda _: self.schedule_check(),
                              on_text_insert=lambda buf: self.on_insert(buf),
                              on_cursor_position_changed=lambda _: self.on_cursor_moved())
-        self.cmd_buffer = Buffer(multiline=False, accept_handler=self._accept_command)
+        self.cmd_buffer = Buffer(multiline=False, accept_handler=self._accept_command,
+                                 completer=command_completer(), complete_while_typing=True)
         self.session = Session(repl or LeanRepl())
         self.report: Report | None = None
         self.checked_lines: list[str] = []
@@ -71,7 +76,9 @@ class QedApp:
         self._wake = threading.Event()
         self._stop = False
         self.command_mode = False
+        self.search_toolbar = SearchToolbar(vi_mode=True)  # / and n, N, like vim
         self.palette = Palette(self)
+        self.viewer = Viewer(self)
         self.app = self._build_app()
         if cfg.problems:
             self.say("config: " + "; ".join(cfg.problems), error=True)
@@ -84,7 +91,6 @@ class QedApp:
     def _build_app(self) -> Application:
         from .keys import build_key_bindings
 
-        self.search_toolbar = SearchToolbar(vi_mode=True)  # / and n, N, like vim
         editor = Window(
             BufferControl(self.buffer, lexer=panes.QedLexer(), search_buffer_control=self.search_toolbar.control,
                           input_processors=[panes.ResultsProcessor(self)], include_default_input_processors=True),
@@ -117,8 +123,12 @@ class QedApp:
             title(lambda: "insight"), message,
             self.search_toolbar, status, cmdline,
         ])
-        root = FloatContainer(body, floats=[Float(ConditionalContainer(
-            self.palette.container, filter=Condition(lambda: self.palette.open)), top=1)])
+        root = FloatContainer(body, floats=[
+            Float(ConditionalContainer(self.viewer.container, filter=Condition(lambda: self.viewer.open)),
+                  top=0, bottom=1, left=1, right=1),
+            Float(ConditionalContainer(self.palette.container, filter=Condition(lambda: self.palette.open)), top=1),
+            Float(CompletionsMenu(max_height=14, scroll_offset=1), xcursor=True, ycursor=True),
+        ])
         return Application(layout=Layout(root, focused_element=editor), key_bindings=build_key_bindings(self),
                            editing_mode=EditingMode.VI, full_screen=True, style=panes.STYLE,
                            mouse_support=False)
@@ -155,7 +165,7 @@ class QedApp:
             self._invalidate()
             try:
                 report = self.session.check(text, cancel=lambda: self._version != version,
-                                            on_update=lambda rep: self._publish(rep, text, version))
+                                            on_update=lambda rep: self._publish(rep, text, version, final=False))
                 self._publish(report, text, version)
             except ReplError as e:
                 self.message, self.message_is_error = str(e), True
@@ -164,10 +174,19 @@ class QedApp:
             self.lean_state = "ready"
             self._invalidate()
 
+    def chapter_position(self) -> str:
+        """"chapter 3/15" when editing a tutor chapter."""
+        if self.path.parent.name != "tutor":
+            return ""
+        files = sorted(self.path.parent.glob("*.qed"))
+        if self.path not in files:
+            return ""
+        return f"chapter {self.path.name[:2].lstrip('0') or '0'}/{len(files) - 1}"
+
     def todo_count(self) -> int:
         return sum(1 for line in self.buffer.document.lines if line.strip() == "todo")
 
-    def _publish(self, report: Report, text: str, version: int) -> None:
+    def _publish(self, report: Report, text: str, version: int, final: bool = True) -> None:
         if version != self._version and report.cancelled:
             return
         was_done = self._chapter_done()
@@ -176,8 +195,9 @@ class QedApp:
         self.checked_items = parse_document(text)
         widths = [len(l) for l in self.checked_lines if l.strip()]
         self.result_column = min(max(widths, default=20) + 3, 60)
-        if not report.cancelled and not was_done and self._chapter_done() and version == self._version:
-            self.say("🎉 chapter complete: everything checks, nothing left to fix.   :next for the next chapter")
+        if final and not report.cancelled and not was_done and self._chapter_done() and version == self._version:
+            mark_done(self.path)
+            self.say("🎉 chapter complete: everything checks, nothing left to fix.   gt or :next for the next chapter")
         self._invalidate()
 
     def _chapter_done(self) -> bool:
@@ -338,6 +358,9 @@ class QedApp:
         return {InputMode.INSERT: "INSERT", InputMode.REPLACE: "REPLACE"}.get(mode, "NORMAL")
 
     def say(self, text: str, error: bool = False) -> None:
+        if text.count("\n") >= 10:  # too long for the insight pane: show it where it can scroll
+            self.viewer.text_page(text.splitlines()[0][:40], text)
+            return
         self.message, self.message_is_error = text, error
         self._invalidate()
 
@@ -356,7 +379,7 @@ class QedApp:
 
         text = buf.text
         self.command_mode = False
-        self.app.layout.focus(self.buffer)
+        self.app.layout.focus(self.viewer.buffer if self.viewer.open else self.buffer)
         self.app.vi_state.input_mode = InputMode.NAVIGATION
         run_command(self, text)
         return False

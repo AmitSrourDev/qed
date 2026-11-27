@@ -173,9 +173,22 @@ All the usual vi editing (`hjkl w b gg 42G 0 $ r dd yy p u Ctrl-r`, counts, visu
 | `]e` `[e` | next / previous problem |
 | `:w :q :wq :e file` | as in vim |
 | `:export [file]` | write the Lean 4 that Lean accepted |
-| `:next` `:prev` | next / previous chapter (any folder of .qed files) |
+| `gt` `gT` · `:next` `:prev` | next / previous chapter (any folder of .qed files); saves first |
+| `Space c` · `:chapters` | list of tutor chapters (done / open); Enter opens one |
+| `F1` · `:help [topic]` | the help viewer (see below) |
+| `:` then `Tab` | command line with completion: every command, what it does, its shortcut |
 | `:set rnu` | relative line numbers |
-| `:help [verb]`, `:tutor [N]` | help, lessons (chapter N) |
+| `:tutor [N]` | lessons (chapter N; `:tutor!` starts over) |
+
+### Help
+
+`F1` or `:help` opens a scrollable help viewer, built from qed's own tables so it lists
+every command, key and proof move. Scroll with `j`/`k`, `Ctrl-d`/`Ctrl-u`, `gg`/`G`,
+search with `/`. Enter (or `K`, `Ctrl-]`) follows a `|link|`, Backspace goes back, `q` (or
+`:q`) closes. Jump straight to a page with `:help next`, `:help take`, `:help Space s`,
+`:help matrices`; anything else lists the pages that mention it. Every command has a
+page with its shortcut, and a test checks that no link leads nowhere. Output too long
+for the insight pane (fact lists, for example) opens in the same viewer.
 
 ## How it works
 

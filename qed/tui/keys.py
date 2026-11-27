@@ -27,7 +27,8 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
     kb = KeyBindings()
     in_cmd = Condition(lambda: ui.command_mode)
     in_palette = Condition(lambda: ui.palette.open)
-    in_editor = has_focus(ui.buffer)  # not the : line, the palette or the / search bar
+    in_editor = has_focus(ui.buffer)  # not the : line, the palette, help or the / search bar
+    in_help = has_focus(ui.viewer.buffer) & ~in_cmd
     normal = vi_navigation_mode & in_editor & ~in_cmd & ~in_palette
     insert = vi_insert_mode & in_editor & ~in_cmd & ~in_palette
 
@@ -67,7 +68,7 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
     def _(event):
         ui.palette.next_group(-1)
 
-    @kb.add(":", filter=normal, eager=True)
+    @kb.add(":", filter=normal | (in_help & vi_navigation_mode), eager=True)
     def _(event):
         ui.command_mode = True
         ui.cmd_buffer.reset()
@@ -78,8 +79,46 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
     @kb.add("c-c", filter=in_cmd, eager=True)
     def _(event):
         ui.command_mode = False
-        event.app.layout.focus(ui.buffer)
+        event.app.layout.focus(ui.viewer.buffer if ui.viewer.open else ui.buffer)
         event.app.vi_state.input_mode = InputMode.NAVIGATION
+
+    # ── help viewer ──
+    @kb.add("f1")
+    def _(event):
+        ui.viewer.show("index")
+
+    @kb.add("enter", filter=in_help, eager=True)
+    @kb.add("K", filter=in_help, eager=True)
+    @kb.add("c-]", filter=in_help, eager=True)
+    def _(event):
+        ui.viewer.follow()
+
+    @kb.add("backspace", filter=in_help, eager=True)
+    @kb.add("c-o", filter=in_help, eager=True)
+    def _(event):
+        ui.viewer.back()
+
+    @kb.add("q", filter=in_help, eager=True)
+    @kb.add("escape", filter=in_help, eager=True)
+    def _(event):
+        ui.viewer.close()
+
+    # ── chapters ──
+    @kb.add("g", "t", filter=normal)
+    def _(event):
+        from .commands import step
+
+        step(ui, +1)
+
+    @kb.add("g", "T", filter=normal)
+    def _(event):
+        from .commands import step
+
+        step(ui, -1)
+
+    @kb.add("space", "c", filter=normal)
+    def _(event):
+        ui.viewer.show("chapters")
 
     @kb.add("escape", filter=normal)
     def _(event):

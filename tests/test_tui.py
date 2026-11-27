@@ -70,7 +70,7 @@ def test_commands_write_and_refuse_dirty_quit(tmp_path):
     run_command(ui, "set ascii")
     assert ui.ascii
     run_command(ui, "help take")
-    assert "intro" in ui.message
+    assert ui.viewer.open and "intro" in ui.viewer.buffer.text
 
 
 def test_symbols_render_on_open_and_toggle(tmp_path):
@@ -121,3 +121,42 @@ def test_matrix_preview_for_the_cursor_line(tmp_path):
     ui = make_ui(tmp_path, "let A := [1, 2;\n          3, 4]\n")
     ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(1, 12)
     assert ui.matrix_preview()[:3] == ["2×2 matrix", "⎡1  2⎤", "⎣3  4⎦"]
+
+
+def test_help_viewer_scrolls_follows_links_and_goes_back(tmp_path):
+    ui = make_ui(tmp_path, "1 + 1\n")
+    run_command(ui, "help")
+    assert ui.viewer.open and ui.viewer.topic == "index" and ui.viewer.buffer.read_only()
+    doc = ui.viewer.buffer.document
+    row = next(i for i, l in enumerate(doc.lines) if "|commands|" in l)
+    ui.viewer.buffer.cursor_position = doc.translate_row_col_to_index(row, doc.lines[row].index("|commands|") + 2)
+    ui.viewer.follow()
+    assert ui.viewer.topic == "commands" and "|:next|" in ui.viewer.buffer.text
+    ui.viewer.back()
+    assert ui.viewer.topic == "index"
+    run_command(ui, "q")  # in help, :q closes help, not qed
+    assert not ui.viewer.open
+
+
+def test_chapters_next_and_previous(tmp_path):
+    folder = tmp_path / "tutor"
+    folder.mkdir()
+    for name in ("00-a.qed", "01-b.qed", "02-c.qed"):
+        (folder / name).write_text(f"# {name}\n1 + 1 == 2\n")
+    ui = QedApp(folder / "01-b.qed", start_lean=False)
+    assert ui.chapter_position() == "chapter 1/2"
+    from qed.tui.commands import step
+
+    step(ui, -1)
+    assert ui.path.name == "00-a.qed"
+    step(ui, +1)
+    step(ui, +1)
+    assert ui.path.name == "02-c.qed"
+    ui.viewer.show("chapters")
+    assert "◀ you are here" in ui.viewer.buffer.text and "|chapter:00|" in ui.viewer.buffer.text
+
+
+def test_long_messages_open_where_they_can_scroll(tmp_path):
+    ui = make_ui(tmp_path, "")
+    ui.say("\n".join(f"line {i}" for i in range(30)))
+    assert ui.viewer.open and "line 29" in ui.viewer.buffer.text

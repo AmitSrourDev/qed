@@ -60,25 +60,24 @@ WORDS = {
     "Q": "ℚ  — fractions   (type: Q)", "R": "ℝ  — real numbers   (type: R)", "C": "ℂ  — complex numbers   (type: C)",
 }
 
-KEYS = [
-    ("i a o O / Esc", "insert / back to normal mode (all usual vi motions work)"),
-    ("Enter (insert)", "new line with smart indent; the line is checked as you type"),
-    ("K", "what is this? (verb, word, your definition, or a Mathlib fact)"),
-    ("gd", "go to the definition of the name under the cursor"),
-    ("?", "hint ladder: question → moves → a tactic Lean confirms (press again)"),
-    ("Space s", "search Mathlib for a fact that closes the goal (exact?)"),
-    ("Space i", "insert the last suggestion as the next proof step"),
-    ("Space t", "toggle the Lean pane (see the Lean behind each line)"),
-    ("Space f", "fact list by topic"),
-    ("Space u", "switch paper notation (∀ ∈ ℝ x² ∑) ⇄ typed ASCII, whole file"),
-    ("Ctrl-k / Space n", "notation palette: every symbol by group; type to search, Enter inserts"),
-    ("] e  / [ e", "next / previous problem"),
-    (":w :q :wq :e", "write / quit / write+quit / open file"),
-    (":export [f]", "write the generated Lean 4 file"),
-    (":set rnu", "relative line numbers"),
-    (":next :prev", "next / previous file in this folder (tutor chapters); :tutor N opens chapter N"),
-    (":help [verb]", "this help, or one verb"),
-    (":notation [q]", "open the palette with a search;  :aliases shows your shortcuts"),
+KEYS = [  # (keys, what they do, help page)
+    ("i a o O  Esc", "insert before / after / new line; back to NORMAL", "editing"),
+    ("Enter (insert)", "new line, indented for proof steps under a claim", "editing"),
+    ("K", "what is this? (word, symbol, verb, your definition, a library fact)", "notation"),
+    ("gd", "go to where a name is defined", None),
+    ("?", "hint ladder: question → moves → a finisher Lean confirms", "hints"),
+    ("Space s", "search the library for a fact that closes the goal", "search"),
+    ("Space i", "insert the last suggestion as the next line", "hints"),
+    ("Space t", "show / hide the Lean pane", "lean"),
+    ("Space f", "facts by topic", "facts"),
+    ("Space u", "paper notation ⇄ plain ASCII, whole file", "symbols"),
+    ("Ctrl-k  Space n", "notation palette: every symbol, searchable", "notation"),
+    ("Space c", "list of tutor chapters", "chapters"),
+    ("gt  gT", "next / previous chapter (next / previous file in the folder)", "tutor"),
+    ("]e  [e", "next / previous problem", "moving"),
+    ("/  n  N", "search the file; next / previous match", "moving"),
+    ("F1", "help", "index"),
+    (":", "command line (Tab completes; see the list)", "commands"),
 ]
 
 
@@ -90,11 +89,3 @@ def verb_help(word: str) -> str | None:
     if word in WORDS:
         return WORDS[word]
     return None
-
-
-def help_text(topic: str | None = None) -> str:
-    if topic:
-        return verb_help(topic) or f"no help for {topic!r}"
-    keys = "\n".join(f"  {k:<16} {v}" for k, v in KEYS)
-    verbs = "  " + " · ".join(VERBS)
-    return f"KEYS\n{keys}\n\nVERBS (K on any of them, or :help verb)\n{verbs}"

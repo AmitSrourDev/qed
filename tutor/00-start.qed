@@ -31,7 +31,10 @@
 # ── 3. Asking ────────────────────────────────────────────────────────────
 #   K           "what is this?"  Put the cursor on any word or symbol, press K.
 #               Try it on the words in this line:   ==   take   all
-#   :help       every key and every word
+#   F1 or :help the help pages. Scroll with j / k, press Enter on a |link| to
+#               open it, Backspace to come back, q to close.
+#               :help next   jumps straight to one page (a command, a verb, a key).
+#   :           start a command. Tab completes it and shows what each one does.
 #
 # ── 4. Paper notation ────────────────────────────────────────────────────
 #   You type plain keys; qed draws the symbols you would write on paper:
@@ -56,7 +59,13 @@
 # Now press o on the line below and type your own:  2 + 2 == 4  then Esc.
 # Watch the verdict appear as you type.
 #
-# When nothing is false any more, type  :next  and press Enter.
+# ── 6. Moving between chapters ───────────────────────────────────────────
+#   gt   or :next       next chapter               (your work is saved first)
+#   gT   or :prev       previous chapter
+#   Space c or :chapters  all chapters: move to one, press Enter
+#   The bottom bar shows which chapter you are in.
+#
+# When nothing is false any more, qed congratulates you. Then press gt.
 #
 # ════ Answers (only when stuck) ════
 # @fix 1 + 1 == 2
