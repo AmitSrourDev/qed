@@ -193,9 +193,9 @@ class Translator:
             # no discharger: Lean must not finish the goal behind the learner's back
             return "use (discharger := skip) " + ", ".join(self.term(x, env) for x in a["exprs"])
         if v == "get":
-            return f"obtain ⟨{', '.join(map(L, a['names']))}⟩ := {L(a['source'])}"
+            return f"obtain ⟨{', '.join(map(L, a['names']))}⟩ := {self._source(a['source'], env)}"
         if v == "cases":
-            return f"rcases {L(a['source'])} with {' | '.join(map(L, a['alts']))}"
+            return f"rcases {self._source(a['source'], env)} with {' | '.join(map(L, a['alts']))}"
         if v == "contra":
             return f"by_contra {L(a['name'])}"
         if v == "have":
@@ -237,6 +237,10 @@ class Translator:
         return tac
 
     # ── steps helpers ────────────────────────────────────────────────────────
+
+    def _source(self, src: str, env: dict[str, Kind]) -> str:
+        """What get / cases unpack: a given (h) or a fact applied to arguments (exists_nat_gt(1/eps))."""
+        return lean_name(src) if re.fullmatch(r"[\w.']+", src) else self.term(parse_expr(src), env)
 
     def _take(self, names: list[str], env: dict[str, Kind]) -> list[str]:
         """`take x` names the next ∀-variable (reusing its kind). A group or vector space also

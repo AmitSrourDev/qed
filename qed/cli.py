@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .lang.parser import parse_document
-from .lang.pretty import pretty_goal
+from .lang.pretty import pretty_expr, pretty_goal
 from .lang.translate import translate_document
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,8 +52,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         if args.raw and res.raw:
             for raw_line in res.raw.splitlines()[:8]:
                 print(f"      {color('lean: ' + raw_line, 'dim', tty)}")
-        if args.goals and res.goals is not None:
-            show_goals(res.goals, tty, args.ascii)
+        if args.goals and res.open_goal()[0] is not None:
+            show_goals(res.open_goal()[0], tty, args.ascii)
     counts = report.counts()
     summary = "  ".join(f"{sym} {counts[k]}" for k, sym in
                         (("ok", "✔"), ("done", "∎"), ("false", "✗false"), ("warn", "⚠"), ("error", "✘"))
@@ -77,6 +77,58 @@ def show_goals(goals: list[str], tty: bool, ascii: bool) -> None:
         print(color(f"        ⊢ {target}", "info", tty) + color(f"     ({classify(g).move})", "dim", tty))
     if len(goals) > 1:
         print(color(f"        (+{len(goals) - 1} more goal{'s' if len(goals) > 2 else ''})", "dim", tty))
+
+
+def cmd_suggest(args: argparse.Namespace) -> int:
+    """What to do at one line: the goal, the move that fits, finishers Lean confirms, a library fact."""
+    from .engine.insights import classify, rank, tactic_to_qed
+    from .engine.repl import LeanRepl, ReplError
+    from .engine.session import Session
+
+    text = Path(args.file).read_text()
+    repl = LeanRepl()
+    try:
+        repl.start()
+    except ReplError as e:
+        print(f"qed: {e}", file=sys.stderr)
+        return 2
+    session = Session(repl)
+    report = session.check(text)
+    row = args.line - 1
+    res = report.results.get(row)
+    lines = text.splitlines()
+    print(f"line {args.line}: {lines[row].strip() if row < len(lines) else ''}")
+    if res is None:
+        print("  no proof step on this line (put the line inside a claim, or use a `todo` line)")
+        return 1
+    goals, ps = res.open_goal()
+    if res.status == "error":
+        print(f"  ✘ {res.detail}")
+    if not goals or ps is None:
+        print("  no open goal here" + ("" if res.status != "done" else " — the proof is complete"))
+        return 0
+    hyps, target = pretty_goal(goals[0], args.ascii)
+    for h in hyps:
+        print(f"  {h}")
+    print(f"  ⊢ {target}")
+    if len(goals) > 1:
+        print(f"  (+{len(goals) - 1} more goal{'s' if len(goals) > 2 else ''})")
+    shape = classify(goals[0])
+    print(f"\n  move:     {shape.move}")
+    print(f"  question: {shape.question}")
+    found = session.hint(ps)
+    closers = rank([t for t, closes, _ in found if closes])
+    progress = [(t, rest) for t, closes, rest in found if not closes and rest]
+    if closers:
+        print("  finishers Lean confirms: " + "  ·  ".join(tactic_to_qed(t) for t in closers[:4]))
+    elif progress:
+        t, rest = progress[0]
+        print(f"  no one-step finish; {tactic_to_qed(t)} makes progress, leaving: {pretty_expr(rest, args.ascii)}")
+    facts = session.search(ps)
+    if facts:
+        print("  a library fact that closes it: " + tactic_to_qed(facts[0]))
+    repl.close()
+    return 0
 
 
 def cmd_translate(args: argparse.Namespace) -> int:
@@ -123,7 +175,7 @@ def cmd_config(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    commands = {"check", "translate", "eval", "tutor", "config"}
+    commands = {"check", "translate", "eval", "tutor", "config", "suggest"}
     if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
         argv = ["edit", *argv]
     p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
@@ -150,6 +202,11 @@ def main(argv: list[str] | None = None) -> int:
     tu.add_argument("chapter", nargs="?", type=int, help="chapter number (default: first unfinished)")
     tu.add_argument("--reset", action="store_true", help="start the lessons over")
     tu.set_defaults(fn=cmd_tutor)
+    sg = sub.add_parser("suggest", help="the goal at a line, and what Lean suggests (like ? and Space s)")
+    sg.add_argument("file")
+    sg.add_argument("--line", type=int, required=True, help="line number (put `todo` where you're stuck)")
+    sg.add_argument("--ascii", action="store_true")
+    sg.set_defaults(fn=cmd_suggest)
     cf = sub.add_parser("config", help="create / show ~/.qed/config.toml (aliases, default notation)")
     cf.set_defaults(fn=cmd_config)
     args = p.parse_args(argv)

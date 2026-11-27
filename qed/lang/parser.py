@@ -405,9 +405,14 @@ def _logical_lines(text: str) -> list[tuple[int, str, str, list[int]]]:
 def parse_document(text: str) -> list[A.Line]:
     items: list[A.Line] = []
     claim: A.Claim | None = None
+    broken = False  # a claim whose statement didn't parse: skip its proof quietly
     for lineno, raw, code, extra in _logical_lines(text):
         indented = code[0].isspace()
         body = code.strip()
+        if broken and (indented or body == "qed"):
+            broken = body != "qed"
+            continue
+        broken = False
         if claim is not None and (indented or body == "qed"):
             if body == "qed":
                 claim.qed_line = lineno
@@ -427,6 +432,7 @@ def parse_document(text: str) -> list[A.Line]:
             item = parse_top(lineno, body, raw)
         except QedSyntaxError as e:
             items.append(A.Problem(lineno, raw, e.message, e.col + (len(raw) - len(raw.lstrip()))))
+            broken = body.startswith("claim")
             continue
         items.append(item)
         if isinstance(item, A.Claim) and item.inline_by is None:

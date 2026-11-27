@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Run the qed command-line tool, wherever it is installed.
+# Looks for: $QED (a qed executable), `qed` on PATH, $QED_HOME/.venv/bin/qed, ~/Projects/qed/.venv/bin/qed.
+set -euo pipefail
+for candidate in "${QED:-}" "$(command -v qed 2>/dev/null || true)" \
+                 "${QED_HOME:+$QED_HOME/.venv/bin/qed}" "$HOME/Projects/qed/.venv/bin/qed"; do
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+    export PATH="$HOME/.elan/bin:$PATH"   # Lean's toolchain manager
+    exec "$candidate" "$@"
+  fi
+done
+echo "qed not found. Set QED_HOME to the qed repository (it contains .venv/bin/qed), or QED to the executable." >&2
+echo "Install: see the README in the qed repository (elan + 'lake exe cache get' + 'pip install -e .')." >&2
+exit 2
