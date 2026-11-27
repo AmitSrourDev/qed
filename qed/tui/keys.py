@@ -5,12 +5,14 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from prompt_toolkit.filters import Condition, vi_insert_mode, vi_navigation_mode
+from prompt_toolkit.filters import Condition, has_focus, vi_insert_mode, vi_navigation_mode
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.vi_state import InputMode
 
 from ..engine.insights import hint_rung, rank, tactic_to_qed
-from ..help import verb_help
+from ..help import VERBS, verb_help
+from ..lang.notation import lookup
+from ..lang.translate import split_subscript
 from ..lang.pretty import pretty_expr, pretty_goal
 from ..lang.symbols import BACK, SIGMA_BLOCK
 from ..lang.translate import BUILTINS
@@ -24,8 +26,46 @@ PROBLEMS = ("error", "warn", "false")
 def build_key_bindings(ui: "QedApp") -> KeyBindings:
     kb = KeyBindings()
     in_cmd = Condition(lambda: ui.command_mode)
-    normal = vi_navigation_mode & ~in_cmd
-    insert = vi_insert_mode & ~in_cmd
+    in_palette = Condition(lambda: ui.palette.open)
+    in_editor = has_focus(ui.buffer)  # not the : line, the palette or the / search bar
+    normal = vi_navigation_mode & in_editor & ~in_cmd & ~in_palette
+    insert = vi_insert_mode & in_editor & ~in_cmd & ~in_palette
+
+    # ── the notation palette ──
+    @kb.add("c-k", filter=insert, eager=True)
+    def _(event):  # vim's digraph key: forgot how to type a symbol? search for it
+        ui.palette.show(from_insert=True)
+
+    @kb.add("space", "n", filter=normal)
+    def _(event):
+        ui.palette.show(from_insert=False)
+
+    @kb.add("escape", filter=in_palette, eager=True)
+    @kb.add("c-c", filter=in_palette, eager=True)
+    def _(event):
+        ui.palette.hide()
+
+    @kb.add("enter", filter=in_palette, eager=True)
+    def _(event):
+        ui.palette.choose()
+
+    @kb.add("down", filter=in_palette, eager=True)
+    @kb.add("c-n", filter=in_palette, eager=True)
+    def _(event):
+        ui.palette.move(+1)
+
+    @kb.add("up", filter=in_palette, eager=True)
+    @kb.add("c-p", filter=in_palette, eager=True)
+    def _(event):
+        ui.palette.move(-1)
+
+    @kb.add("tab", filter=in_palette, eager=True)
+    def _(event):
+        ui.palette.next_group(+1)
+
+    @kb.add("s-tab", filter=in_palette, eager=True)
+    def _(event):
+        ui.palette.next_group(-1)
 
     @kb.add(":", filter=normal, eager=True)
     def _(event):
@@ -165,10 +205,25 @@ def hover(ui: "QedApp") -> None:
     if not word:
         ui.say("K explains the word under the cursor — this line is empty")
         return
+    entry = lookup(word) or lookup(BACK.get(word, word))
+    text = verb_help(word) if word in VERBS else None
+    if text:
+        ui.say(text)
+        return
+    if entry:
+        typed = f"   type: {entry.typed}" if entry.typed != entry.symbol else ""
+        example = f"\n   e.g. {entry.example}" if entry.example else ""
+        ui.say(f"{entry.symbol}  {entry.name} — {entry.meaning or entry.name}{typed}{example}"
+               "\n   (Ctrl-k / Space n lists every symbol)")
+        return
+    parts = split_subscript(word)
+    if parts and not (ui.report and word in ui.report.defs):
+        base, idx = parts
+        ui.say(f"{word}  — the name {base} with subscript {idx} (type: {base}_{idx}). If {base} is a sequence "
+               f"(∀ {base} ∈ ℕ → ℝ), {word} is its term number {idx}.")
+        return
     if word in BACK:
         word = BACK[word]
-    if word.endswith("ᵀ") or word in ("²", "³"):
-        word = "^"
     text = verb_help(word)
     if text:
         ui.say(text)

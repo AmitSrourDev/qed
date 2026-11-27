@@ -102,4 +102,22 @@ def test_hover_on_indentation_explains_the_line(tmp_path):
     assert ui.message.startswith("take —")
     ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(0, 9)  # on ∀
     keys.hover(ui)
-    assert "EVERY" in ui.message
+    assert "for all" in ui.message and "type: all" in ui.message
+
+
+def test_palette_finds_and_inserts(tmp_path):
+    ui = make_ui(tmp_path, "claim c: all A B in Set(Z): A cap B \n")
+    ui.buffer.cursor_position = len(ui.buffer.document.lines[0])
+    ui.palette.show("subset", from_insert=True)
+    assert ui.palette.matches[0].symbol == "⊆"
+    ui.palette.choose()
+    assert not ui.palette.open and ui.buffer.document.lines[0].endswith("⊆")
+    ui.palette.show("matrix 3", from_insert=True)
+    ui.palette.choose()  # a multi-line template lines up under where it started
+    assert "0, 0, 0;" in ui.buffer.text
+
+
+def test_matrix_preview_for_the_cursor_line(tmp_path):
+    ui = make_ui(tmp_path, "let A := [1, 2;\n          3, 4]\n")
+    ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(1, 12)
+    assert ui.matrix_preview()[:3] == ["2×2 matrix", "⎡1  2⎤", "⎣3  4⎦"]

@@ -60,6 +60,14 @@ def run_command(ui: "QedApp", text: str) -> None:
         ui.say(help_text(arg or None))
     elif cmd == "facts":
         ui.say(facts_text(arg))
+    elif cmd in ("notation", "symbols", "digraphs"):
+        ui.palette.show(arg, from_insert=False)
+    elif cmd == "aliases":
+        from .. import config
+        from ..lang import symbols
+
+        mine = "  ".join(f"{k} → {v}" for k, v in symbols.ALIASES.items()) or "none yet"
+        ui.say(f"your aliases: {mine}\nadd them in {config.PATH}  (qed config creates it with examples)")
     elif cmd == "tutor":
         open_file(ui, tutor_chapter(int(arg) if arg.isdigit() else None, reset=force))
     elif cmd in ("next", "n", "prev", "previous", "N"):

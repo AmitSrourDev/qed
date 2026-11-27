@@ -16,16 +16,21 @@ from prompt_toolkit.document import Document
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.key_binding.vi_state import InputMode
-from prompt_toolkit.layout import ConditionalContainer, Dimension, HSplit, Layout, Window
+from prompt_toolkit.layout import ConditionalContainer, Dimension, Float, FloatContainer, HSplit, Layout, Window
 from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
 from prompt_toolkit.layout.margins import NumberedMargin
 
 from ..engine.repl import LeanRepl, ReplError
 from ..engine.session import LineResult, Report, Session
 from ..lang import ast as A
-from ..lang.parser import parse_document
+from ..lang.parser import _logical_lines, parse_document
+from ..lang.pretty import matrix_rows, matrix_spans, pretty_expr, render_matrix
+from .. import config
+from ..lang import symbols
 from ..lang.symbols import finish_word, live, to_ascii, to_unicode
 from . import panes
+from .palette import Palette
+from prompt_toolkit.widgets import SearchToolbar
 
 WELCOME = """\
 # qed scratchpad — type a line; Lean answers on the right as you type.
@@ -37,7 +42,9 @@ WELCOME = """\
 class QedApp:
     def __init__(self, path: Path, repl: LeanRepl | None = None, start_lean: bool = True):
         self.path = path
-        self.ascii = False  # False: paper notation (∀ ∈ ℝ x² ∑ᵢ₌₀ⁿ) as you type; Space u switches
+        cfg = config.load()
+        symbols.configure(cfg.aliases)
+        self.ascii = not cfg.symbols  # False: paper notation (∀ ∈ ℝ x² ∑ᵢ₌₀ⁿ) as you type; Space u switches
         text = self.render(path.read_text() if path.exists() else WELCOME)
         self.saved_text = text if path.exists() else ""
         self.buffer = Buffer(document=Document(text, 0), multiline=True,
@@ -64,7 +71,10 @@ class QedApp:
         self._wake = threading.Event()
         self._stop = False
         self.command_mode = False
+        self.palette = Palette(self)
         self.app = self._build_app()
+        if cfg.problems:
+            self.say("config: " + "; ".join(cfg.problems), error=True)
         if start_lean:
             threading.Thread(target=self._worker, daemon=True).start()
             self.schedule_check()
@@ -74,8 +84,9 @@ class QedApp:
     def _build_app(self) -> Application:
         from .keys import build_key_bindings
 
+        self.search_toolbar = SearchToolbar(vi_mode=True)  # / and n, N, like vim
         editor = Window(
-            BufferControl(self.buffer, lexer=panes.QedLexer(),
+            BufferControl(self.buffer, lexer=panes.QedLexer(), search_buffer_control=self.search_toolbar.control,
                           input_processors=[panes.ResultsProcessor(self)], include_default_input_processors=True),
             left_margins=[NumberedMargin(relative=Condition(lambda: self.relative_numbers),
                                          display_tildes=True)],
@@ -104,9 +115,11 @@ class QedApp:
             title(self.goal_title), goal,
             lean,
             title(lambda: "insight"), message,
-            status, cmdline,
+            self.search_toolbar, status, cmdline,
         ])
-        return Application(layout=Layout(body, focused_element=editor), key_bindings=build_key_bindings(self),
+        root = FloatContainer(body, floats=[Float(ConditionalContainer(
+            self.palette.container, filter=Condition(lambda: self.palette.open)), top=1)])
+        return Application(layout=Layout(root, focused_element=editor), key_bindings=build_key_bindings(self),
                            editing_mode=EditingMode.VI, full_screen=True, style=panes.STYLE,
                            mouse_support=False)
 
@@ -254,18 +267,17 @@ class QedApp:
         return to_ascii(text) if self.ascii else to_unicode(text)
 
     def on_insert(self, buf: Buffer) -> None:
-        """Turn what was just typed into paper notation: `all ` → `∀ `, `>=` → `≥`, `^2` → `²`."""
-        if self.ascii or self.app.vi_state.input_mode != InputMode.INSERT:
+        """Turn what was just typed into paper notation: `all ` → `∀ `, `>=` → `≥`, `^2` → `²`.
+        In ASCII mode only your aliases convert (to qed's standard words)."""
+        if self.app.vi_state.input_mode != InputMode.INSERT:
             return
-        change = live(buf.document.current_line_before_cursor)
+        change = live(buf.document.current_line_before_cursor, self.ascii)
         if change:
             buf.delete_before_cursor(change[0])
             buf.insert_text(change[1], fire_event=False)
 
     def finish_word(self, buf: Buffer) -> None:
-        if self.ascii:
-            return
-        change = finish_word(buf.document.current_line_before_cursor)
+        change = finish_word(buf.document.current_line_before_cursor, self.ascii)
         if change:
             buf.delete_before_cursor(change[0])
             buf.insert_text(change[1], fire_event=False)
@@ -284,6 +296,27 @@ class QedApp:
         if was_saved:
             self.saved_text = new
         self.say("typed ASCII (Space u for symbols)" if self.ascii else "paper notation: ∀ ∃ ∈ ℝ x² ∑ (Space u for ASCII)")
+
+    # ── matrices, drawn properly ─────────────────────────────────────────────
+
+    def matrix_preview(self) -> list[str]:
+        """2D drawings of the matrices on the cursor's line (and of a computed matrix value)."""
+        row = self.buffer.document.cursor_position_row
+        out: list[str] = []
+        for first, _raw, code, extra in _logical_lines(self.buffer.text):
+            if first <= row <= max([first] + extra):
+                for span in matrix_spans(code):
+                    rows = matrix_rows(span)
+                    if rows:
+                        out += [f"{len(rows)}×{len(rows[0])} matrix"] + render_matrix(rows) + [""]
+                break
+        res, _ = self.cursor_result()
+        if res and res.value:
+            rows = matrix_rows(res.value)
+            if rows:
+                drawn = render_matrix([[pretty_expr(e, self.ascii) for e in r] for r in rows])
+                out += ["result"] + drawn
+        return out[:16]
 
     # ── events ───────────────────────────────────────────────────────────────
 

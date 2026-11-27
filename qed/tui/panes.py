@@ -28,6 +28,7 @@ STYLE = Style.from_dict({
     "status": "reverse", "status.mode": "reverse bold #98c379", "status.insert": "reverse bold #61afef",
     "status.err": "reverse #e06c75", "cmdline": "",
     "line-number": "#5c6370", "line-number.current": "bold #e5c07b",
+    "palette.sel": "reverse", "matrix": "#61afef",
 })
 
 KEYWORDS = {"claim", "qed", "let", "lean"}
@@ -121,7 +122,10 @@ def message_fragments(app: "QedApp") -> StyleAndTextTuples:
         if res.raw and app.show_raw:
             text += "\nlean: " + res.raw.splitlines()[0]
         return [(style, " " + text)]
-    return [("class:dim", " ? hint · K what-is · Space s search · Space t Lean · :help")]
+    preview = app.matrix_preview()
+    if preview:
+        return [("class:matrix", " " + "\n ".join(preview))]
+    return [("class:dim", " ? hint · K what-is · Ctrl-k / Space n notation · Space s search · Space t Lean · :help")]
 
 
 def lean_fragments(app: "QedApp") -> StyleAndTextTuples:

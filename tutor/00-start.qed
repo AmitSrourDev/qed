@@ -41,6 +41,10 @@
 #   Space u switches the whole file between symbols and plain typing.
 #   Press Space then u now, look, and press it again to come back.
 #
+#   Forgot how to type a symbol? Ctrl-k while typing (or Space n) opens the
+#   notation palette: every symbol, grouped. Type what you're looking for
+#   ("subset", "sigma", "matrix"), and Enter puts it where your cursor is.
+#
 # ── 5. Your first edit ───────────────────────────────────────────────────
 # Lean checks equalities. This one is true:
 1 + 1 == 2

@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from . import ast as A
-from .lexer import QedSyntaxError, Token, tokenize
+from .lexer import QedSyntaxError, Token, canonical_name, tokenize
 
 # Binding powers (higher binds tighter).
 INFIX = {
@@ -41,6 +41,15 @@ PREFIX_FUNS = {
 
 KEYWORDS = {"all", "some", "sum", "in", "notin", "and", "or", "not", "sub", "cap", "cup",
             "dvd", "mod", "by", "claim", "let", "qed"}
+# Letters with a fixed meaning. Using one as a variable name would silently change the math.
+RESERVED = {"N": "ℕ (natural numbers)", "Z": "ℤ (integers)", "Q": "ℚ (fractions)",
+            "R": "ℝ (real numbers)", "C": "ℂ (complex numbers)", "pi": "π (3.14159…)",
+            "empty": "∅ (the empty set)"}
+
+
+def reserved_message(name: str) -> str:
+    return (f"`{name}` always means {RESERVED[name]} in qed, so it can't name a variable. "
+            f"Try {name.lower() if len(name) == 1 else name + '0'} or {name}_1 (shows as {name}₁).")
 
 
 class ExprParser:
@@ -74,6 +83,8 @@ class ExprParser:
 
     def ident(self) -> str:
         t = self.peek()
+        if t.kind == "name" and t.text in RESERVED:
+            raise QedSyntaxError(reserved_message(t.text), t.col)
         if t.kind != "name" or t.text in KEYWORDS:
             raise QedSyntaxError(f"expected a name, found {t.text!r}", t.col)
         return self.next().text
@@ -187,7 +198,25 @@ class ExprParser:
             if len(widths) != 1:
                 raise QedSyntaxError("matrix rows must have the same length", self.peek().col)
             return A.MatLit(rows)
-        return A.VecLit(self.args("]"))
+        rows: list[list[A.Expr]] = [[]]  # [1, 2, 3] is a vector; [1, 2; 3, 4] a matrix
+        if self.at("]"):
+            self.next()
+            return A.VecLit([])
+        while True:
+            rows[-1].append(self.expr(0))
+            if self.at(","):
+                self.next()
+            elif self.at(";"):
+                self.next()
+                rows.append([])
+            else:
+                self.expect("]")
+                break
+        if len(rows) == 1:
+            return A.VecLit(rows[0])
+        if len({len(r) for r in rows}) != 1:
+            raise QedSyntaxError("every row of a matrix needs the same number of entries", self.peek().col)
+        return A.MatLit(rows)
 
     def brace(self) -> A.Expr:
         # set builder {x in S | P}  vs  set literal {1, 2, 3}
@@ -202,7 +231,21 @@ class ExprParser:
                 self.expect("}")
                 return A.SetBuilder(var, domain, cond)
             self.i = save
-        return A.SetLit(self.args("}"))
+        items: list[A.Expr] = []
+        if self.at("}"):
+            self.next()
+            return A.SetLit(items)
+        while True:
+            if self.at("..."):
+                self.next()
+                items.append(A.Dots())
+            else:
+                items.append(self.expr(0))
+            if self.at(","):
+                self.next()
+                continue
+            self.expect("}")
+            return A.SetLit(items)
 
     def binder(self, quant: str) -> A.Expr:
         groups: list[A.BinderGroup] = []
@@ -214,6 +257,9 @@ class ExprParser:
                 names.append(self.ident())
             self.expect("in")
             domain = self.expr(INFIX["=>"] - 1)  # allow R -> R as a domain
+            if self.at("..") or self.at("..<"):  # all i in 1..n
+                inclusive = self.next().text == ".."
+                domain = A.Range(domain, self.expr(INFIX["=>"] - 1), inclusive)
             groups.append(A.BinderGroup(names, domain))
             if self.at(","):
                 self.next()
@@ -278,13 +324,37 @@ def split_by(src: str) -> tuple[str, str | None]:
     return src[:cut].rstrip(), src[cut + 2 :].strip()
 
 
+def _logical_lines(text: str) -> list[tuple[int, str, str, list[int]]]:
+    """(first line number, raw first line, code, continuation line numbers).
+
+    A line with an unclosed ( [ { continues on the next lines, so a matrix can be laid out
+    row by row:   let A := [1, 2;
+                            3, 4]
+    """
+    out, pending = [], None
+    for lineno, raw in enumerate(text.splitlines()):
+        code = strip_comment(raw)
+        if pending is None:
+            if not code.strip():
+                continue
+            pending = [lineno, raw, code, []]
+        else:
+            if code.strip():
+                pending[2] += " " + code.strip()
+            pending[3].append(lineno)
+        depth = sum(pending[2].count(c) for c in "([{") - sum(pending[2].count(c) for c in ")]}")
+        if depth <= 0:
+            out.append(tuple(pending))
+            pending = None
+    if pending is not None:
+        out.append(tuple(pending))
+    return out
+
+
 def parse_document(text: str) -> list[A.Line]:
     items: list[A.Line] = []
     claim: A.Claim | None = None
-    for lineno, raw in enumerate(text.splitlines()):
-        code = strip_comment(raw)
-        if not code.strip():
-            continue
+    for lineno, raw, code, extra in _logical_lines(text):
         indented = code[0].isspace()
         body = code.strip()
         if claim is not None and (indented or body == "qed"):
@@ -298,6 +368,7 @@ def parse_document(text: str) -> list[A.Line]:
                 items.append(A.Problem(lineno, raw, e.message, e.col))
                 continue
             if step is not None:  # None: a calc continuation merged into the previous step
+                step.lines += extra
                 claim.steps.append(step)
             continue
         claim = None  # dedent ends an unfinished claim
@@ -328,6 +399,8 @@ def parse_top(lineno: int, body: str, raw: str) -> A.Line:
             claim.inline_by = parse_step(lineno, by_src, None)
         return claim
     m = _LET.match(body)
+    if m and m.group(1) in RESERVED:
+        raise QedSyntaxError(reserved_message(m.group(1)))
     if m and m.group(1) not in KEYWORDS:
         params = [p.strip() for p in (m.group(3) or "").split(",") if p.strip()]
         return A.Let(lineno, raw, m.group(1), params, parse_expr(m.group(4)))
@@ -335,9 +408,11 @@ def parse_top(lineno: int, body: str, raw: str) -> A.Line:
 
 
 def _names(src: str) -> list[str]:
-    names = [n for n in re.split(r"[\s,]+", src.strip()) if n]
+    names = [canonical_name(n) for n in re.split(r"[\s,]+", src.strip()) if n]
     for n in names:
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_']*", n):
+        if n in RESERVED:
+            raise QedSyntaxError(reserved_message(n))
+        if not re.fullmatch(rf"[A-Za-z_\u0391-\u03a9\u03b1-\u03c9][\w']*", n):
             raise QedSyntaxError(f"{n!r} is not a name")
     return names
 

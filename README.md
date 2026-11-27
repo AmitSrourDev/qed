@@ -31,7 +31,7 @@ cd lean && lake exe cache get && lake build && cd ..
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 # 3. go
-.venv/bin/qed tutor            # 15 chapters: from 1 + 1 to induction, no proof experience needed
+.venv/bin/qed tutor            # 16 chapters: from 1 + 1 to induction and matrices, no proof experience needed
 .venv/bin/qed myproofs.qed     # the editor
 .venv/bin/qed check examples/03-numbers.qed --goals
 .venv/bin/qed translate examples/03-numbers.qed   # see the Lean underneath
@@ -81,9 +81,60 @@ One backspace deletes a symbol, sigma included. Comments and raw Lean are never 
 `Space u` switches the whole file between symbols and plain ASCII; both spellings are
 the same qed (the lexer reads either, and they translate to identical Lean).
 
+**Forgot how to type something?** `Ctrl-k` while typing (vim's digraph key), or `Space n`
+in normal mode, opens the notation palette: every symbol and template, grouped (logic,
+comparisons, sets, number systems, arithmetic, sums, subscripts, vectors & matrices,
+Greek letters, proof moves). Type to search by symbol, typed form, name or meaning
+("subset", "sigma", "for all"), Enter inserts. `K` on any symbol explains it.
+
+**Matrices.** Rows are separated by `;`, and a line with an open bracket continues on
+the next lines, so you can lay a matrix out in 2D:
+
+```
+let A := [2, 1;
+          1, 3]
+A * A                     = [5, 5; 5, 10]  ✔
+```
+
+With the cursor on a line that has a matrix (written or computed), the insight pane
+draws it with real brackets (⎡ ⎤ ⎣ ⎦). `I_3` is the identity, `A^T`, `A^-1`, `det A`.
+
+**Subscripts and sequences.** `u_1` shows as `u₁` (also `x_n`, `alpha_2` → `α₂`); one-letter
+and Greek names only, so `find_n` and `sq_nonneg` stay as typed. Declare a sequence with
+`all u in N -> R^3`; then `u_i` means its i-th term, `i in 1..n` ranges over indices, and
+`{u_1, ..., u_n}` is the set of its first n terms:
+
+```
+claim all_nonzero: all n in N, u in N -> R^3: (all i in 1..n: u_i != 0) => all v in {u_1, ..., u_n}: v != 0
+  take n u
+  assume h
+  take v hv
+  get i, hi, hiv from hv
+  rw <-hiv
+  use h(i, hi)
+qed
+```
+
+**Reserved letters.** `N Z Q R C` always mean ℕ ℤ ℚ ℝ ℂ (and `pi`, `empty` mean π, ∅), so
+qed refuses them as variable names and suggests another (`r`, `R_1` → `R₁`). Greek letters
+(`alpha` … `omega`, `Gamma` … `Omega`) are ordinary variable names drawn as α … Ω.
+
+**Your own aliases.** `qed config` creates `~/.qed/config.toml`:
+
+```toml
+symbols = true          # start in paper notation
+[aliases]
+fa = "∀"                # type fa, see ∀
+eps = "ε"
+"<<" = "≤"
+```
+
+Files are always saved in qed's standard spelling, so they work for people without your
+aliases. `:aliases` lists yours.
+
 ## The tutor
 
-`qed tutor` assumes you have never written a proof. Fifteen chapters, each built only on
+`qed tutor` assumes you have never written a proof. Sixteen chapters, each built only on
 the ones before (a test enforces this):
 
 | | Chapter | You learn |
@@ -94,6 +145,7 @@ the ones before (a test enforces this):
 | 9–10 | Definitions, contradiction | even/odd/divides as hidden ∃ (the first long chains) · `contra` `omega` |
 | 11–13 | Inequalities, sets, induction | `nlinarith with` facts, the hint ladder and search · ⊆ ∩ ∪ `ext` injective · ∑ and `induct` |
 | 14 | Boss level | long chains with few hints, `auto`, `show` |
+| 15 | Vectors, matrices, subscripts | matrices with `;` rows, span, sequences u₁ … uₙ and {u₁, …, uₙ} |
 
 Every chapter teaches the idea on paper first, then the qed word, then a worked example
 with the solution shown line by line (each line annotated with its step of the loop and
@@ -116,6 +168,8 @@ All the usual vi editing (`hjkl w b gg 42G 0 $ r dd yy p u Ctrl-r`, counts, visu
 | `Space t` | toggle the Lean pane |
 | `Space f` | fact list by topic |
 | `Space u` | paper notation ⇄ plain ASCII, whole file |
+| `Ctrl-k` (insert) / `Space n` | notation palette: every symbol by group, searchable |
+| `/` `n` `N` | search the file, like vim |
 | `]e` `[e` | next / previous problem |
 | `:w :q :wq :e file` | as in vim |
 | `:export [file]` | write the Lean 4 that Lean accepted |

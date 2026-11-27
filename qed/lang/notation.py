@@ -1,0 +1,165 @@
+"""Every piece of notation qed knows, in one place.
+
+The palette (Ctrl-k / Space n), K, live typing and :help all read this list, so a symbol
+added here is typeable, searchable and explained everywhere at once.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Notation:
+    symbol: str  # what you see
+    typed: str  # what you type
+    name: str  # what it's called (searched)
+    meaning: str
+    example: str = ""
+    category: str = ""
+    insert: str = ""  # text the palette inserts, if not the symbol (templates)
+    keywords: str = ""  # extra search words
+
+    def text_to_insert(self, ascii: bool) -> str:
+        if self.insert:
+            return self.insert
+        return self.typed if ascii else self.symbol
+
+
+def _n(category: str, rows: list[tuple]) -> list[Notation]:
+    return [Notation(*row[:4], row[4] if len(row) > 4 else "", category, *row[5:]) for row in rows]
+
+
+GREEK = [  # (word, letter). π is the number pi; Σ and Π are taken by sums and products.
+    ("alpha", "α"), ("beta", "β"), ("gamma", "γ"), ("delta", "δ"), ("epsilon", "ε"), ("zeta", "ζ"),
+    ("eta", "η"), ("theta", "θ"), ("iota", "ι"), ("kappa", "κ"), ("lambda", "λ"), ("mu", "μ"),
+    ("nu", "ν"), ("xi", "ξ"), ("rho", "ρ"), ("sigma", "σ"), ("tau", "τ"), ("phi", "φ"), ("chi", "χ"),
+    ("psi", "ψ"), ("omega", "ω"), ("Gamma", "Γ"), ("Delta", "Δ"), ("Theta", "Θ"), ("Lambda", "Λ"),
+    ("Phi", "Φ"), ("Psi", "Ψ"), ("Omega", "Ω"),
+]
+
+CATALOG: list[Notation] = [
+    *_n("Logic", [
+        ("∀", "all", "for all", "true for every value; the opponent picks → take", "∀ x ∈ ℝ: x² ≥ 0", "", "forall every each any universal"),
+        ("∃", "some", "there exists", "true for at least one value; you pick → pick", "∃ n ∈ ℕ: n·n = 49", "", "exists exist some witness"),
+        ("→", "=>", "implies", "if … then …; prove it with assume", "x > 2 → x + 1 > 3", "", "implies if then arrow ->"),
+        ("↔", "<=>", "if and only if", "two directions; prove it with split", "x + 1 > 3 ↔ x > 2", "", "iff equivalent"),
+        ("∧", "and", "and", "both are true; prove it with split", "x > 0 ∧ x < 1", "", "conjunction"),
+        ("∨", "or", "or", "at least one is true; prove it with left / right", "x = 1 ∨ x = 2", "", "disjunction"),
+        ("¬", "not", "not", "is false; prove it by assuming it and reaching False", "¬(x < 0)", "", "negation"),
+    ]),
+    *_n("Comparisons", [
+        ("=", "==", "equals", "the same value", "2 + 2 = 4", "", "equal equality"),
+        ("≠", "!=", "not equal", "different values", "4 ≠ 5", "", "unequal different"),
+        ("<", "<", "less than", "", "3 < 5"),
+        ("≤", "<=", "at most", "less than or equal", "5 ≤ 5", "", "le leq less equal"),
+        (">", ">", "greater than", "", "5 > 3"),
+        ("≥", ">=", "at least", "greater than or equal", "x² ≥ 0", "", "ge geq greater equal"),
+        ("∣", "dvd", "divides", "a ∣ b: b = a·c for some integer c", "3 ∣ 12", "", "divisible divisor factor"),
+    ]),
+    *_n("Sets", [
+        ("∈", "in", "element of", "is a member of", "x ∈ A", "", "member belongs element in"),
+        ("∉", "notin", "not an element of", "is not a member of", "0 ∉ A", "", "not member"),
+        ("⊆", "sub", "subset", "every member of A is in B", "A ⊆ B", "", "subset contained included"),
+        ("∩", "cap", "intersection", "members of both", "A ∩ B", "", "intersect both and"),
+        ("∪", "cup", "union", "members of either", "A ∪ B", "", "union either or"),
+        ("∅", "empty", "empty set", "the set with no members", "∅ ⊆ A", "", "emptyset nothing void"),
+        ("{x ∈ S | P}", "{x in S | P}", "set-builder", "the members of S with property P", "{n ∈ ℤ | n > 0}", "{x in Z | x > 0}", "set builder such that condition"),
+        ("{a, b, c}", "{a, b, c}", "set of listed elements", "a set given by its members", "{1, 2, 3}", "{1, 2, 3}", "list finite set"),
+        ("{u₁, …, uₙ}", "{u_1, ..., u_n}", "set of u₁ to uₙ", "the members of a sequence u from index 1 to n", "∀ v ∈ {u₁, …, uₙ}: v ≠ 0", "{u_1, ..., u_n}", "ellipsis dots family range"),
+        ("Set(ℤ)", "Set(Z)", "type of sets", "a set of integers (use as: all A in Set(Z))", "∀ A B ∈ Set(ℤ): A ∩ B ⊆ A", "Set(Z)", "type sets"),
+    ]),
+    *_n("Number systems", [
+        ("ℕ", "N", "natural numbers", "0, 1, 2, 3, …", "∀ n ∈ ℕ: n ≥ 0", "", "naturals nat whole"),
+        ("ℤ", "Z", "integers", "…, −1, 0, 1, …", "∀ n ∈ ℤ: n + 0 = n", "", "integers int"),
+        ("ℚ", "Q", "rational numbers", "fractions", "7/2 ∈ ℚ", "", "rationals fractions"),
+        ("ℝ", "R", "real numbers", "every number on the line", "∀ x ∈ ℝ: x² ≥ 0", "", "reals real"),
+        ("ℂ", "C", "complex numbers", "", "", "", "complex"),
+        ("ℝ³", "R^3", "vectors in ℝ³", "lists of 3 real numbers", "∀ v ∈ ℝ³: v + 0 = v", "", "vector space rn"),
+    ]),
+    *_n("Arithmetic", [
+        ("·", "*", "times", "multiplication", "2·x", "", "multiply product times"),
+        ("/", "/", "divided by", "exact fractions: 7/2 stays 7/2", "7/2 + 1/2"),
+        ("x²", "x^2", "power", "digits after ^ become superscripts", "x² + y²", "", "square power exponent superscript"),
+        ("xⁿ", "x^n", "power with a variable", "stays as x^n while typing; shown as xⁿ in goals", "2^n ≥ n + 1", "", "exponent"),
+        ("√", "sqrt", "square root", "", "√2", "", "root radical"),
+        ("π", "pi", "pi", "3.14159…", "π > 3", "", "pi circle"),
+        ("!", "!", "factorial", "5! = 5·4·3·2·1", "5!", "", "factorial"),
+        ("mod", "mod", "remainder", "17 mod 5 = 2", "17 mod 5", "", "modulo remainder"),
+        ("|x|", "abs(x)", "absolute value", "distance from 0", "abs(-3) = 3", "abs(x)", "absolute modulus"),
+        ("gcd(a, b)", "gcd(a, b)", "greatest common divisor", "", "gcd(12, 18) = 6", "gcd(a, b)", "gcd divisor"),
+    ]),
+    *_n("Sums", [
+        ("∑ᵢ₌₀ⁿ", "sum i in 0..n:", "sum from 0 to n", "add up for i = 0, 1, …, n (drawn when you type the :)", "∑ᵢ₌₀ⁿ i", "sum i in 0..n: ", "sigma summation total"),
+        ("∑ᵢ₌₁ⁿ", "sum i in 1..n:", "sum from 1 to n", "add up for i = 1, …, n", "∑ᵢ₌₁ⁿ i²", "sum i in 1..n: ", "sigma summation"),
+        ("∑ i ∈ 0..<n", "sum i in 0..<n:", "sum up to n − 1", "add up for i = 0, …, n − 1", "", "sum i in 0..<n: ", "sigma exclusive"),
+    ]),
+    *_n("Subscripts & sequences", [
+        ("x₁", "x_1", "subscript number", "a separate variable named x one", "∀ x₁ x₂ ∈ ℝ: …", "", "subscript index small number lower"),
+        ("xₙ", "x_n", "subscript letter", "a, e, h, i, j, k, l, m, n, o, p, r, s, t, u, v, x work", "", "", "subscript index"),
+        ("u : ℕ → ℝ", "u in N -> R", "a sequence", "u₀, u₁, u₂, …; then uᵢ means the i-th term", "∀ u ∈ ℕ → ℝ: …", "", "sequence family indexed list function"),
+        ("i ∈ 1..n", "i in 1..n", "index range", "i = 1, 2, …, n (use after ∀ or ∃)", "∀ i ∈ 1..n: uᵢ ≠ 0", "", "range from to between"),
+        ("…", "...", "and so on", "only inside {u₁, …, uₙ}", "{u₁, …, uₙ}", "", "ellipsis dots"),
+    ]),
+    *_n("Vectors & matrices", [
+        ("[1, 2, 3]", "[1, 2, 3]", "vector", "a list of numbers (a vector in ℚ³ or ℝ³)", "[1, 2] + [3, 4]", "[1, 2, 3]", "vector tuple list column"),
+        ("[1, 2; 3, 4]", "[1, 2; 3, 4]", "matrix", "rows separated by ; (2 rows, 2 columns here)", "det [1, 2; 3, 4] = -2", "[1, 2; 3, 4]", "matrix array table rows columns"),
+        ("2×2 matrix", "[a, b;\n c, d]", "2×2 matrix over two lines", "a matrix may continue on the next lines until ] closes it", "", "[0, 0;\n 0, 0]", "multiline layout grid template two"),
+        ("3×3 matrix", "[…; …; …]", "3×3 matrix template", "inserts a 3×3 grid of zeros to fill in", "", "[0, 0, 0;\n 0, 0, 0;\n 0, 0, 0]", "template three grid"),
+        ("Aᵀ", "A^T", "transpose", "rows become columns", "(Aᵀ)ᵀ = A", "", "transpose"),
+        ("A⁻¹", "A^-1", "inverse", "", "A·A⁻¹", "", "inverse invert"),
+        ("A·v", "A*v", "matrix times vector", "also A·B for two matrices", "[1, 2; 3, 4]·[1, 1]", "", "multiply product"),
+        ("det", "det", "determinant", "", "det [1, 2; 3, 4] = -2", "det ", "determinant"),
+        ("I₃", "I_3", "identity matrix", "1 on the diagonal, 0 elsewhere (any size: I_2, I_4, …)", "det I₃ = 1", "", "identity unit eye"),
+        ("Mat(2, 2, ℝ)", "Mat(2, 2, R)", "type of matrices", "2×2 real matrices (use as: all A in Mat(2, 2, R))", "", "Mat(2, 2, R)", "matrix type"),
+        ("span", "span", "span", "all linear combinations", "[3, 5] ∈ span {[1, 1], [1, 2]}", "span ", "linear combination generated"),
+        ("independent", "independent", "linearly independent", "no nontrivial combination gives 0", "independent [[1, 0], [0, 1]]", "independent ", "linear independence"),
+    ]),
+    *_n("Greek letters", [(g, w, w, "a Greek letter (any variable name)", "", "", "greek letter") for w, g in GREEK]),
+]
+
+
+def proof_moves() -> list[Notation]:
+    from ..help import VERBS
+
+    return [Notation(word, word, word, meaning, example.splitlines()[0], "Proof moves", "", "verb tactic step")
+            for word, (example, meaning, _lean) in VERBS.items()]
+
+
+def catalog() -> list[Notation]:
+    return CATALOG + proof_moves()
+
+
+CATEGORIES = list(dict.fromkeys(n.category for n in CATALOG)) + ["Proof moves"]
+
+
+def search(query: str, items: list[Notation] | None = None) -> list[Notation]:
+    """Entries matching every word of the query; best matches (exact typed form or symbol) first."""
+    items = items if items is not None else catalog()
+    q = query.strip().lower()
+    if not q:
+        return items
+    words = q.split()
+
+    def haystack(n: Notation) -> str:
+        return f"{n.symbol} {n.typed} {n.name} {n.meaning} {n.keywords} {n.category}".lower()
+
+    hits = [n for n in items if all(w in haystack(n) for w in words)]
+
+    def score(n: Notation) -> int:
+        if q in (n.typed.lower(), n.symbol.lower()):
+            return 0
+        if n.name.lower().startswith(q) or n.typed.lower().startswith(q):
+            return 1
+        if all(w in n.name.lower() for w in words):
+            return 2
+        return 3
+
+    return sorted(hits, key=lambda n: (score(n), CATEGORIES.index(n.category) if n.category in CATEGORIES else 99))
+
+
+def lookup(symbol_or_word: str) -> Notation | None:
+    for n in catalog():
+        if symbol_or_word in (n.symbol, n.typed):
+            return n
+    return None

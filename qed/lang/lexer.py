@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .symbols import SUB_CHARS, SUP_CHARS, UNSUB, UNSUP
+from .symbols import GREEK_WORDS, SUB_BASE, SUB_CHARS, SUB_INDEX, SUB_NAME_CHARS, SUP_CHARS, UNSUB, UNSUP, subscript_name
 
 
 class QedSyntaxError(Exception):
@@ -31,17 +31,28 @@ UNICODE = {
     "∀": "all", "∃": "some", "→": "=>", "↔": "<=>", "∧": "and", "∨": "or", "¬": "not",
     "≤": "<=", "≥": ">=", "≠": "!=", "∈": "in", "∉": "notin", "⊆": "sub", "∩": "cap",
     "∪": "cup", "∣": "dvd", "ℕ": "N", "ℤ": "Z", "ℚ": "Q", "ℝ": "R", "ℂ": "C", "·": "*",
-    "×": "*", "∑": "sum", "√": "sqrt", "π": "pi",
+    "×": "*", "∑": "sum", "√": "sqrt", "π": "pi", "∅": "empty", "…": "...",
 }
 
 OPERATORS = sorted(
-    [":=", "<=>", "=>", "->", "==", "!=", "<=", ">=", "&&", "||", "..<", "..", "<-",
-     "+", "-", "*", "/", "^", "!", "<", ">", "(", ")", "[", "]", "{", "}", ",", ":", "|", "="],
+    [":=", "<=>", "=>", "->", "==", "!=", "<=", ">=", "&&", "||", "..<", "...", "..", "<-",
+     "+", "-", "*", "/", "^", "!", "<", ">", "(", ")", "[", "]", "{", "}", ",", ":", ";", "|", "="],
     key=len,
     reverse=True,
 )
 
-_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(?:\.(?:[A-Za-z_][A-Za-z0-9_']*|\d+))*")  # Nat.succ, hx.1
+_GREEK = "\u0391-\u03a9\u03b1-\u03c9"
+_NAME = re.compile(  # x, x', u₁, α, Nat.succ, hx.1   (never superscripts: x² is x ^ 2)
+    rf"[A-Za-z_{_GREEK}][A-Za-z0-9_'{_GREEK}{SUB_NAME_CHARS}]*(?:\.(?:[A-Za-z_][A-Za-z0-9_']*|\d+))*")
+_ASCII_SUB = re.compile(rf"^({SUB_BASE})_({SUB_INDEX})$")
+
+
+def canonical_name(text: str) -> str:
+    """One spelling per name: u_1 → u₁, alpha → α, alpha_2 → α₂."""
+    m = _ASCII_SUB.match(text)
+    if m:
+        return subscript_name(m.group(1), m.group(2))
+    return GREEK_WORDS.get(text, text)
 _NUM = re.compile(r"\d+(?:\.\d+)?")
 
 
@@ -111,7 +122,7 @@ def tokenize(src: str) -> list[Token]:
             continue
         m = _NAME.match(src, i)
         if m:
-            tokens.append(Token("name", m.group(), i))
+            tokens.append(Token("name", canonical_name(m.group()), i))
             i = m.end()
             continue
         op = next((o for o in OPERATORS if src.startswith(o, i)), None)

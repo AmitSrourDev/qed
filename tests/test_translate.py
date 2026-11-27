@@ -24,7 +24,7 @@ def test_golden_translation(path):
     ("all x in S: x in T", "∀ x ∈ S, x ∈ T"),
     ("det [[1,2],[3,4]]", "Matrix.det !![(1 : ℚ), 2; 3, 4]"),
     ("[[1,2],[3,4]] * [1,1]", "Matrix.mulVec !![(1 : ℚ), 2; 3, 4] ![1, 1]"),
-    ("2 * [1, 2]", "(2 : ℚ) • ![1, 2]"),                           # scalar · vector
+    ("2 * [1, 2]", "(2 : ℚ) • ![(1 : ℚ), 2]"),                    # scalar · vector
     ("independent [[1,0],[0,1]]", "LinearIndependent ℚ ![![(1 : ℚ), 0], ![0, 1]]"),
     ("not (a and b)", "¬(a ∧ b)"),
     ("(sum i in 0..n: i)", "∑ i ∈ Finset.range (n + 1), i"),

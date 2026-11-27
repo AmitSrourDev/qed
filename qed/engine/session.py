@@ -37,6 +37,7 @@ class LineResult:
     verb: str | None = None
     goals_before: list[str] | None = None  # the goal this step worked on
     ps_before: int | None = None
+    value: str | None = None  # a computed value, as Lean printed it
 
     def open_goal(self) -> tuple[list[str] | None, int | None]:
         """The goal worth showing/hinting here: a `todo` is about the goal it skipped."""
@@ -181,11 +182,12 @@ class Session:
         if verified:
             lean.append(proof)
             rep.results[item.lineno] = LineResult("ok", f"= {shown}  ✔",
-                                                  "computed by Lean and proved equal (kernel-checked)", lean=code)
+                                                  "computed by Lean and proved equal (kernel-checked)", lean=code,
+                                                  value=value)
         else:
             rep.results[item.lineno] = LineResult("info", f"= {shown}",
                                                   "computed by Lean (#eval); the equality itself was not proof-checked",
-                                                  lean=code)
+                                                  lean=code, value=value)
 
     def _decide(self, prop: str, env: int, lean: list[str], tr: Translator | None = None) -> LineResult:
         head = f"example : {prop} := by "
@@ -402,6 +404,8 @@ def _decide_tactics(prop: str, tr: Translator | None) -> list[str]:
     tactics = ([f"norm_num [{', '.join(defs)}]", f"simp [{', '.join(defs)}]"] if defs else []) + DECIDE_TACTICS
     if prop.startswith("∀"):
         tactics += [f"intros; {t}" for t in ("nlinarith", "linarith", "positivity", "omega", "simp")]
+    if "![" in prop:  # vectors / matrices: compare entry by entry
+        tactics.append("ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> norm_num")
     return tactics
 
 

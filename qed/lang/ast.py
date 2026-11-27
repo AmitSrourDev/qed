@@ -90,6 +90,19 @@ class SetLit(Expr):
 
 
 @dataclass
+class Dots(Expr):
+    """The … in {u₁, …, uₙ}."""
+
+
+@dataclass
+class Range(Expr):
+    """1..n used as the domain of ∀ / ∃."""
+    lo: Expr
+    hi: Expr
+    inclusive: bool = True
+
+
+@dataclass
 class SetBuilder(Expr):
     var: str
     domain: Expr

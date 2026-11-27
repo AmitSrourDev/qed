@@ -1,5 +1,7 @@
-# Level 6 — vectors and matrices (exact arithmetic over Q).
-let A := [[2, 1], [1, 3]]
+# Level 6 — vectors, matrices, subscripts (exact arithmetic over Q).
+# Rows are separated by ; and a matrix may continue over several lines.
+let A := [2, 1;
+          1, 3]
 let v := [1, 2]
 det A
 A * v
@@ -7,6 +9,9 @@ A * A
 transpose A
 det (A * A) == det A * det A
 3 * v + [1, 1]
+
+det I_3
+[1, 2; 3, 4] * [1, 0] == [1, 3]
 
 claim std_independent: independent [[1, 0], [0, 1]]
   rw LinearIndependent.pair_iff
@@ -22,11 +27,25 @@ qed
 claim in_span: [3, 5] in span {[1, 1], [1, 2]}
   rw Submodule.mem_span_pair
   pick 1, 2
-  ext i
-  `fin_cases i <;> simp <;> norm_num`
+  norm
 qed
 
 claim det_product: all A B in Mat(2, 2, R): det (A * B) == det A * det B
   take A B
   use Matrix.det_mul
+qed
+
+claim vec_comm: all u_1 u_2 in R^3: u_1 + u_2 == u_2 + u_1
+  take u_1 u_2
+  ring
+qed
+
+# a sequence u: u_i is its i-th term, {u_1, ..., u_n} its first n terms
+claim all_nonzero: all n in N, u in N -> R^3: (all i in 1..n: u_i != 0) => all v in {u_1, ..., u_n}: v != 0
+  take n u
+  assume h
+  take v hv
+  get i, hi, hiv from hv
+  rw <-hiv
+  use h(i, hi)
 qed

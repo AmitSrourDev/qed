@@ -11,8 +11,9 @@ import re
 from dataclasses import dataclass, field
 
 from . import ast as A
-from .lexer import QedSyntaxError
+from .lexer import QedSyntaxError, canonical_name
 from .parser import parse_expr
+from .symbols import GREEK_WORDS, SUB_NAME_CHARS, UNSUB
 
 TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ"}
 NONCOMPUTABLE_TYPES = {"ℝ", "ℂ"}
@@ -42,7 +43,21 @@ BUILTINS = {
     "factorial": ("Nat.factorial", "num"), "fib": ("Nat.fib", "num"),
 }
 NAT_ONLY = {"prime", "choose", "factorial", "fib"}
-CONSTANTS = {"true": ("True", "prop"), "false": ("False", "prop"), "pi": ("Real.pi", "num")}
+CONSTANTS = {"true": ("True", "prop"), "false": ("False", "prop"), "pi": ("Real.pi", "num"),
+             "empty": ("∅", "set")}
+GREEK_LEAN = {v: k for k, v in GREEK_WORDS.items()}
+_SUBSCRIPTED = re.compile(rf"^(.+?)([{SUB_NAME_CHARS}]+)$")
+
+
+def lean_name(name: str) -> str:
+    """A qed name as a Lean identifier: Greek letters become words (λ is a Lean keyword)."""
+    return "".join(GREEK_LEAN.get(c, c) for c in canonical_name(name))
+
+
+def split_subscript(name: str) -> tuple[str, str] | None:
+    """u₁ → (u, 1);  αₙ → (α, n);  plain names → None."""
+    m = _SUBSCRIPTED.match(name)
+    return (m.group(1), "".join(UNSUB[c] for c in m.group(2))) if m else None
 # Names `unfold` should see by their Lean spelling.
 UNFOLD_NAMES = {k: v[0] for k, v in BUILTINS.items() if v[1] == "prop"}
 
@@ -88,6 +103,8 @@ class Translator:
         self.defs: dict[str, Definition] = {}
         self._ascribe: str | None = None  # consumed by the first number literal
         self._default_ty: str | None = None  # literal type for the whole expression
+        self._vec_depth = 0
+        self._container_typed = False
 
     # ── public entry points ──────────────────────────────────────────────────
 
@@ -96,6 +113,7 @@ class Translator:
         don't, because there the goal already fixes every type."""
         env = dict(env or {})
         self._ascribe = self._default_ty = self._literal_type(e, env) if ascribe else None
+        self._container_typed = False
         try:
             return self._t(e, env)
         finally:
@@ -118,14 +136,14 @@ class Translator:
             k = self._kind_of_type(ty_expr)
             env[name] = k
             params.append((name, k))
-            params_lean.append(f"({name} : {ty.text})")
+            params_lean.append(f"({lean_name(name)} : {ty.text})")
         body = self.expr(item.value, env)
         kind = body.kind if not params else Kind("fun", body.kind.ty)
         self.defs[item.name] = Definition(kind, params)
         noncomp = any(k.ty in NONCOMPUTABLE_TYPES for _, k in params) or body.kind.ty in NONCOMPUTABLE_TYPES \
             or "Real." in body.text
         head = "noncomputable def" if noncomp else "def"
-        sig = " ".join([item.name, *params_lean])
+        sig = " ".join([lean_name(item.name), *params_lean])
         k = body.kind
         if not params and k.sort == "vec" and k.dims and k.ty:
             sig += f" : Fin {k.dims[0]} → {k.ty}"
@@ -141,28 +159,29 @@ class Translator:
         stmt, env = self.claim_statement(claim)
         steps = [claim.inline_by] if claim.inline_by else claim.steps
         body = "\n".join(indent(self.step(s, env), 2) for s in steps) or "  sorry"
-        return f"theorem {claim.name} : {stmt} := by\n{body}"
+        return f"theorem {lean_name(claim.name)} : {stmt} := by\n{body}"
 
     def step(self, s: A.Step, env: dict[str, Kind]) -> str:
         a, v = s.args, s.verb
+        L = lean_name
         if v == "take":
             self._take(a["names"], env)
-            return "intro " + " ".join(a["names"])
+            return "intro " + " ".join(map(L, a["names"]))
         if v == "assume":
             if a["prop"] is not None:
-                return f"intro ({a['names'][0]} : {self.term(a['prop'], env)})"
-            return "intro " + " ".join(a["names"])
+                return f"intro ({L(a['names'][0])} : {self.term(a['prop'], env)})"
+            return "intro " + " ".join(map(L, a["names"]))
         if v == "pick":
             # no discharger: Lean must not finish the goal behind the learner's back
             return "use (discharger := skip) " + ", ".join(self.term(x, env) for x in a["exprs"])
         if v == "get":
-            return f"obtain ⟨{', '.join(a['names'])}⟩ := {a['source']}"
+            return f"obtain ⟨{', '.join(map(L, a['names']))}⟩ := {L(a['source'])}"
         if v == "cases":
-            return f"rcases {a['source']} with {' | '.join(a['alts'])}"
+            return f"rcases {L(a['source'])} with {' | '.join(map(L, a['alts']))}"
         if v == "contra":
-            return f"by_contra {a['name']}"
+            return f"by_contra {L(a['name'])}"
         if v == "have":
-            head = f"have {a['name']} : {self.term(a['prop'], env)}"
+            head = f"have {L(a['name'])} : {self.term(a['prop'], env)}"
             return head + (f" := by {self.step(a['by'], env)}" if a["by"] else "")
         if v == "use":
             return "apply " + self.term(a["expr"], env)
@@ -172,19 +191,19 @@ class Translator:
                 back = r.startswith("<-") or r.startswith("←")
                 r = r.lstrip("<-←").strip()
                 rules.append(("← " if back else "") + self.term(parse_expr(r), env))
-            return f"rw [{', '.join(rules)}]" + (f" at {a['at']}" if a["at"] else "")
+            return f"rw [{', '.join(rules)}]" + (f" at {L(a['at'])}" if a["at"] else "")
         if v == "unfold":
-            names = [UNFOLD_NAMES.get(n, n) for n in a["names"]]
-            return "unfold " + " ".join(names) + (f" at {a['at']}" if a["at"] else "")
+            names = [UNFOLD_NAMES.get(n, L(n)) for n in a["names"]]
+            return "unfold " + " ".join(names) + (f" at {L(a['at'])}" if a["at"] else "")
         if v == "calc":
             return self._calc(a, env)
         if v == "induct":
             k, ih = (a["names"] + ["ih"])[:2]
-            return f"induction' {a['var']} with {k} {ih}"
+            return f"induction' {L(a['var'])} with {L(k)} {L(ih)}"
         if v == "show":
             return "show " + self.term(a["prop"], env)
         if v == "ext":
-            return "ext " + " ".join(a["names"]) if a["names"] else "ext"
+            return "ext " + " ".join(map(L, a["names"])) if a["names"] else "ext"
         if v == "raw":
             return a["lean"]
         if v == "auto":
@@ -196,7 +215,7 @@ class Translator:
         if a.get("with"):
             tac += " [" + ", ".join(self.term(x, env) for x in a["with"]) + "]"
         if a.get("at"):
-            tac += f" at {a['at']}"
+            tac += f" at {L(a['at'])}"
         return tac
 
     # ── steps helpers ────────────────────────────────────────────────────────
@@ -286,6 +305,9 @@ class Translator:
             elif isinstance(x, A.SetBuilder):
                 walk(x.domain, bound)
                 walk(x.cond, bound | {x.var})
+            elif isinstance(x, A.Range):
+                walk(x.lo, bound)
+                walk(x.hi, bound)
             elif isinstance(x, A.Raw):
                 names.add("`raw`")
 
@@ -338,15 +360,30 @@ class Translator:
                 rng = f"{fn} {paren(lo, ATOM)} {paren(hi, ATOM)}"
             body = self._t(e.body, {**env, e.var: Kind("num", lo.kind.ty or "ℕ")})
             return T(f"∑ {e.var} ∈ {rng}, {paren(body, ATOM)}", 67, body.kind)
+        outer = isinstance(e, (A.VecLit, A.MatLit)) and self._vec_depth == 0
+        if outer and self._default_ty and not self._ascribe and not self._container_typed:
+            self._ascribe = self._default_ty  # 2 * [1, 2]: the vector needs the type too, not just the 2
+        if outer:
+            self._container_typed = True
         if isinstance(e, A.VecLit):
-            items = [self._t(x, env) for x in e.items]
+            self._vec_depth += 1
+            try:
+                items = [self._t(x, env) for x in e.items]
+            finally:
+                self._vec_depth -= 1
             ty = next((i.kind.ty for i in items if i.kind.ty), None)
             return T("![" + ", ".join(i.text for i in items) + "]", ATOM, Kind("vec", ty, (len(items),)))
         if isinstance(e, A.MatLit):
-            rows = [[self._t(x, env) for x in r] for r in e.rows]
+            self._vec_depth += 1
+            try:
+                rows = [[self._t(x, env) for x in r] for r in e.rows]
+            finally:
+                self._vec_depth -= 1
             ty = next((c.kind.ty for r in rows for c in r if c.kind.ty), None)
             text = "!![" + "; ".join(", ".join(c.text for c in r) for r in rows) + "]"
             return T(text, ATOM, Kind("mat", ty, (len(rows), len(rows[0]))))
+        if isinstance(e, A.SetLit) and any(isinstance(x, A.Dots) for x in e.items):
+            return self._dots(e, env)
         if isinstance(e, A.SetLit):
             items = [self._t(x, env) for x in e.items]
             ty = next((i.kind.ty for i in items if i.kind.ty), None)
@@ -367,17 +404,40 @@ class Translator:
             return T(f"{{{e.var} ∈ {dom.text} | {cond.text}}}", ATOM, Kind("set", dom.kind.ty))
         raise QedSyntaxError(f"cannot translate {type(e).__name__}")
 
+    def _dots(self, e: A.SetLit, env: dict) -> T:
+        """{u₁, …, uₙ} → the image of 1..n under the sequence u."""
+        first, dots, last = (e.items + [None, None, None])[:3]
+        a = split_subscript(first.id) if isinstance(first, A.Name) else None
+        b = split_subscript(last.id) if isinstance(last, A.Name) else None
+        if len(e.items) == 3 and isinstance(dots, A.Dots) and a and b and a[0] == b[0]:
+            k = env.get(a[0]) or (self.defs[a[0]].kind if a[0] in self.defs else None)
+            if k is not None and k.sort == "fun":
+                lo, hi = (x if x.isdigit() else lean_name(x) for x in (a[1], b[1]))
+                cod = k.dims[0] if k.dims else UNKNOWN
+                return T(f"{lean_name(a[0])} '' Set.Icc {lo} {hi}", 80, Kind("set", cod.ty))
+        raise QedSyntaxError("{u₁, …, uₙ} needs a sequence u: declare it as  all u in N -> R  (or N -> R^3)")
+
     def _name(self, n: str, env: dict) -> T:
         if n in env:
-            return T(n, ATOM, env[n])
+            return T(lean_name(n), ATOM, env[n])
+        parts = split_subscript(n)
+        if parts:
+            base, idx = parts
+            k = env.get(base) or (self.defs[base].kind if base in self.defs else None)
+            if k is not None and k.sort == "fun":  # uᵢ: the i-th term of the sequence u
+                cod = k.dims[0] if k.dims else UNKNOWN
+                return T(f"{lean_name(base)} {idx if idx.isdigit() else lean_name(idx)}", 1000, cod)
+            if base == "I" and idx.isdigit():  # I₃: the 3×3 identity matrix
+                ty = self._default_ty or "ℚ"
+                return T(f"(1 : Matrix (Fin {idx}) (Fin {idx}) {ty})", ATOM, Kind("mat", ty, (int(idx), int(idx))))
         if n in TYPES:
             return T(TYPES[n], ATOM, Kind("type", TYPES[n]))
         if n in CONSTANTS:
             text, sort = CONSTANTS[n]
             return T(text, ATOM, Kind(sort, "ℝ" if sort == "num" else None))
         if n in self.defs:
-            return T(n, ATOM, self.defs[n].kind)
-        return T(n, ATOM, UNKNOWN)
+            return T(lean_name(n), ATOM, self.defs[n].kind)
+        return T(lean_name(n), ATOM, UNKNOWN)
 
     def _binop(self, e: A.BinOp, env: dict) -> T:
         l, r = self._t(e.left, env), self._t(e.right, env)
@@ -469,13 +529,20 @@ class Translator:
                 for n in g.names:
                     env[n] = k
                 sym = "∀" if e.quant == "all" else "∃"
-                parts.append(f"{sym} {' '.join(g.names)} : {ty.text},")
+                parts.append(f"{sym} {' '.join(map(lean_name, g.names))} : {ty.text},")
+            elif isinstance(g.domain, A.Range):  # ∀ i ∈ 1..n
+                lo, hi = self._t(g.domain.lo, env), self._t(g.domain.hi, env)
+                fn = "Set.Icc" if g.domain.inclusive else "Set.Ico"
+                sym = "∀" if e.quant == "all" else "∃"
+                for n in g.names:
+                    env[n] = Kind("num", "ℕ")
+                    parts.append(f"{sym} {lean_name(n)} ∈ {fn} {paren(lo, ATOM)} {paren(hi, ATOM)},")
             else:
                 dom = self._t(g.domain, env)
                 for n in g.names:
                     env[n] = Kind("num", dom.kind.ty)
                     sym = "∀" if e.quant == "all" else "∃"
-                    parts.append(f"{sym} {n} ∈ {paren(dom, 51)},")
+                    parts.append(f"{sym} {lean_name(n)} ∈ {paren(dom, 51)},")
         body = self._t(e.body, env)
         return T(" ".join(parts) + " " + body.text, 0, PROP)
 
@@ -499,7 +566,7 @@ class Translator:
         if isinstance(e, A.BinOp) and e.op == "^":
             return Kind("vec", TYPES.get(getattr(e.left, "id", ""), None), (int(e.right.text),))
         if isinstance(e, A.BinOp) and e.op == "=>":
-            return Kind("fun")
+            return Kind("fun", None, (self._kind_of_type(e.right),))
         if isinstance(e, A.Call) and e.func == "Mat":
             ty = TYPES.get(getattr(e.args[2], "id", ""), None)
             return Kind("mat", ty)

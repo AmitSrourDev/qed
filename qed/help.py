@@ -71,12 +71,14 @@ KEYS = [
     ("Space t", "toggle the Lean pane (see the Lean behind each line)"),
     ("Space f", "fact list by topic"),
     ("Space u", "switch paper notation (∀ ∈ ℝ x² ∑) ⇄ typed ASCII, whole file"),
+    ("Ctrl-k / Space n", "notation palette: every symbol by group; type to search, Enter inserts"),
     ("] e  / [ e", "next / previous problem"),
     (":w :q :wq :e", "write / quit / write+quit / open file"),
     (":export [f]", "write the generated Lean 4 file"),
     (":set rnu", "relative line numbers"),
     (":next :prev", "next / previous file in this folder (tutor chapters); :tutor N opens chapter N"),
     (":help [verb]", "this help, or one verb"),
+    (":notation [q]", "open the palette with a search;  :aliases shows your shortcuts"),
 ]
 
 

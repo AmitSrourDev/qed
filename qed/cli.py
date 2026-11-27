@@ -108,9 +108,22 @@ def cmd_tutor(args: argparse.Namespace) -> int:
     return run(tutor_chapter(args.chapter, reset=args.reset))
 
 
+def cmd_config(args: argparse.Namespace) -> int:
+    from . import config
+
+    path = config.ensure_template()
+    cfg = config.load(path)
+    print(f"qed settings: {path}")
+    print(f"  start in paper notation: {cfg.symbols}")
+    print("  aliases: " + ("  ".join(f"{k} → {v}" for k, v in cfg.aliases.items()) or "none (edit the file to add some)"))
+    for problem in cfg.problems:
+        print(f"  ✘ {problem}")
+    return 1 if cfg.problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    commands = {"check", "translate", "eval", "tutor"}
+    commands = {"check", "translate", "eval", "tutor", "config"}
     if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
         argv = ["edit", *argv]
     p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
@@ -137,5 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     tu.add_argument("chapter", nargs="?", type=int, help="chapter number (default: first unfinished)")
     tu.add_argument("--reset", action="store_true", help="start the lessons over")
     tu.set_defaults(fn=cmd_tutor)
+    cf = sub.add_parser("config", help="create / show ~/.qed/config.toml (aliases, default notation)")
+    cf.set_defaults(fn=cmd_config)
     args = p.parse_args(argv)
     return args.fn(args)
