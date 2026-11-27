@@ -139,6 +139,12 @@ class Translator:
         finally:
             self._ascribe = self._default_ty = None
 
+    def type_term(self, e: A.Expr, env: dict) -> T:
+        """A domain after ∈: ℕ ℤ ℚ ℝ ℂ mean the number systems even where a variable is called N."""
+        if isinstance(e, A.Name) and e.id in TYPES:
+            return T(TYPES[e.id], ATOM, Kind("type", TYPES[e.id]))
+        return self._t(e, env)
+
     def term(self, e: A.Expr, env: dict[str, Kind]) -> str:
         return self.expr(e, env, ascribe=False).text
 
@@ -705,7 +711,7 @@ class Translator:
                 parts.append("∀ " + " ".join(f"({n} : Type) " + " ".join(self._instances(structure, n))
                                              for n in names) + ",")
             elif self._is_type(g.domain, env):
-                ty = self._t(g.domain, env)
+                ty = self.type_term(g.domain, env)
                 k = self._kind_of_type(g.domain, env)
                 for n in g.names:
                     env[n] = k

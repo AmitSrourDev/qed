@@ -3,6 +3,36 @@
 `qed check` prints a verdict at the end of each line, and with `--goals` the goal
 after each step. Add `--raw` to see Lean's own error text under qed's sentence.
 
+## Paper-style proofs (Claim. Proof. … ∎)
+
+| At the end of a line | Means | What to do |
+|---|---|---|
+| `✔` / `✔  ∎` | Lean checked the sentence (and it finished the claim or block) | nothing |
+| `∎ verified by Lean` (on the claim and on ∎) | the kernel checked the whole proof | done |
+| `⚠ proved, except the … gaps` | gaps remain | fill every `…` |
+| `⚠ … your part: still to show …` | an open gap | write the sentences that go there |
+| `⚠ accepted for now — it should follow once the … above is filled` | a line after a gap | fill the gap above |
+| `⚠ choose m — you need: …` | `Take m = … .` still open | put the value |
+| `⚠ looks false: x = 1` (on the claim) | random testing found a counterexample | fix the claim |
+| `✘ I can't see why this follows from …` | the step is too big for one sentence | add the line in between, or a reason: `by (H)`, `since …`, `by fact` |
+| `✘ The two sides aren't equal by algebra …` | an equation that isn't an identity | check it with a number; if it rests on a line, cite it |
+| `✘ This is false here: Lean proved the opposite …` | the sentence is wrong | fix it |
+| `✘ There is nothing to let here …` / `… nothing to suppose here …` | the opener doesn't fit what's left (shown in the message) | use the opener the goal asks for (`--goals` hint) |
+| `✘ What's left says 'for every …': that value is given to you, not chosen` | `Take` on a ∀ (or ⇒) goal | `Let x ∈ … .` (or `Suppose … .`) |
+| `✘ That's not what's left to show. Left to show: …` | `We must show P.` with the wrong P | restate exactly what's left |
+| `✘ I don't see the contradiction yet …` | no two known lines clash yet | state the clash as a line first (`Then −1 ≥ 0.`) |
+| `✘ I can't get this from … Is that the fact that says 'there is …'?` | `There is …` from the wrong line | cite the line (or fact) that says "there is" |
+| `✘ I can't see why these cases cover everything` | cases don't exhaust | cite the "or" line, or make the last case `Otherwise:` |
+| `✘ this part isn't finished — still to show …` | a block ends with its goal open | add the closing line of the block |
+| `✘ not finished yet — still to show …` (on ∎) | the proof stops early | continue |
+| `✘ not needed — already proved above` | a sentence after the claim was finished | delete it (a restatement of the finished goal is accepted) |
+| `✘ no line is labelled (7) yet` | the reason cites a missing label | put `(7)` at the end of the line you mean |
+| `✘ `Obviously we` reads as words, not mathematics` / `I can't read this sentence …` | no opener, or prose | start with an opener (`references/paper.md` §2) |
+| `✘ `x` isn't known here …` | an undeclared name | declare it in the givens (`Let x ∈ ℝ.`) or a `Let` |
+| `✘ ⊕ isn't defined yet` | your operation has no `define` | `define a ⊕ b = … for a, b ∈ ℝ` before the claim |
+
+## The short-move style (claim name: … qed)
+
 ## Verdicts
 
 | Mark | Meaning | What to do |

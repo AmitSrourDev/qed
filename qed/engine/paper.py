@@ -66,6 +66,7 @@ class State:
     ih: dict[str, str] = field(default_factory=dict)  # induction: "var" → k, "ih" → IH
     after_gap: bool = False  # the line before was …: the next one may rest on it
     done_ps: int | None = None  # the state just before a line finished the goal (a restatement is checked there)
+    parts: dict[str, list[str]] = field(default_factory=dict)  # an 'and' line → its two parts
 
     @property
     def last(self) -> str | None:
@@ -273,7 +274,7 @@ class PaperProver:
                 parts += [f"({lean_name(n)} : {k.ty})", f"({hn} : {lean_name(n)} {OPS[op][0]} {b.text})"]
             return parts
         if tr._is_type(g.domain, env):
-            ty = tr.expr(g.domain, env, ascribe=False).text
+            ty = tr.type_term(g.domain, env).text
             k = tr._kind_of_type(g.domain, env)
             for n in g.names:
                 env[n] = k
@@ -481,6 +482,8 @@ class PaperProver:
                 cites.append(aux)
         if not cites and default_last and st.last:
             cites.append(st.last)
+        for c in list(cites):  # citing "P and Q" also cites P and Q on their own
+            cites += [p for p in st.parts.get(c, []) if p not in cites]
         return cites, defs
 
     # ── the justification: the standard steps behind "then / so / by" ───────
@@ -515,6 +518,11 @@ class PaperProver:
             alts += sums + ["norm_num", "positivity", f"linarith [{cl}]" if cl else "linarith", "ring",
                             "(subst_vars; ring)"]
             alts += [f"(rw [{c}]; try ring)" for c in cites] + [f"(rw [← {c}]; try ring)" for c in cites]
+            for c in cites + ([st.last] if st.last and st.last not in cites else []):
+                alts += [f"(have hc := (Nat.cast_le (α := ℝ)).mpr {c}; linarith)",  # n ≥ N in ℕ, used in ℝ
+                         f"(have hc := (Nat.cast_lt (α := ℝ)).mpr {c}; linarith)",
+                         f"(have hr := one_div_lt_one_div_of_lt (by positivity) {c}; simpa using hr)",  # 1/a < 1/b
+                         f"(have hr := one_div_le_one_div_of_le (by positivity) {c}; simpa using hr)"]
             alts += [f"nlinarith [{cl}]" if cl else "nlinarith", "(field_simp; ring)", "field_simp", "omega",
                      "decide", f"(simp [{cl}])" if cl else "simp", "(subst_vars; norm_num)", "(subst_vars; linarith)",
                      "(subst_vars; nlinarith)", "ring_nf", "(norm_num at *; linarith)"]
@@ -629,8 +637,10 @@ class PaperProver:
         if cond is not None:
             hyp = self._fact_name(s, st)
             parts.append(f"({hyp} : {self.term(cond, st)})")
-        elif s.label and parts and parts[-1].startswith("(h"):
-            pass
+        elif s.label and parts and re.match(r"\(h[\w']+ : ", parts[-1]):  # Let x ∈ A.  (1): (1) is x ∈ A
+            name = self._fact_name(s, st)
+            parts[-1] = re.sub(r"^\(h[\w']+ : ", f"({name} : ", parts[-1])
+            hyp = name
         tac = "intro " + " ".join(parts)
         cands = [tac] + [f"({pf}; {tac})" for pf in GOAL_FORMS] + \
                 [f"(unfold {lean_name(d)}; {tac})" for d in self.tr.defs]
@@ -702,6 +712,7 @@ class PaperProver:
         self._advance(st, resp)
         for part in (f"{name}_l", f"{name}_r"):
             st.shown[part] = st.shown.get(name, name)
+        st.parts[name] = [f"{name}_l", f"{name}_r"]
         return [Node(won)]
 
     def _s_contra(self, s: A.Sentence, st: State) -> Node | None:
@@ -764,7 +775,7 @@ class PaperProver:
         pairs = s.args.get("pairs") or [(name, value)]
         v = ", ".join(self.term(x, st) for _, x in pairs)
         use = f"use (discharger := skip) {v}"
-        cands = ([f"(rw [even_iff_exists_two_mul]; {use})", use] if goal.startswith("Even") else [use])
+        cands = ([f"(rw [even_iff_exists_two_mul]; {use})", use] if raw_goal.startswith("Even") else [use])
         won, resp, errs = self._send(cands, st)
         if won is None:
             self._fail(s, st, f"Lean didn't accept {v} as the choice here. {friendly(errs[0]) if errs else ''}",
@@ -798,7 +809,7 @@ class PaperProver:
         cands = [f"obtain {pat} := {c}" for c in cites]
         cands += [f"(rw [{pf}] at {c}; obtain {pat} := {c})" for c in cites if re.fullmatch(r"[\w']+", c)
                   for pf in HYP_FORMS]
-        binder = " ".join(lean_name(n) for n in names) + (f" : {self.term(domain, st)}" if k else "")
+        binder = " ".join(lean_name(n) for n in names) + (f" : {self.tr.type_term(domain, st.env).text}" if k else "")
         ex = f"∃ {binder}, {plean}" if not member else f"∃ {binder} ∈ {dom}, {plean}"
         pat_plain = "⟨" + ", ".join(pieces + [hyp]) + "⟩"
         cands += [f"obtain {pat_plain} : {ex} := by {alt}" for alt in
@@ -924,6 +935,7 @@ class PaperProver:
                 self._advance(st, resp2)
                 won = f"{won}\n{each}"
                 self._chain_links = f"{name}_links"
+                st.shown[f"{name}_links"] = f"{st.shown.get(name, name)}, each step"
         return won
 
     def _provisional(self, s: A.Sentence, st: State, name: str | None, tac: str, before, ps_before) -> Node | None:

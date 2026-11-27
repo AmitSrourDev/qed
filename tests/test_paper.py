@@ -240,3 +240,29 @@ def test_the_language_spec_examples_are_verified(session):
         report = session.check(block)
         claims = [i for i in parse_document(block) if isinstance(i, A.PaperClaim)]
         assert claims and all(report.results[c.lineno].status == "done" for c in claims), block[:60]
+
+
+@pytest.mark.lean
+def test_what_a_first_reader_of_the_skill_wrote(session):
+    """Found by an agent using only the skill: a 'There is' from half of an 'and', and a label
+    on a plain Let. Both read naturally on paper, so both must check."""
+    text = """Claim (even plus odd). For all m, n ∈ ℤ, if m is even and n is odd then m + n is odd.
+Proof.
+  Let m, n ∈ ℤ.
+  Suppose m is even and n is odd.  (H)
+  There is a ∈ ℤ with m = 2a, by (H).  (A)
+  There is b ∈ ℤ with n = 2b + 1, by (H).  (B)
+  Take k = a + b.
+  Then m + n = 2a + (2b + 1) = 2(a + b) + 1, by (A) and (B).
+∎
+
+Claim (subset transitive). Let A, B, C be sets. If A ⊆ B and B ⊆ C, then A ⊆ C.
+Proof.
+  Suppose A ⊆ B and B ⊆ C.  (H)
+  Let x ∈ A.  (1)
+  Then x ∈ B, by (H) and (1).
+  So x ∈ C, by (H).
+∎
+"""
+    report = session.check(text)
+    assert report.results[0].status == "done" and report.results[10].status == "done"

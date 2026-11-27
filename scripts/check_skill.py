@@ -48,12 +48,13 @@ def main() -> int:
             problems = [f"line {r + 1}: {res.status} {res.inline}  [{lines[r].strip()}]"
                         for r, res in sorted(report.results.items()) if res.status in BAD]
             for item in parse_document(block):
-                if isinstance(item, A.Claim):
+                if isinstance(item, (A.Claim, A.PaperClaim)):
                     res = report.results.get(item.lineno)
                     if not res or res.status != "done":
-                        problems.append(f"claim {item.name} not ∎")
+                        problems.append(f"claim {item.name} not ∎" + (f" ({res.inline})" if res else ""))
             status = "ok  " if not problems else "FAIL"
-            print(f"{status} {md.relative_to(SKILL)}:{line}  ({sum(isinstance(i, A.Claim) for i in parse_document(block))} claims)")
+            print(f"{status} {md.relative_to(SKILL)}:{line}  "
+                  f"({sum(isinstance(i, (A.Claim, A.PaperClaim)) for i in parse_document(block))} claims)")
             for p in problems:
                 print("      " + p)
             failures += bool(problems)

@@ -213,6 +213,9 @@ PAPER_MOVES = {
 
 
 def paper_move(goal: str) -> str:
+    target = goal.strip().splitlines()[-1] if goal.strip() else ""
+    if "→" not in target and "∀" not in target and re.search(r"⊢.* is (?:even|odd)$|⊢\s*(?:Even|Odd) |⊢[^=]*∣", target):
+        return PAPER_MOVES["hidden_exists"]
     if re.search(r"⊢\s*(?:LinearIndependent|.* are independent$)", goal):
         return "independent → Let s, t ∈ ℝ with s·u + t·v = 0. We must show s = 0 and t = 0."
     return PAPER_MOVES.get(classify(goal).key, PAPER_MOVES["other"])

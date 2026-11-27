@@ -28,7 +28,9 @@ Expressions qed can't spell go in backticks.
 | `qed suggest FILE --line N` | the goal at line N (put `todo` there), the move that fits, finishers Lean confirms (`hint`), a library fact (`exact?`) |
 | `qed translate FILE` | print the Lean 4 the file becomes |
 | `qed eval 'EXPR'` | check one line |
-| `qed tutor [N] [--reset]` | open the lessons (chapter N; default: first unfinished); work is kept in `~/.qed/tutor` |
+| `qed tutor [N] [--reset] [--paper]` | open the lessons (chapter N; default: first unfinished); `--paper`: the same lessons with paper-style proofs; work is kept in `~/.qed/tutor` (`~/.qed/tutor-paper`) |
+| `qed outline FILE --line N [--write]` | the outline of the claim on line N (givens spelled out, what to show, `…` gaps); `--write` puts it into the proof |
+| `qed format FILE [--write]` | line up the `by …` reasons of every paper proof in a column |
 | `qed config` | create or show `~/.qed/config.toml` |
 
 ## The editor
@@ -42,7 +44,8 @@ each line. Panes: goal (follows the cursor, says whose move it is), Lean
 | `hjkl w b gg G 42G 0 $`, `i a o O Esc`, `r x dd yy p u Ctrl-r`, `/ n N` | vim editing and search |
 | `K` | explain the word / symbol / verb / definition / Mathlib fact under the cursor |
 | `gd` | jump to a definition |
-| `?` (repeat) | hint ladder: question → moves → finisher Lean confirms |
+| `?` (repeat) | hint ladder: question → moves (in a paper proof: the opener that fits) → a step Lean confirms (in a paper proof: a `Then …` sentence) |
+| `Space o` / `Space =` | paper proofs: write the outline of the claim under the cursor / line up the reasons |
 | `Space s` / `Space i` | search Mathlib for a closing fact / insert the suggestion |
 | `Space t` | Lean pane |
 | `Space f` | facts by topic |
@@ -54,16 +57,26 @@ each line. Panes: goal (follows the cursor, says whose move it is), Lean
 | `:` + `Tab` | command line with completion |
 
 Commands: `:w [file]`, `:q`, `:q!`, `:wq`, `:e file`, `:next`, `:prev`, `:chapters`,
-`:tutor [N]`, `:help [topic]`, `:notation [search]`, `:aliases`, `:facts [topic]`,
+`:tutor [paper] [N]`, `:outline`, `:format`, `:help [topic]` (`:help paper`), `:notation [search]`, `:aliases`, `:facts [topic]`,
 `:set ascii|symbols|rnu|nornu|raw|noraw`, `:export [file]`, `:check`, `:lean`,
 `:restart`, `:42`.
 
 **Paper notation as you type:** a word turns into its symbol when complete (`all ` → `∀ `,
-`>=` → `≥`, `x^2` → `x²`, `u_1` → `u₁`, `sum i in 0..n:` → `∑ᵢ₌₀ⁿ`). One backspace
+`>=` → `≥`, `x^2` → `x²`, `u_1` → `u₁`, `sum i in 0..n:` → `∑ᵢ₌₀ⁿ`). In paper proofs you type
+what you'd say: `for all x in R` → `∀ x ∈ ℝ`, `there is` (in a claim) → `∃`, `implies` → `⇒`,
+`iff` → `⇔`, `v1` → `v₁`, `(+)` → `⊕`; sentence words (Let, and, In particular) stay words,
+and a set named C stays C (`CC` → ℂ). One backspace
 deletes a symbol; comments are never changed; files open rendered. `Space u`
 switches to plain ASCII.
 
-## The tutor (18 chapters)
+## The tutors (18 chapters each)
+
+`qed tutor` teaches the short-move style; `qed tutor --paper` the same chapters with
+proofs written as on paper (chapter 4 introduces `Claim.`/`Proof.`/`Let`/`Then`, 5 `Suppose`
+and labels, 6 chains/`since`/blocks, 7 `Take`, 8 cases, 9 `There is`/`That is`,
+10 `Contradiction`, 11 library facts, 13 induction, 14 `We must show`/`Done`/`Space o`).
+In the paper tutor an exercise is a claim with `…` gaps (or a ✎ line);
+`scripts/check_tutor.py --paper` verifies it.
 
 | # | Topic | # | Topic |
 |---|---|---|---|
