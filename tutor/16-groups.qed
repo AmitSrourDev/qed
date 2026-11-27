@@ -1,0 +1,195 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 16 · Groups
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Group CommGroup group Subgroup closure
+#
+# THE IDEA
+#   A GROUP is a set G with an operation (written ·) that follows three rules:
+#     1. (a·b)·c = a·(b·c)                   associativity     fact: mul_assoc
+#     2. 1·a = a  and  a·1 = a               the identity 1    facts: one_mul, mul_one
+#     3. a⁻¹·a = 1  and  a·a⁻¹ = 1           inverses          facts: inv_mul_cancel, mul_inv_cancel
+#   Examples: the integers with +; the nonzero reals with ·; the rotations of a
+#   square; the shuffles of a deck of cards.
+#
+#   There is NO rule a·b = b·a. Order usually matters: rotate a square, then
+#   flip it, and you get a different result than flipping first. A group where
+#   a·b = b·a always holds is called ABELIAN (CommGroup in qed).
+#
+#   Everything in this chapter is proved from those three rules alone, so it is
+#   true in EVERY group at once: numbers, rotations, shuffles.
+#
+# THE WORDS
+#   all G in Group, a b in G: …    ∀ G ∈ Group, a b ∈ G: …   any group, any elements
+#   all G in CommGroup             an abelian group
+#   1      a^-1  (shows a⁻¹)       the identity, the inverse      a * b  shows a·b
+#   group                          FINISH an equation using only the three rules
+#   all H K in Subgroup(G)         subgroups of G
+#   H <= K                         H is a subgroup of K: every member of H is in K
+#   {1}    G                       next to subgroups: the trivial subgroup, the whole group
+#                                  (Lean writes them ⊥ and ⊤)
+#   H cap K                        H ∩ K, a subgroup again (Lean writes ⊓)
+#   closure {a}                    the smallest subgroup containing a
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.                                              │
+# │ a group equation → group (or a calc, one rule per step)                  │
+# │ x ∈ H            → the closure facts H.one_mem, H.mul_mem, H.inv_mem     │
+# │ H ≤ K            → take x, assume hx  (or a fact: bot_le, le_top, …)     │
+# │ never ring on group elements: ring needs a·b = b·a                        │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: cancelling, one rule per step ──────────────────────
+#   On paper: (a·b)·b⁻¹ = a·(b·b⁻¹)   by rule 1
+#                       = a·1         by rule 3
+#                       = a           by rule 2.  ∎
+claim cancel_right: all G in Group, a b in G: a * b * b^-1 == a
+  take G a b            # READ ∀ · MOVE take: any group G, any a, b in it
+  calc a * b * b^-1
+     == a * (b * b^-1)   by rw mul_assoc       # rule 1
+     == a * 1            by rw mul_inv_cancel  # rule 3
+     == a                by rw mul_one         # rule 2
+qed
+# The finisher group makes exactly these rule-steps for you:
+claim cancel_right2: all G in Group, a b in G: a * b * b^-1 == a
+  take G a b
+  group
+qed
+#
+# ── Exercise 1: cancel on the left ───────────────────────────────────────
+# a⁻¹·(a·b) = b. Use group, or (better practice) a calc with mul_assoc,
+# inv_mul_cancel and one_mul.
+claim cancel_left: all G in Group, a b in G: a^-1 * (a * b) == b
+  todo
+qed
+#
+# ── Exercise 2: socks and shoes ──────────────────────────────────────────
+# (a·b)⁻¹ = b⁻¹·a⁻¹: to undo "socks then shoes", take off the shoes first.
+claim socks_shoes: all G in Group, a b in G: (a * b)^-1 == b^-1 * a^-1
+  todo
+qed
+#
+# ── Worked example 2: solving an equation ────────────────────────────────
+#   On paper: Suppose a·x = b. Then x = a⁻¹·(a·x) = a⁻¹·b.  ∎
+claim solve_left: all G in Group, a x b in G: a * x == b => x == a^-1 * b
+  take G a x b
+  assume h              # h : a·x = b
+  calc x
+     == a^-1 * (a * x)   by group     # a⁻¹·a = 1
+     == a^-1 * b         by rw h      # USE h
+qed
+#
+# ── Exercise 3: solve x·a = b ────────────────────────────────────────────
+# This time multiply by a⁻¹ on the RIGHT: x = (x·a)·a⁻¹ = b·a⁻¹. Order matters!
+claim solve_right: all G in Group, x a b in G: x * a == b => x == b * a^-1
+  todo
+qed
+#
+# ── Worked example 3: where commutativity is needed ──────────────────────
+# In an abelian group (a·b)⁻¹ = a⁻¹·b⁻¹. In a general group this is false
+# (socks and shoes!). The proof uses a·b = b·a exactly once:
+claim abelian_inv: all G in CommGroup, a b in G: (a * b)^-1 == a^-1 * b^-1
+  take G a b
+  rw mul_comm(a, b)     # USE commutativity: a·b becomes b·a
+  group                 # FINISH: (b·a)⁻¹ = a⁻¹·b⁻¹, socks and shoes
+qed
+#
+# THE IDEA: SUBGROUPS
+#   A SUBGROUP H of G is a subset that is a group with the same operation:
+#       1 ∈ H          a, b ∈ H → a·b ∈ H          a ∈ H → a⁻¹ ∈ H
+#   Facts with those names:  H.one_mem    H.mul_mem(ha, hb)    H.inv_mem(ha)
+#   H ≤ K means H is a subgroup of K. Every subgroup sits in the chain {1} ≤ H ≤ G.
+#
+# ── Worked example 4: closed under a·b⁻¹ ─────────────────────────────────
+claim mul_inv_mem: all G in Group, H in Subgroup(G), a b in G: a in H => b in H => a * b^-1 in H
+  take G H a b
+  assume ha hb
+  use H.mul_mem(ha, H.inv_mem(hb))   # b⁻¹ ∈ H by inv_mem, then a·b⁻¹ ∈ H by mul_mem
+qed
+#
+# ── Exercise 4: one fact ─────────────────────────────────────────────────
+claim square_mem: all G in Group, H in Subgroup(G), a in G: a in H => a * a in H
+  todo
+qed
+#
+# ── Exercise 5: facts inside facts ───────────────────────────────────────
+claim inv_square_mem: all G in Group, H in Subgroup(G), a in G: a in H => a^-1 * a^-1 in H
+  todo
+qed
+#
+# ── Worked example 5: a chain of subgroups ───────────────────────────────
+#   {1} ≤ H ≤ K ≤ G has three links (chapter 8: a chain is an 'and').
+claim subgroup_chain: all G in Group, H K in Subgroup(G): H <= K => {1} <= H <= K <= G
+  take G H K
+  assume h
+  split                 # link 1, then the rest
+  use bot_le            # {1} ≤ H: every subgroup contains 1
+  split
+  use h                 # H ≤ K: given
+  use le_top            # K ≤ G: every subgroup sits inside G
+qed
+#
+# ── Exercise 6: another chain ────────────────────────────────────────────
+# H ∩ K ≤ H ≤ G.   facts: inf_le_left (H ∩ K ≤ H) and le_top
+claim inter_chain: all G in Group, H K in Subgroup(G): H cap K <= H <= G
+  todo
+qed
+#
+# ── Worked example 6: ≤ by elements ──────────────────────────────────────
+#   H ≤ K is a ⊆ in disguise (chapter 12): take an element of H, show it's in K.
+claim sub_trans: all G in Group, H K L in Subgroup(G): H <= K => K <= L => H <= L
+  take G H K L
+  assume hHK hKL
+  take x                # READ ≤ (a hidden ∀) · MOVE take x, assume hx
+  assume hx
+  use hKL(hHK(hx))      # x ∈ H, so x ∈ K, so x ∈ L
+qed
+#
+# ── Exercise 7: H ∩ K ≤ K by elements ────────────────────────────────────
+# Unpack x ∈ H ∩ K with get, exactly as for sets in chapter 12.
+claim inter_right_sub: all G in Group, H K in Subgroup(G): H cap K <= K
+  todo
+qed
+#
+# ── Worked example 7: generated subgroups ────────────────────────────────
+# closure {a} is the smallest subgroup containing a, so a is in it.
+claim in_closure: all G in Group, a in G: a in closure {a}
+  take G a
+  use Subgroup.subset_closure   # the set {a} sits inside closure {a}
+  simp                          # FINISH: a ∈ {a}
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer cancel_left
+#   take G a b
+#   calc a^-1 * (a * b)
+#      == (a^-1 * a) * b   by rw mul_assoc
+#      == 1 * b            by rw inv_mul_cancel
+#      == b                by rw one_mul
+# @answer socks_shoes
+#   take G a b
+#   group
+# @answer solve_right
+#   take G x a b
+#   assume h
+#   calc x
+#      == (x * a) * a^-1   by group
+#      == b * a^-1         by rw h
+# @answer square_mem
+#   take G H a
+#   assume ha
+#   use H.mul_mem(ha, ha)
+# @answer inv_square_mem
+#   take G H a
+#   assume ha
+#   use H.mul_mem(H.inv_mem(ha), H.inv_mem(ha))
+# @answer inter_chain
+#   take G H K
+#   split
+#   use inf_le_left
+#   use le_top
+# @answer inter_right_sub
+#   take G H K
+#   take x
+#   assume hx
+#   get h1, h2 from hx
+#   use h2

@@ -60,6 +60,16 @@ SHAPES = {
     "eq": Shape("eq", "an equation → ring / rw / calc",
                 ("ring", "rw", "calc", "simp", "norm"),
                 "Are both sides the same after expanding? Or can a given rewrite one side into the other?"),
+    "group_eq": Shape("group_eq", "a group equation → group / rw / calc",
+                      ("group", "rw mul_assoc", "calc"),
+                      "Only the group rules may be used here (associativity, 1, inverses), never a·b = b·a. "
+                      "Can you regroup and cancel?"),
+    "lattice": Shape("lattice", "subgroup / subspace inclusion → take x, assume hx",
+                     ("take x, assume hx", "use bot_le", "use le_top", "use inf_le_left"),
+                     "H ≤ K means every member of H is in K. Take one; or is it a standard fact ({1} ≤ H, H ≤ G, H ⊓ K ≤ H)?"),
+    "membership": Shape("membership", "show it's a member → use the closure facts",
+                        ("use H.mul_mem(…)", "use H.inv_mem(…)", "use H.one_mem", "use U.add_mem(…)", "use U.smul_mem(…)"),
+                        "A subgroup (or subspace) is closed under its operations. Which operations build this element?"),
     "ineq": Shape("ineq", "an inequality → linarith / nlinarith / positivity",
                   ("linarith", "nlinarith", "positivity", "calc"),
                   "Does it follow linearly from the givens? Is there a square or a product that is never negative?"),
@@ -104,10 +114,17 @@ def classify(goal: str) -> Shape:
         return SHAPES["subset"]
     if _HIDDEN_EXISTS.search(t) and not _top_level(t, "="):
         return SHAPES["hidden_exists"]
+    if _top_level(t, "=") and re.search(r"inst\S* : (Comm)?Group ", goal):
+        return SHAPES["group_eq"]
     if _top_level(t, "=") and not _top_level(t, "≠"):
         return SHAPES["eq"]
+    algebraic = re.search(r"Subgroup|Submodule|→ₗ|: Group|: CommGroup|Module ", goal)
     if _top_level(t, "≤") and ("Submodule.span" in t or " ∙ " in t):
         return SHAPES["subspace"]
+    if _top_level(t, "≤") and (algebraic or any(c in t for c in "⊤⊥⊓⊔")):
+        return SHAPES["lattice"]
+    if _top_level(t, "∈") and algebraic and not t.startswith("∀"):
+        return SHAPES["membership"]
     if any(_top_level(t, s) for s in ("≤", "<", "≥", ">")):
         return SHAPES["ineq"]
     return SHAPES["other"]

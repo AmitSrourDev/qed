@@ -2,19 +2,19 @@ import Qed
 
 -- line 2: 1+1 == 2 == 2*1
 example : (1 : ℤ) + 1 = 2 ∧ (2 : ℤ) = 2 * 1 := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 3: 0 < 1 <= 1 < 2
 example : (0 : ℤ) < 1 ∧ (1 : ℤ) ≤ 1 ∧ (1 : ℤ) < 2 := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 4: 2 dvd 4 dvd 12
 example : (2 : ℤ) ∣ 4 ∧ (4 : ℤ) ∣ 12 := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 5: 17 equiv 5 equiv 2 (mod 3)
 example : (17 : ℤ) ≡ 5 [ZMOD 3] ∧ (5 : ℤ) ≡ 2 [ZMOD 3] := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 8: claim between: all x in R: x >= 5 => 0 < x <= 2*x
 theorem between : ∀ x : ℝ, x ≥ 5 → 0 < x ∧ x ≤ 2 * x := by

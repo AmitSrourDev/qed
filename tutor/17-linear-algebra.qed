@@ -1,0 +1,172 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 17 · Linear algebra: spaces, subspaces, linear maps
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: VectorSpace Subspace Lin ker im module
+#
+# THE IDEA
+#   A VECTOR SPACE V (over ℝ) is a set of "vectors" you can add and scale by real
+#   numbers, following the familiar rules: u + v = v + u, a·(u + v) = a·u + a·v,
+#   (a + b)·u = a·u + b·u, … ℝ³ from chapter 15 is one; so are polynomials,
+#   functions, and matrices. As with groups, we prove things once, for EVERY
+#   vector space at the same time.
+#
+#   A SUBSPACE U of V contains 0 and is closed under adding and scaling:
+#       0 ∈ U          u, v ∈ U → u + v ∈ U          u ∈ U → a·u ∈ U
+#   Facts with those names:  U.zero_mem    U.add_mem(hu, hv)    U.smul_mem(a, hu)
+#   Subspaces nest like subgroups: {0} ≤ U ∩ W ≤ U ≤ U + W ≤ V.
+#
+#   A LINEAR MAP T : V → W keeps the structure:
+#       T(u + v) = T(u) + T(v)          T(a·u) = a·T(u)
+#   Facts: map_add  map_smul  map_sub  map_zero.
+#   Its KERNEL ker T = {v | T(v) = 0} is a subspace of V; its IMAGE im T a subspace of W.
+#
+# THE WORDS
+#   all V in VectorSpace(R), u v in V, a b in R: …     a vector space, vectors, numbers
+#   a * u  (shows a·u)          a number times a vector
+#   module                      FINISH an identity between vectors
+#   all U W in Subspace(V)      subspaces of V          U <= W   U is inside W
+#   {0}    V                    next to subspaces: the zero subspace, the whole space
+#   U cap W      U + W          intersection and sum of subspaces (Lean writes ⊓, ⊔)
+#   all T in Lin(V, W)          linear maps V → W       T(v)   apply T to v
+#   ker T      im T             kernel and image
+#   LinearMap.mem_ker           the fact  v ∈ ker T ↔ T(v) = 0
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ a vector identity        → module (or rw with the rules)                 │
+# │ x ∈ U                    → U.add_mem, U.smul_mem, U.zero_mem              │
+# │ U ≤ W, chains            → facts bot_le, le_top, inf_le_left, le_sup_left │
+# │ v ∈ ker T                → rw LinearMap.mem_ker: it becomes T(v) = 0      │
+# │ T of a combination       → rw map_add, map_smul …                         │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: a rule of every vector space ───────────────────────
+claim smul_add_rule: all V in VectorSpace(R), a in R, u v in V: a * (u + v) == a*u + a*v
+  take V a u v          # any vector space, any number, any vectors
+  module                # FINISH: the vector-space rules
+qed
+#
+# ── Exercise 1: the other distributive rule ──────────────────────────────
+claim add_smul_rule: all V in VectorSpace(R), a b in R, u in V: (a + b) * u == a*u + b*u
+  todo
+qed
+#
+# ── Worked example 2: a subspace is closed under combinations ────────────
+#   On paper: u, v ∈ U, so a·u, b·v ∈ U (scaling), so a·u + b·v ∈ U (adding).  ∎
+claim combination_mem: all V in VectorSpace(R), U in Subspace(V), a b in R, u v in V: u in U => v in U => a*u + b*v in U
+  take V U a b u v
+  assume hu hv
+  use U.add_mem(U.smul_mem(a, hu), U.smul_mem(b, hv))
+qed
+#
+# ── Exercise 2: differences ──────────────────────────────────────────────
+# fact: U.sub_mem(hu, hv) gives u − v ∈ U
+claim difference_mem: all V in VectorSpace(R), U in Subspace(V), u v in V: u in U => v in U => u - v in U
+  todo
+qed
+#
+# ── Worked example 3: the subspace chain ─────────────────────────────────
+#   {0} ≤ U ∩ W ≤ U ≤ U + W ≤ V: four links, four standard facts.
+claim subspace_chain: all V in VectorSpace(R), U W in Subspace(V): {0} <= U cap W <= U <= U + W <= V
+  take V U W
+  split
+  use bot_le            # {0} is inside every subspace
+  split
+  use inf_le_left       # U ∩ W ≤ U
+  split
+  use le_sup_left       # U ≤ U + W
+  use le_top            # everything is inside V
+qed
+#
+# ── Exercise 3: a shorter chain ──────────────────────────────────────────
+claim short_chain: all V in VectorSpace(R), U W in Subspace(V): U cap W <= W <= U + W
+  todo
+qed
+#
+# ── Worked example 4: linear maps respect differences ────────────────────
+claim map_difference: all V W in VectorSpace(R), T in Lin(V, W), u v in V: T(u - v) == T(u) - T(v)
+  take V W T u v
+  use map_sub(T, u, v)          # the fact, for this T, u, v
+qed
+#
+# ── Exercise 4: a combination, rewrite by rewrite ────────────────────────
+# T(a·u + b·v) = a·T(u) + b·T(v).   rw map_add, then map_smul twice.
+claim map_combination: all V W in VectorSpace(R), T in Lin(V, W), a b in R, u v in V: T(a*u + b*v) == a*T(u) + b*T(v)
+  todo
+qed
+#
+# ── Worked example 5: the kernel is closed under + ───────────────────────
+#   On paper: T(u) = 0 and T(v) = 0, so T(u + v) = T(u) + T(v) = 0 + 0 = 0.  ∎
+claim kernel_add: all V W in VectorSpace(R), T in Lin(V, W), u v in V: u in ker T => v in ker T => u + v in ker T
+  take V W T u v
+  assume hu hv
+  rw LinearMap.mem_ker at hu    # hu : T(u) = 0
+  rw LinearMap.mem_ker at hv    # hv : T(v) = 0
+  rw LinearMap.mem_ker          # goal : T(u + v) = 0
+  rw map_add, hu, hv            # T(u) + T(v), then 0 + 0
+  simp                          # FINISH: 0 + 0 = 0
+qed
+#
+# ── Exercise 5: the kernel is closed under scaling ───────────────────────
+# Same pattern: rw LinearMap.mem_ker at hu; rw LinearMap.mem_ker, map_smul, hu; simp
+claim kernel_smul: all V W in VectorSpace(R), T in Lin(V, W), a in R, u in V: u in ker T => a*u in ker T
+  todo
+qed
+#
+# ── Worked example 6: where kernel and image live ────────────────────────
+claim kernel_chain: all V W in VectorSpace(R), T in Lin(V, W): {0} <= ker T <= V
+  take V W T
+  split
+  use bot_le
+  use le_top
+qed
+#
+# ── Exercise 6: the image ────────────────────────────────────────────────
+claim image_chain: all V W in VectorSpace(R), T in Lin(V, W): {0} <= im T <= W
+  todo
+qed
+#
+# ── Worked example 7: kernel {0} means one-to-one ────────────────────────
+#   If only 0 is sent to 0, then T(u) = T(v) forces u = v. The library has
+#   this fact as LinearMap.ker_eq_bot: ker T = {0} ↔ T injective.
+claim injective_of_kernel: all V W in VectorSpace(R), T in Lin(V, W): ker T == {0} => injective T
+  take V W T
+  assume h
+  use LinearMap.ker_eq_bot.mp   # it's enough that ker T = {0}
+  use h
+qed
+#
+# ── Exercise 7: a linear map sends 0 to 0 ────────────────────────────────
+claim map_zero_rule: all V W in VectorSpace(R), T in Lin(V, W): T(0) == 0
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer add_smul_rule
+#   take V a b u
+#   module
+# @answer difference_mem
+#   take V U u v
+#   assume hu hv
+#   use U.sub_mem(hu, hv)
+# @answer short_chain
+#   take V U W
+#   split
+#   use inf_le_right
+#   use le_sup_right
+# @answer map_combination
+#   take V W T a b u v
+#   rw map_add, map_smul, map_smul
+# @answer kernel_smul
+#   take V W T a u
+#   assume hu
+#   rw LinearMap.mem_ker at hu
+#   rw LinearMap.mem_ker, map_smul, hu
+#   simp
+# @answer image_chain
+#   take V W T
+#   split
+#   use bot_le
+#   use le_top
+# @answer map_zero_rule
+#   take V W T
+#   use map_zero(T)

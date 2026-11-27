@@ -1,0 +1,75 @@
+# Groups, subgroups and abstract linear algebra (vector spaces, subspaces, linear maps).
+# Everything here holds in EVERY group / vector space at once.
+
+claim cancel: all G in Group, a b in G: a * b * b^-1 == a
+  take G a b
+  group
+qed
+claim cancel_calc: all G in Group, a b in G: a * b * b^-1 == a
+  take G a b
+  calc a * b * b^-1
+     == a * (b * b^-1)   by rw mul_assoc
+     == a * 1            by rw mul_inv_cancel
+     == a                by rw mul_one
+qed
+claim solve_x: all G in Group, a x b in G: a * x == b => x == a^-1 * b
+  take G a x b
+  assume h
+  calc x
+     == a^-1 * (a * x)   by group
+     == a^-1 * b         by rw h
+qed
+claim abelian_inv: all G in CommGroup, a b in G: (a * b)^-1 == a^-1 * b^-1
+  take G a b
+  rw mul_comm(a, b)
+  group
+qed
+claim sub_closed: all G in Group, H in Subgroup(G), a b in G: a in H => b in H => a * b^-1 in H
+  take G H a b
+  assume ha hb
+  use H.mul_mem(ha, H.inv_mem(hb))
+qed
+claim chain: all G in Group, H K in Subgroup(G): H <= K => {1} <= H <= K <= G
+  take G H K
+  assume h
+  split
+  use bot_le
+  split
+  use h
+  use le_top
+qed
+claim sub_trans: all G in Group, H K L in Subgroup(G): H <= K => K <= L => H <= L
+  take G H K L
+  assume h1 h2
+  take x hx
+  use h2(h1(hx))
+qed
+claim ker_add: all V W in VectorSpace(R), T in Lin(V, W), u v in V: u in ker T => v in ker T => u + v in ker T
+  take V W T u v
+  assume hu hv
+  rw LinearMap.mem_ker at hu
+  rw LinearMap.mem_ker at hv
+  rw LinearMap.mem_ker
+  rw map_add, hu, hv
+  simp
+qed
+claim smul_add_v: all V in VectorSpace(R), a in R, u v in V: a * (u + v) == a*u + a*v
+  take V a u v
+  module
+qed
+claim lattice: all V in VectorSpace(R), U W in Subspace(V): {0} <= U cap W <= U <= U + W <= V
+  take V U W
+  split
+  use bot_le
+  split
+  use inf_le_left
+  split
+  use le_sup_left
+  use le_top
+qed
+claim injective_of_ker: all V W in VectorSpace(R), T in Lin(V, W): ker T == {0} => injective T
+  take V W T
+  assume h
+  use LinearMap.ker_eq_bot.mp
+  use h
+qed

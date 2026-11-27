@@ -20,7 +20,7 @@ from .notation import GREEK
 BASE_WORDS = {  # typed word → symbol (converted when the word is complete)
     "all": "∀", "some": "∃", "in": "∈", "notin": "∉", "and": "∧", "or": "∨", "not": "¬",
     "sub": "⊆", "cap": "∩", "cup": "∪", "dvd": "∣", "sum": "∑", "sqrt": "√", "pi": "π",
-    "empty": "∅", "equiv": "≡", "ssub": "⊂", "N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ",
+    "empty": "∅", "equiv": "≡", "ssub": "⊂", "top": "⊤", "bot": "⊥", "N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ",
 }
 GREEK_WORDS = dict(GREEK)
 TYPE_LETTERS = {"N", "Z", "Q", "R", "C"}

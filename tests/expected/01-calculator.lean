@@ -8,7 +8,7 @@ import Qed
 
 -- line 4: 2^10 > 1000                    # statements are decided: true / false
 example : (2 : ℤ) ^ 10 > 1000 := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 5: 17 mod 5
 #eval (17 : ℤ) % 5
@@ -21,11 +21,11 @@ example : (2 : ℤ) ^ 10 > 1000 := by
 
 -- line 8: prime 97
 example : Nat.Prime (97 : ℕ) := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 9: prime 91                       # false: Lean proves 91 = 7 * 13 is not prime
 example : Nat.Prime (91 : ℕ) := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 10: choose(10, 3)
 #eval Nat.choose (10 : ℕ) 3
@@ -44,5 +44,5 @@ def f (x : ℚ) := x ^ 2 - 2 * x + 1
 
 -- line 15: f(1) == 0
 example : f 1 = 0 := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 

@@ -31,7 +31,7 @@ cd lean && lake exe cache get && lake build && cd ..
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 # 3. go
-.venv/bin/qed tutor            # 16 chapters: from 1 + 1 to induction and matrices, no proof experience needed
+.venv/bin/qed tutor            # 18 chapters: from 1 + 1 to groups and linear algebra, no proof experience needed
 .venv/bin/qed myproofs.qed     # the editor
 .venv/bin/qed check examples/03-numbers.qed --goals
 .venv/bin/qed translate examples/03-numbers.qed   # see the Lean underneath
@@ -125,6 +125,29 @@ equal c), `a < b > c` (one direction only), mixed families like `a < b dvd c`. G
 show chains folded back (`0 < x ≤ 1`). A chain is an "and", so `split` proves it link
 by link; `calc` is different: it proves `a = c` through the links.
 
+**Groups and linear algebra.** Statements can range over any group or vector space:
+
+```
+claim solve_left: all G in Group, a x b in G: a * x == b => x == a^-1 * b
+  take G a x b
+  assume h
+  calc x
+     == a^-1 * (a * x)   by group
+     == a^-1 * b         by rw h
+qed
+
+claim subgroup_chain: all G in Group, H K in Subgroup(G): H <= K => {1} <= H <= K <= G
+claim kernel_add: all V W in VectorSpace(R), T in Lin(V, W), u v in V: u in ker T => v in ker T => u + v in ker T
+```
+
+`Group`, `CommGroup`, `Subgroup(G)`, `VectorSpace(R)`, `Subspace(V)`, `Lin(V, W)`, `ker T`,
+`im T`, `closure {a}`, `normal H`, `order(g)`, `center(G)`; `1` and `a^-1`; `a * u` for a
+scalar times a vector. Next to subgroups and subspaces, `{1}` / `{0}` mean the trivial
+one and `G` / `V` the whole thing (Lean: ⊥ and ⊤), so chains read as on paper. `H sub K`
+and `H <= K` both mean "subgroup of". Finishers `group` (only the group rules, never
+commutativity) and `module` (vector identities). Goals show `G : Group`,
+`H K : Subgroup(G)`, `T : Lin(V, W)`, `ker T`, `{1} ≤ H ≤ G`.
+
 **Reserved letters.** `N Z Q R C` always mean ℕ ℤ ℚ ℝ ℂ (and `pi`, `empty` mean π, ∅), so
 qed refuses them as variable names and suggests another (`r`, `R_1` → `R₁`). Greek letters
 (`alpha` … `omega`, `Gamma` … `Omega`) are ordinary variable names drawn as α … Ω.
@@ -144,7 +167,7 @@ aliases. `:aliases` lists yours.
 
 ## The tutor
 
-`qed tutor` assumes you have never written a proof. Sixteen chapters, each built only on
+`qed tutor` assumes you have never written a proof. Eighteen chapters, each built only on
 the ones before (a test enforces this):
 
 | | Chapter | You learn |
@@ -156,6 +179,8 @@ the ones before (a test enforces this):
 | 11–13 | Inequalities, sets, induction | `nlinarith with` facts, the hint ladder and search · ⊆ ∩ ∪ `ext` injective · ∑ and `induct` |
 | 14 | Boss level | long chains with few hints, `auto`, `show` |
 | 15 | Vectors, matrices, subscripts | matrices with `;` rows, span, sequences u₁ … uₙ and {u₁, …, uₙ} |
+| 16 | Groups | the three group rules, `group`, solving equations, abelian groups, subgroups, {1} ≤ H ≤ K ≤ G |
+| 17 | Linear algebra | vector spaces, subspaces, {0} ≤ U ∩ W ≤ U ≤ U + W ≤ V, linear maps, kernel, image |
 
 Every chapter teaches the idea on paper first, then the qed word, then a worked example
 with the solution shown line by line (each line annotated with its step of the loop and

@@ -20,7 +20,7 @@ def v : Fin 2 → ℚ := ![(1 : ℚ), 2]
 
 -- line 10: det (A * A) == det A * det A
 example : Matrix.det (A * A) = Matrix.det A * Matrix.det A := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 11: 3 * v + [1, 1]
 #eval 3 • v + ![1, 1]
@@ -30,7 +30,7 @@ example : Matrix.det (A * A) = Matrix.det A * Matrix.det A := by
 
 -- line 14: [1, 2; 3, 4] * [1, 0] == [1, 3]
 example : Matrix.mulVec !![(1 : ℚ), 2; 3, 4] ![1, 0] = ![1, 3] := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 16: claim std_independent: independent [[1, 0], [0, 1]]
 theorem std_independent : LinearIndependent ℚ ![![(1 : ℚ), 0], ![0, 1]] := by

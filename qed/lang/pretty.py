@@ -25,7 +25,8 @@ ASCII = [
     ("∀", "all "), ("∃", "some "), ("↔", "<=>"), ("→", "=>"), ("∧", "and"), ("∨", "or"),
     ("¬", "not "), ("≤", "<="), ("≥", ">="), ("≠", "!="), ("∉", "notin"), ("∈", "in"),
     ("⊆", "sub"), ("⊂", "ssub"), ("≡", "equiv"), ("∩", "cap"), ("∪", "cup"), ("∣", "dvd"), ("ℕ", "N"), ("ℤ", "Z"),
-    ("ℚ", "Q"), ("ℝ", "R"), ("ℂ", "C"), ("⊢", "|-"), ("•", "*"), ("√", "sqrt "),
+    ("ℚ", "Q"), ("ℝ", "R"), ("ℂ", "C"), ("⊢", "|-"), ("•", "*"), ("√", "sqrt "), ("⊤", "top"), ("⊥", "bot"),
+    ("⁻¹", "^-1"), ("⊓", " cap "), ("⊔", " + "),
 ]
 
 
@@ -146,6 +147,70 @@ def _balanced(s: str) -> bool:
     return depth == 0
 
 
+def _matching(s: str, i: int) -> int:
+    depth = 0
+    for j in range(i, len(s)):
+        depth += s[j] in "([{"
+        depth -= s[j] in ")]}"
+        if depth == 0:
+            return j
+    return len(s) - 1
+
+
+def _structure_binders(s: str) -> str:
+    """∀ (G : Type) [inst : Group G] (H K : Subgroup G), …  →  ∀ G ∈ Group, H K ∈ Subgroup G, …"""
+    out, i = [], 0
+    while True:
+        j = s.find("∀ (", i)
+        if j < 0:
+            return "".join(out) + s[i:]
+        out.append(s[i:j])
+        k, groups = j + 2, []
+        while k < len(s) and s[k] in "([":
+            end = _matching(s, k)
+            groups.append(s[k : end + 1])
+            k = end + 1
+            if s.startswith(" (", k) or s.startswith(" [", k):
+                k += 1
+        if k >= len(s) or s[k] != "," or not any(g.startswith("[") for g in groups):
+            out.append(s[j:k])
+            i = k
+            continue
+        typed, classes = [], {}
+        for g in groups:
+            if g.startswith("("):
+                names, _, ty = g[1:-1].partition(" : ")
+                typed.append((names, ty))
+            else:
+                cls = g[1:-1].split(" : ")[-1].split()
+                classes.setdefault(cls[-1], []).append(cls[:-1])
+        parts = []
+        for names, ty in typed:
+            if ty == "Type":
+                for n in names.split():
+                    found = [c[0] for c in classes.get(n, [])]
+                    if "Module" in found:
+                        field = next(c[1] for c in classes[n] if c[0] == "Module")
+                        parts.append(f"{n} ∈ VectorSpace({field})")
+                    else:
+                        parts.append(f"{n} ∈ {found[0] if found else 'Type'}")
+            else:
+                parts.append(f"{names} ∈ {ty}")
+        out.append("∀ " + ", ".join(parts) + ",")
+        i = k + 1
+
+
+def _algebra_names(s: str) -> str:
+    s = re.sub(r"Submodule ([ℕℤℚℝℂ]) (\w+)", r"Subspace(\2)", s)
+    s = re.sub(r"Subgroup (\w+)", r"Subgroup(\1)", s)
+    s = re.sub(r"(\w+) →ₗ\[[ℕℤℚℝℂ]\] (\w+)", r"Lin(\1, \2)", s)
+    s = re.sub(r"(?:LinearMap\.ker |(\w+)\.ker\b)(\w+)?", lambda m: f"ker {m.group(1) or m.group(2)}", s)
+    s = re.sub(r"(?:LinearMap\.range |(\w+)\.range\b)(\w+)?", lambda m: f"im {m.group(1) or m.group(2)}", s)
+    s = re.sub(r"Subgroup\.closure", "closure", s)
+    s = re.sub(r"Subgroup\.Normal (\w+)|(\w+)\.Normal\b", lambda m: f"normal {m.group(1) or m.group(2)}", s)
+    return re.sub(r"\borderOf\b", "order", s)
+
+
 def render_matrix(rows: list[list[str]]) -> list[str]:
     """Rows of entries → lines of a matrix drawn with brackets, columns right-aligned.
 
@@ -229,6 +294,8 @@ def _sums(s: str, ascii: bool) -> str:
 
 
 def pretty_expr(s: str, ascii: bool = False) -> str:
+    s = _structure_binders(s)
+    s = _algebra_names(s)
     s = re.sub(r"Matrix \(Fin (\w+)\) \(Fin (\w+)\) ([ℕℤℚℝℂ])", r"Mat(\1, \2, \3)", s)
     s = re.sub(r"Fin (\d+) → ([ℕℤℚℝℂ])", lambda m: f"{m.group(2)}^{m.group(1)}" if ascii
                else m.group(2) + "".join("⁰¹²³⁴⁵⁶⁷⁸⁹"[int(d)] for d in m.group(1)), s)  # ℝ³
@@ -277,4 +344,36 @@ def split_goal(goal: str) -> tuple[list[str], str, str | None]:
 
 def pretty_goal(goal: str, ascii: bool = False) -> tuple[list[str], str]:
     hyps, target, _ = split_goal(goal)
-    return [pretty_expr(h, ascii) for h in hyps], pretty_expr(target, ascii)
+    # Lean's structure arguments (inst✝ : Group G) become  G : Group
+    classes: dict[str, str] = {}
+    found = [re.match(r"inst\S* : (\w+)(?: ([ℕℤℚℝℂ]))? (\w+)$", h) for h in hyps]
+    found += list(re.finditer(r"\[inst\S* : (\w+)(?: ([ℕℤℚℝℂ]))? (\w+)\]", target))  # still in the ∀
+    for m in found:
+        if m:
+            cls, field, name = m.groups()
+            if cls == "Module":
+                classes[name] = f"VectorSpace({field})"
+            elif cls in ("Group", "CommGroup") or name not in classes:
+                classes[name] = cls
+    shown = []
+    for h in hyps:
+        if re.match(r"inst\S* :", h):
+            continue
+        m = re.match(r"(.+) : Type$", h)
+        if m and all(n in classes for n in m.group(1).split()):
+            shown += [f"{n} : {classes[n]}" for n in m.group(1).split()]
+            continue
+        shown.append(h)
+    groups = [n for n, c in classes.items() if "Group" in c and "AddCommGroup" not in c]
+    spaces = [n for n, c in classes.items() if c.startswith("VectorSpace")]
+
+    def lattice(text: str) -> str:  # ⊥ / ⊤ as typed: {1} ≤ H ≤ G, {0} ≤ U ≤ V
+        if groups and not spaces:
+            text = text.replace("⊥", "{1}")
+            text = text.replace("⊤", groups[0]) if len(groups) == 1 else text
+        elif spaces and not groups:
+            text = text.replace("⊥", "{0}")
+            text = text.replace("⊤", spaces[0]) if len(spaces) == 1 else text
+        return text
+
+    return [lattice(pretty_expr(h, ascii)) for h in shown], lattice(pretty_expr(target, ascii))

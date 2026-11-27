@@ -17,6 +17,8 @@ def friendly(raw: str, verb: str | None = None, goal: str | None = None) -> str:
         return f"`pick` answers a 'there exists' goal, but this goal is {shape_name(shape)}."
     if verb == "take" and ("introN" in raw or "no additional binders" in raw or "intro" in first.lower()):
         return f"Nothing to take: the goal isn't 'for all …' or 'if … then …' (it is {shape_name(shape)})."
+    if verb == "ring" and goal and re.search(r"inst\S* : Group ", goal):
+        return "ring needs a·b = b·a, which a group doesn't promise. Use group (only the group rules), or rw / calc."
     if verb == "split" and ("constructor" in raw or "failed" in first):
         return f"`split` needs an 'and' or 'iff' goal; this one is {shape_name(shape)}."
 

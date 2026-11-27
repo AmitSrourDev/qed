@@ -45,6 +45,8 @@ WRITING MATH
   |matrices|     vectors and matrices
   |subscripts|   u₁ … uₙ, sequences, {u₁, …, uₙ}
   |chains|       a = b = c, 0 < x ≤ 1, a ≡ b ≡ c (mod n), U ⊆ W ⊆ V
+  |groups|       groups, subgroups, {1} ≤ H ≤ K ≤ G
+  |linear-algebra| vector spaces, subspaces, linear maps, kernels
   |reserved|     letters with a fixed meaning (ℕ ℤ ℚ ℝ ℂ)
   |aliases|      your own typing shortcuts
 
@@ -288,9 +290,46 @@ A chain claims every link; calc is different: it proves a = c THROUGH the links.
 
 In number theory and group theory, a ≡ b (mod n) means n ∣ a − b: a and b lie in the
 same class (coset) of nℤ. Prove one with  rw Int.modEq_iff_dvd , then a divisibility
-proof (pick …). Subgroup chains H ≤ K ≤ G follow the same rule (groups aren't in qed yet).
+proof (pick …). Subgroup chains {1} ≤ H ≤ K ≤ G and subspace chains {0} ≤ U ≤ W ≤ V
+follow the same rule (see |groups|, |linear-algebra|).
 
 See also: |notation:Chains| · |split| · |calc|""",
+    "groups": """Groups and subgroups
+════════════════════
+  all G in Group, a b in G: …      any group G and any elements a, b of it
+  all G in CommGroup               an abelian group (a·b = b·a)
+  1     a^-1 → a⁻¹                 identity and inverse; the operation is written · (type *)
+  group                            FINISH an equation using only the group rules
+  rules by name (for calc / rw):   mul_assoc  mul_one  one_mul  mul_inv_cancel  inv_mul_cancel
+  mul_comm(a, b)                   a·b = b·a, only in a CommGroup
+
+  all H K in Subgroup(G)           subgroups of G
+  x in H                           membership; facts H.one_mem  H.mul_mem(ha, hb)  H.inv_mem(ha)
+  H <= K   (or H sub K)            H is a subgroup of K: every member of H is in K
+  {1} <= H <= K <= G               a chain; {1} is the trivial subgroup, G the whole group
+                                   (Lean writes them ⊥ and ⊤; facts bot_le, le_top)
+  H cap K                          intersection (Lean: ⊓; facts inf_le_left, inf_le_right)
+  closure {a}   normal H   order(g)   center(G)
+
+To prove H ≤ K by elements: take x, assume hx, then show x ∈ K.
+
+See also: |chains| · |linear-algebra| · |group|""",
+    "linear-algebra": """Linear algebra
+══════════════
+  all V in VectorSpace(R), u v in V, a in R: …   any real vector space, vectors, scalars
+  a * u → a·u                      scalar times vector (Lean: •)
+  module                           FINISH identities like a·(u + v) = a·u + a·v
+  all U W in Subspace(V)           subspaces; facts U.zero_mem  U.add_mem(hu, hv)  U.smul_mem(a, hu)
+  U <= W   (or U sub W)            U is a subspace of W
+  {0} <= U cap W <= U <= U + W <= V   the subspace chain (Lean: ⊥ ≤ U ⊓ W ≤ U ≤ U ⊔ W ≤ ⊤)
+  all T in Lin(V, W)               linear maps; T(v) applies one
+  facts                            map_add  map_smul  map_sub  map_zero
+  ker T    im T                    kernel and image (subspaces); v ∈ ker T ↔ T(v) = 0 is LinearMap.mem_ker
+  span {u, v}                      all combinations; Submodule.span_mono, Submodule.span_le
+
+Concrete vectors and matrices ([1, 2; 3, 4], det, ℝ³): see |matrices|.
+
+See also: |groups| · |chains| · |module|""",
     "reserved": """Reserved letters
 ════════════════
   N Z Q R C     always mean ℕ ℤ ℚ ℝ ℂ        pi → π        empty → ∅
@@ -334,6 +373,9 @@ ALIASES = {  # what people type after :help → page
     "previous chapter": ":prev", "chapter": "chapters", "toc": "chapters", "sigma": "notation:Sums",
     "sum": "notation:Sums", "greek": "notation:Greek letters", "vim": "moving", "f1": "index",
     "chain": "chains", "congruence": "chains", "mod": "chains", "equiv": "chains", "transitive": "chains",
+    "group theory": "groups", "subgroup": "groups", "subgroups": "groups", "linear algebra": "linear-algebra",
+    "vector space": "linear-algebra", "subspace": "linear-algebra", "kernel": "linear-algebra", "ker": "linear-algebra",
+    "linear map": "linear-algebra",
 }
 
 

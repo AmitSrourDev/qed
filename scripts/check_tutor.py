@@ -26,7 +26,9 @@ TUTOR = ROOT / "tutor"
 # words whose first use must be taught (proof verbs are checked separately, from the parse)
 WATCHED = {"all", "some", "in", "and", "or", "not", "=>", "<=>", "==", "!=", "<", "<=", ">", ">=",
            "even", "odd", "dvd", "sub", "cap", "cup", "sum", "injective", "mod", "gcd", "!", "^",
-           "let", "Set", "prime", "notin", "true", "false", "N", "Z", "Q", "R", "equiv", "ssub"}
+           "let", "Set", "prime", "notin", "true", "false", "N", "Z", "Q", "R", "equiv", "ssub",
+           "Group", "CommGroup", "Subgroup", "VectorSpace", "Subspace", "Lin", "ker", "im", "closure",
+           "normal", "order", "center", "top", "bot"}
 
 
 @dataclass

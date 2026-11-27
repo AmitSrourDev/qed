@@ -32,3 +32,14 @@ import Mathlib.LinearAlgebra.Matrix.Rank
 import Mathlib.LinearAlgebra.LinearIndependent.Lemmas
 import Mathlib.LinearAlgebra.Span.Basic
 import Mathlib.Data.Set.Basic
+import Mathlib.Tactic.Group
+import Mathlib.Tactic.Abel
+import Mathlib.Algebra.Group.Subgroup.Basic
+import Mathlib.Algebra.Group.Subgroup.Lattice
+import Mathlib.Algebra.Group.Subgroup.Ker
+import Mathlib.GroupTheory.OrderOfElement
+import Mathlib.GroupTheory.Subgroup.Center
+import Mathlib.Algebra.Module.Submodule.Ker
+import Mathlib.Algebra.Module.Submodule.Range
+import Mathlib.Algebra.Module.Submodule.Lattice
+import Mathlib.Tactic.Module

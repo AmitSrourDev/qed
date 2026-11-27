@@ -80,6 +80,8 @@ qed
 #   mathematicians work too; on paper, each qed line is one sentence.
 #
 #   Where to go next:
+#     gt                     chapters 15–17 use the same loop on vectors and matrices,
+#                            groups, and linear algebra (spaces, subspaces, linear maps)
 #     :e myproofs.qed        start your own file
 #     Space t                see the Lean 4 behind your proofs
 #     :export                save that Lean as a .lean file

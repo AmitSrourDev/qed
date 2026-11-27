@@ -37,6 +37,7 @@ NOT_BP, NEG_BP, APP_BP, POSTFIX_BP = 45, 75, 80, 90
 PREFIX_FUNS = {
     "even", "odd", "prime", "abs", "sqrt", "det", "trace", "rank", "transpose",
     "injective", "surjective", "bijective", "span", "independent", "floor", "ceil", "fib",
+    "ker", "im", "closure", "normal", "order", "center",
 }
 
 KEYWORDS = {"all", "some", "sum", "in", "notin", "and", "or", "not", "sub", "ssub", "cap", "cup",
@@ -69,7 +70,8 @@ def check_chain(ops: list[str], col: int) -> None:
 # Letters with a fixed meaning. Using one as a variable name would silently change the math.
 RESERVED = {"N": "ℕ (natural numbers)", "Z": "ℤ (integers)", "Q": "ℚ (fractions)",
             "R": "ℝ (real numbers)", "C": "ℂ (complex numbers)", "pi": "π (3.14159…)",
-            "empty": "∅ (the empty set)"}
+            "empty": "∅ (the empty set)", "top": "⊤ (the whole group or space)",
+            "bot": "⊥ (the trivial subgroup {1} or the zero subspace {0})"}
 
 
 def reserved_message(name: str) -> str:
@@ -338,7 +340,8 @@ def parse_expr(src: str) -> A.Expr:
 # ── documents ────────────────────────────────────────────────────────────────
 
 AUTOMATION = {"simp", "ring", "linarith", "nlinarith", "positivity", "norm", "decide",
-              "omega", "tauto", "trivial", "rfl", "auto", "exfalso", "assumption", "field_simp"}
+              "omega", "tauto", "trivial", "rfl", "auto", "exfalso", "assumption", "field_simp",
+              "group", "abel", "module"}
 RELATIONS = ("==", "=", "!=", "<=", ">=", "<", ">")
 
 _LET = re.compile(r"^(?:let\s+)?([A-Za-z_][A-Za-z0-9_']*)\s*(\(([^)]*)\))?\s*:=\s*(.+)$")
@@ -520,7 +523,7 @@ def parse_step(lineno: int, body: str, prev: A.Step | None) -> A.Step | None:
         a["expr"] = parse_expr(rest)
     elif verb == "rw":
         target, sep, at = rest.partition(" at ")
-        a["rules"] = [r.strip() for r in target.split(",") if r.strip()]
+        a["rules"] = [r.strip() for r in _split_top_commas(target) if r.strip()]  # rw mul_comm(a, b), h
         a["at"] = at.strip() or None
     elif verb == "unfold":
         target, sep, at = rest.partition(" at ")
@@ -550,6 +553,19 @@ def parse_step(lineno: int, body: str, prev: A.Step | None) -> A.Step | None:
         step.verb = "raw"
         a["lean"] = body
     return step
+
+
+def _split_top_commas(src: str) -> list[str]:
+    parts, depth, buf = [], 0, ""
+    for ch in src:
+        depth += ch in "([{"
+        depth -= ch in ")]}"
+        if ch == "," and depth == 0:
+            parts.append(buf)
+            buf = ""
+        else:
+            buf += ch
+    return parts + [buf]
 
 
 def _expr_list(src: str) -> list[A.Expr]:

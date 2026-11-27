@@ -43,8 +43,11 @@ BUILTINS = {
     "factorial": ("Nat.factorial", "num"), "fib": ("Nat.fib", "num"),
 }
 NAT_ONLY = {"prime", "choose", "factorial", "fib"}
+GROUP_WORDS = {"ker", "im", "closure", "normal", "order", "center"}
 CONSTANTS = {"true": ("True", "prop"), "false": ("False", "prop"), "pi": ("Real.pi", "num"),
-             "empty": ("∅", "set")}
+             "empty": ("∅", "set"), "top": ("⊤", "lattice"), "bot": ("⊥", "lattice")}
+STRUCTURES = {"Group": "Group", "CommGroup": "CommGroup"}  # all G in Group  →  ∀ (G : Type) [Group G]
+LATTICES = ("subgroup", "subspace")  # ordered by ≤, with ⊤ (everything) and ⊥ ({1} or {0})
 GREEK_LEAN = {v: k for k, v in GREEK_WORDS.items()}
 _SUBSCRIPTED = re.compile(rf"^(.+?)([{SUB_NAME_CHARS}]+)$")
 
@@ -61,7 +64,7 @@ def split_subscript(name: str) -> tuple[str, str] | None:
 # Names `unfold` should see by their Lean spelling.
 UNFOLD_NAMES = {k: v[0] for k, v in BUILTINS.items() if v[1] == "prop"}
 
-AUTO_CHAIN = ["rfl", "decide", "norm_num", "simp", "ring", "linarith", "nlinarith",
+AUTO_CHAIN = ["rfl", "decide", "norm_num", "simp", "ring", "group", "module", "linarith", "nlinarith",
               "positivity", "omega", "tauto"]
 AUTO_TACTIC = "first | " + " | ".join(f"({t}; done)" for t in AUTO_CHAIN)  # each must close the goal
 VERB_TACTIC = {"norm": "norm_num", "split": "constructor", "left": "left", "right": "right",
@@ -93,7 +96,23 @@ class Definition:
 
 
 def paren(t: T, need: int) -> str:
-    return f"({t.text})" if t.prec < need else t.text
+    """Bracket a sub-term when its precedence demands it, and always when it is an argument
+    (need ≥ ATOM) with a space at its top level: f (g x), never f g x."""
+    if t.prec < need or (need >= ATOM and _top_space(t.text)):
+        return f"({t.text})"
+    return t.text
+
+
+def _top_space(text: str) -> bool:
+    depth = 0
+    for ch in text:
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+        elif ch == " " and depth == 0:
+            return True
+    return False
 
 
 class Translator:
@@ -133,7 +152,7 @@ class Translator:
             ty = self._t(ty_expr, {})
             if ty.kind.sort != "type":
                 raise QedSyntaxError(f"{ty_src!r} is not a type (try R, Z, Q, N)")
-            k = self._kind_of_type(ty_expr)
+            k = self._kind_of_type(ty_expr, env)
             env[name] = k
             params.append((name, k))
             params_lean.append(f"({lean_name(name)} : {ty.text})")
@@ -165,8 +184,7 @@ class Translator:
         a, v = s.args, s.verb
         L = lean_name
         if v == "take":
-            self._take(a["names"], env)
-            return "intro " + " ".join(map(L, a["names"]))
+            return "intro " + " ".join(self._take(a["names"], env))
         if v == "assume":
             if a["prop"] is not None:
                 return f"intro ({L(a['names'][0])} : {self.term(a['prop'], env)})"
@@ -220,12 +238,21 @@ class Translator:
 
     # ── steps helpers ────────────────────────────────────────────────────────
 
-    def _take(self, names: list[str], env: dict[str, Kind]) -> None:
-        # `take x` names the next ∀-variable; reuse the kind of the binder it replaces
+    def _take(self, names: list[str], env: dict[str, Kind]) -> list[str]:
+        """`take x` names the next ∀-variable (reusing its kind). A group or vector space also
+        brings its structure (Lean's instance arguments), introduced as _."""
         pending = env.setdefault("__binders__", [])  # type: ignore[arg-type]
+        out = []
         for n in names:
-            if pending:
-                env[n] = pending.pop(0)[1]
+            kind = pending.pop(0)[1] if pending else None
+            if kind is not None:
+                env[n] = kind
+            out.append(lean_name(n))
+            if kind is not None and kind.sort == "group":
+                out.append("_")
+            elif kind is not None and kind.sort == "vspace":
+                out += ["_", "_"]
+        return out
 
     def _calc(self, a: dict, env: dict[str, Kind]) -> str:
         if not a["links"]:
@@ -243,7 +270,7 @@ class Translator:
         env: dict = {"__binders__": []}
         while isinstance(e, A.Binder) and e.quant == "all":
             for g in e.groups:
-                k = self._kind_of_type(g.domain) if self._is_type(g.domain) else UNKNOWN
+                k = self._kind_of_type(g.domain, env) if self._is_type(g.domain, env) else UNKNOWN
                 for n in g.names:
                     env[n] = k
                     env["__binders__"].append((n, k))
@@ -395,13 +422,16 @@ class Translator:
             inner = "{" + ", ".join(i.text for i in items) + "}"
             if ty and all(i.kind.sort == "num" for i in items):
                 return T(f"({inner} : Set {ty})", ATOM, Kind("set", ty))
+            if items and all(i.kind.sort in ("gelem", "velem") and i.kind.dims for i in items):
+                return T(f"({inner} : Set {lean_name(items[0].kind.dims[0])})", ATOM,
+                         Kind("set", items[0].kind.ty, items[0].kind.dims))
             if items and all(i.kind.sort == "vec" and i.kind.dims for i in items):
                 vty = ty or self._default_ty or "ℝ"
                 return T(f"({inner} : Set (Fin {items[0].kind.dims[0]} → {vty}))", ATOM, Kind("set", vty))
             return T(inner, ATOM, Kind("set", ty))
         if isinstance(e, A.SetBuilder):
-            if self._is_type(e.domain):
-                k = self._kind_of_type(e.domain)
+            if self._is_type(e.domain, env):
+                k = self._kind_of_type(e.domain, env)
                 cond = self._t(e.cond, {**env, e.var: k})
                 return T(f"{{{e.var} : {self._t(e.domain, env).text} | {cond.text}}}", ATOM, Kind("set", k.ty))
             dom = self._t(e.domain, env)
@@ -440,6 +470,8 @@ class Translator:
         if n in CONSTANTS:
             text, sort = CONSTANTS[n]
             return T(text, ATOM, Kind(sort, "ℝ" if sort == "num" else None))
+        if n in STRUCTURES:
+            return T(n, ATOM, Kind("type"))
         if n in self.defs:
             return T(lean_name(n), ATOM, self.defs[n].kind)
         return T(lean_name(n), ATOM, UNKNOWN)
@@ -466,12 +498,16 @@ class Translator:
     def _binop(self, e: A.BinOp, env: dict) -> T:
         l, r = self._t(e.left, env), self._t(e.right, env)
         op = e.op
-        if op in ("sub", "cap") and "subspace" in (l.kind.sort, r.kind.sort):
-            # subspaces are ordered by ≤ in Lean (U ⊆ W is written U ≤ W), and meet with ⊓
-            sym = "≤" if op == "sub" else "⊓"
-            prec = 50 if op == "sub" else 69
-            kind = PROP if op == "sub" else l.kind
+        if op in ("<=", "<", ">=", ">", "==", "!=", "sub", "ssub", "cap"):
+            l, r = self._lattice_side(e.left, l, r.kind), self._lattice_side(e.right, r, l.kind)
+        if op in ("sub", "ssub", "cap") and (l.kind.sort in LATTICES or r.kind.sort in LATTICES):
+            # subgroups and subspaces are ordered by ≤ in Lean (H ⊆ K is written H ≤ K), meet with ⊓
+            sym = {"sub": "≤", "ssub": "<", "cap": "⊓"}[op]
+            prec = 69 if op == "cap" else 50
+            kind = l.kind if op == "cap" else PROP
             return T(f"{paren(l, prec + 1)} {sym} {paren(r, prec + 1)}", prec, kind)
+        if op == "+" and "subspace" in (l.kind.sort, r.kind.sort):  # U + W, the sum of subspaces
+            return T(f"{paren(l, 69)} ⊔ {paren(r, 69)}", 68, l.kind)
         if op == "=>" and l.kind.sort == "type" and r.kind.sort == "type":
             return T(f"{paren(l, 26)} → {paren(r, 25)}", 25, Kind("type", "fun"))
         if op == "^" and l.kind.sort == "type" and isinstance(e.right, A.Num):
@@ -479,7 +515,7 @@ class Translator:
         if op == "*":
             if l.kind.sort == "mat" and r.kind.sort == "vec":
                 return T(f"Matrix.mulVec {paren(l, ATOM)} {paren(r, ATOM)}", ATOM, Kind("vec", l.kind.ty or r.kind.ty))
-            if l.kind.sort == "num" and r.kind.sort in ("vec", "mat"):
+            if l.kind.sort == "num" and r.kind.sort in ("vec", "mat", "velem"):
                 op = "•"
         sym, prec, assoc = OPS[op]
         need_l = prec if assoc == "l" else prec + 1
@@ -512,6 +548,22 @@ class Translator:
         if f == "Set" and len(args) == 1:
             ty = self._t(args[0], env)
             return T(f"Set {paren(ty, ATOM)}", ATOM, Kind("type", ty.kind.ty, ("set",)))
+        if f == "Subgroup" and len(args) == 1:
+            return T(f"Subgroup {self._t(args[0], env).text}", ATOM, Kind("type"))
+        if f == "Subspace" and len(args) == 1:
+            space = self._t(args[0], env)
+            return T(f"Submodule {space.kind.ty or 'ℝ'} {space.text}", ATOM, Kind("type"))
+        if f == "Lin" and len(args) == 2:
+            v, w = self._t(args[0], env), self._t(args[1], env)
+            return T(f"{v.text} →ₗ[{v.kind.ty or 'ℝ'}] {w.text}", 25, Kind("type"))
+        if f in env and env[f].sort in ("linmap", "fun"):  # T(v): apply a linear map / function
+            k = env[f]
+            ts = [self._t(x, env) for x in args]
+            cod = Kind("velem", k.ty, (k.dims[1],)) if k.sort == "linmap" and len(k.dims) > 1 else (
+                k.dims[0] if k.dims else UNKNOWN)
+            return T(" ".join([lean_name(f), *(paren(t, ATOM) for t in ts)]), 1000, cod)
+        if f in GROUP_WORDS:
+            return self._group_word(f, [self._t(x, env) for x in args], env)
         if f in ("independent", "span") and args and isinstance(args[0], A.MatLit):
             args = [A.VecLit([A.VecLit(r) for r in args[0].rows])]  # a list of vectors
         ts = [self._t(x, env) for x in args]
@@ -540,6 +592,35 @@ class Translator:
             kind = Kind("num", d.kind.ty) if d.kind.sort == "fun" else d.kind
         return T(" ".join([f, *(paren(t, ATOM) for t in ts)]), ATOM, kind)
 
+    def _group_word(self, f: str, ts: list[T], env: dict) -> T:
+        x = ts[0] if ts else T("", ATOM, UNKNOWN)
+        arg = paren(x, ATOM)
+        if f == "ker":
+            return T(f"LinearMap.ker {arg}", ATOM, Kind("subspace", x.kind.ty, x.kind.dims[:1]))
+        if f == "im":
+            return T(f"LinearMap.range {arg}", ATOM, Kind("subspace", x.kind.ty, x.kind.dims[1:2]))
+        if f == "closure":
+            group = x.kind.dims[:1] if x.kind.sort == "set" else ()
+            return T(f"Subgroup.closure {arg}", ATOM, Kind("subgroup", None, group))
+        if f == "normal":
+            return T(f"Subgroup.Normal {arg}", ATOM, PROP)
+        if f == "order":
+            return T(f"orderOf {arg}", ATOM, Kind("num", "ℕ"))
+        if f == "center":
+            return T(f"Subgroup.center {arg}", ATOM, Kind("subgroup", None, (x.text,)))
+        raise QedSyntaxError(f"unknown word {f}")
+
+    def _lattice_side(self, ast: A.Expr, t: T, other: Kind) -> T:
+        """Next to a subgroup / subspace: the group itself means ⊤, {1} or {0} means ⊥."""
+        if other.sort not in LATTICES:
+            return t
+        if t.kind.sort in ("group", "vspace") or t.text == "⊤":
+            return T("⊤", ATOM, other)
+        if t.text == "⊥" or (isinstance(ast, A.SetLit) and len(ast.items) == 1
+                             and isinstance(ast.items[0], A.Num) and ast.items[0].text in ("0", "1")):
+            return T("⊥", ATOM, other)
+        return t
+
     def _field_of(self, src: A.Expr, t: T, env: dict) -> str:
         # field of a span / independent family: element type of its vectors, ℝ by default
         items = getattr(src, "items", None) or []
@@ -553,9 +634,20 @@ class Translator:
         env = dict(env)
         parts = []
         for g in e.groups:
-            if self._is_type(g.domain):
+            structure = self._structure(g.domain)
+            if structure:  # all G in Group  →  ∀ (G : Type) [Group G],
+                if e.quant != "all":
+                    raise QedSyntaxError("say  all G in Group  (∃ over groups or spaces isn't supported)")
+                k = self._kind_of_type(g.domain, env)
+                names = [lean_name(n) for n in g.names]
+                for n in g.names:
+                    env[n] = k
+                # one name at a time, so the order matches `take G H` → intro G _ H _
+                parts.append("∀ " + " ".join(f"({n} : Type) " + " ".join(self._instances(structure, n))
+                                             for n in names) + ",")
+            elif self._is_type(g.domain, env):
                 ty = self._t(g.domain, env)
-                k = self._kind_of_type(g.domain)
+                k = self._kind_of_type(g.domain, env)
                 for n in g.names:
                     env[n] = k
                 sym = "∀" if e.quant == "all" else "∃"
@@ -578,30 +670,63 @@ class Translator:
 
     # ── types ────────────────────────────────────────────────────────────────
 
-    def _is_type(self, e: A.Expr) -> bool:
+    @staticmethod
+    def _structure(e: A.Expr) -> tuple[str, str | None] | None:
+        """Group / CommGroup / VectorSpace(R) as the domain of ∀: (kind, field)."""
+        if isinstance(e, A.Name) and e.id in STRUCTURES:
+            return (STRUCTURES[e.id], None)
+        if isinstance(e, A.Call) and e.func == "VectorSpace" and len(e.args) == 1:
+            return ("VectorSpace", TYPES.get(getattr(e.args[0], "id", ""), "ℝ"))
+        return None
+
+    @staticmethod
+    def _instances(structure: tuple[str, str | None], name: str) -> list[str]:
+        kind, field = structure
+        if kind == "VectorSpace":
+            return [f"[AddCommGroup {name}]", f"[Module {field} {name}]"]
+        return [f"[{kind} {name}]"]
+
+    def _is_type(self, e: A.Expr, env: dict | None = None) -> bool:
+        env = env or {}
         if isinstance(e, A.Name):
-            return e.id in TYPES
+            return e.id in TYPES or e.id in STRUCTURES or (e.id in env and env[e.id].sort in ("group", "vspace"))
         if isinstance(e, A.BinOp):
             if e.op == "^":
-                return self._is_type(e.left) and isinstance(e.right, A.Num)
+                return self._is_type(e.left, env) and isinstance(e.right, A.Num)
             if e.op == "=>":
-                return self._is_type(e.left) and self._is_type(e.right)
+                return self._is_type(e.left, env) and self._is_type(e.right, env)
         if isinstance(e, A.Call):
-            return e.func in ("Mat", "Set")
+            return e.func in ("Mat", "Set", "Subgroup", "Subspace", "Lin", "VectorSpace")
         return False
 
-    def _kind_of_type(self, e: A.Expr) -> Kind:
+    def _kind_of_type(self, e: A.Expr, env: dict | None = None) -> Kind:
+        env = env or {}
         if isinstance(e, A.Name):
+            if e.id in STRUCTURES:
+                return Kind("group", None, ("comm",) if e.id == "CommGroup" else ())
+            if e.id in env and env[e.id].sort == "group":
+                return Kind("gelem", None, (e.id,))  # an element of the group
+            if e.id in env and env[e.id].sort == "vspace":
+                return Kind("velem", env[e.id].ty, (e.id,))  # a vector of the space
             return Kind("num", TYPES[e.id])
         if isinstance(e, A.BinOp) and e.op == "^":
             return Kind("vec", TYPES.get(getattr(e.left, "id", ""), None), (int(e.right.text),))
         if isinstance(e, A.BinOp) and e.op == "=>":
-            return Kind("fun", None, (self._kind_of_type(e.right),))
-        if isinstance(e, A.Call) and e.func == "Mat":
-            ty = TYPES.get(getattr(e.args[2], "id", ""), None)
-            return Kind("mat", ty)
-        if isinstance(e, A.Call) and e.func == "Set":
-            return Kind("set", TYPES.get(getattr(e.args[0], "id", ""), None))
+            return Kind("fun", None, (self._kind_of_type(e.right, env),))
+        if isinstance(e, A.Call):
+            arg = lambda i: getattr(e.args[i], "id", "") if len(e.args) > i else ""  # noqa: E731
+            if e.func == "Mat":
+                return Kind("mat", TYPES.get(arg(2), None))
+            if e.func == "Set":
+                return Kind("set", TYPES.get(arg(0), None))
+            if e.func == "Subgroup":
+                return Kind("subgroup", None, (arg(0),))
+            if e.func == "Subspace":
+                return Kind("subspace", env.get(arg(0), Kind()).ty or "ℝ", (arg(0),))
+            if e.func == "Lin":
+                return Kind("linmap", env.get(arg(0), Kind()).ty or "ℝ", (arg(0), arg(1)))
+            if e.func == "VectorSpace":
+                return Kind("vspace", TYPES.get(arg(0), "ℝ"))
         return UNKNOWN
 
 

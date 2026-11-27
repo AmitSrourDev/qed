@@ -19,6 +19,8 @@
 #   Declare it with  ∀ u ∈ ℕ → ℝ  (type: all u in N -> R). Then uᵢ means
 #   "term number i", and {u₁, …, uₙ} is the set of its first n terms.
 #
+#   (Chapter 17 does linear algebra abstractly: any vector space, subspaces, linear maps.)
+#
 #   A vector w is in the SPAN of u and v when w = a·u + b·v for some
 #   numbers a, b. That is a hidden ∃, so: rewrite to see it, then pick a, b.
 #

@@ -37,9 +37,9 @@ theorem one_side : ∀ n : ℕ, n = 0 ∨ n ≥ 1 := by
 
 -- line 44: all n in N: n^2 >= n
 example : ∀ n : ℕ, n ^ 2 ≥ n := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 45: all n in N: n^2 >= n + 1       # false — Lean finds a counterexample
 example : ∀ n : ℕ, n ^ 2 ≥ n + 1 := by
-  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
+  first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 

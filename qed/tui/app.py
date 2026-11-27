@@ -181,7 +181,9 @@ class QedApp:
         files = sorted(self.path.parent.glob("*.qed"))
         if self.path not in files:
             return ""
-        return f"chapter {self.path.name[:2].lstrip('0') or '0'}/{len(files) - 1}"
+        last = files[-1].name[:2]
+        total = int(last) if last.isdigit() else len(files) - 1
+        return f"chapter {self.path.name[:2].lstrip('0') or '0'}/{total}"
 
     def todo_count(self) -> int:
         return sum(1 for line in self.buffer.document.lines if line.strip() == "todo")

@@ -23,6 +23,8 @@ VERBS = {
     "linarith": ("linarith", "close a goal that follows linearly from the givens.", "linarith"),
     "nlinarith": ("nlinarith with sq_nonneg(a - b)", "like linarith, also multiplies givens; extra facts after `with`.", "nlinarith [sq_nonneg (a - b)]"),
     "positivity": ("positivity", "prove 0 ≤ e or 0 < e from the shape of e.", "positivity"),
+    "group": ("group", "close an equation in a group using only the group rules (never a·b = b·a).", "group"),
+    "module": ("module", "close an identity between vectors, like a·(u + v) = a·u + a·v.", "module"),
     "norm": ("norm", "settle number facts (2 + 2 = 4, 7 ∣ 21).", "norm_num"),
     "decide": ("decide", "check a finite, concrete statement by computation.", "decide"),
     "omega": ("omega", "linear arithmetic over ℕ / ℤ.", "omega"),
