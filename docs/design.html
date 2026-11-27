@@ -189,6 +189,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--mute
   <div class="mark">qed<span>∎</span></div>
   <nav aria-label="Sections">
     <a href="#start">Quick start</a>
+    <a href="#paper">Paper proofs</a>
     <a href="#vision">How it works</a>
     <a href="#minimum">Minimum syntax</a>
     <a href="#syntax">Syntax</a>
@@ -202,40 +203,36 @@ footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--mute
 
 <section class="hero" aria-labelledby="t">
   <h1 id="t">qed<span class="tomb">∎</span></h1>
-  <p class="thesis">Write proofs with the muscle memory of a calculator. Lean 4 checks every line.</p>
-  <p class="lede">qed is a small language and a vim-keyed editor on top of Lean 4 and Mathlib. You type statements and short proof moves like <code>take</code>, <code>pick</code> and <code>ring</code>. Each line becomes exactly one Lean step, and the verdict appears beside it while you type. You never write Lean, but you can always see it.</p>
+  <p class="thesis">Write the proof you would write on paper. Lean 4 checks every sentence.</p>
+  <p class="lede">qed is a small language and a vim-keyed editor on top of Lean 4 and Mathlib. A proof is a claim, then sentences, one per line, each starting the way it would on paper: Let, Suppose, Take, Then, There is, Contradiction. Each sentence becomes one Lean step whose statement is the sentence's own formula, so what you read is what Lean checked. You type what you would say (<code>for all x in R</code> becomes ∀ x ∈ ℝ), and the verdict appears beside each line. You never write Lean, but you can always see it.</p>
   <div class="facts">
-    <span><b>~30</b> words for a first proofs course</span>
-    <span><b>1</b> Lean step per line</span>
-    <span><b>18</b>-chapter tutor</span>
-    <span><b>240</b> tests, real Lean included</span>
+    <span><b>1</b> Lean step per sentence</span>
+    <span><b>2</b> tutors of <b>18</b> chapters</span>
+    <span><b>34</b> verified recipes for an AI assistant</span>
+    <span><b>314</b> tests, real Lean included</span>
     <span>Mathlib <b>v4.35.0</b></span>
   </div>
   <figure class="board" style="margin:0">
-    <div class="board-bar"><span>qed examples/03-numbers.qed</span><span>captured from the running editor</span></div>
-<pre><span class="t-dim"> 3</span> <span class="t-kw">claim</span> even_sq: <span class="t-logic">all</span> n <span class="t-logic">in</span> Z: even n <span class="t-logic">=&gt;</span> even (n^2)             <span class="t-done">∎ verified by Lean</span>
-<span class="t-dim"> 4</span>   <span class="t-verb">take</span> n                                                    <span class="t-ok">✔</span>
-<span class="t-dim"> 5</span>   <span class="t-verb">assume</span> h                                                  <span class="t-ok">✔</span>
-<span class="t-dim"> 6</span>   <span class="t-verb">get</span> k, hk <span class="t-verb">from</span> h             <span class="t-dim"># h says n = k + k for some k</span>  <span class="t-ok">✔</span>
-<span class="t-dim"> 7</span>   <span class="t-verb">pick</span> 2*k^2                                                <span class="t-ok">✔</span>
-<span class="t-dim"> 8</span>   <span class="t-verb">rw</span> hk                                                     <span class="t-ok">✔</span>
-<span class="t-dim"> 9</span>   ring                                                      <span class="t-ok">✔  ∎</span>
-<span class="t-dim">10</span> <span class="t-kw">qed</span>                                                         <span class="t-done">∎ verified by Lean</span>
-<span class="t-pane"> goal  line 6                                                                                </span>
- n k : ℤ
- hk : n = k + k
- ⊢ even (n²)      <span class="t-move">∃ in disguise → unfold, pick</span>
-<span class="t-pane"> lean  (Space t to hide)                                                                     </span>
- theorem even_sq : ∀ n : ℤ, Even n → Even (n ^ 2) := by
-   intro n
-   intro h
-<span class="t-warn">   obtain ⟨k, hk⟩ := h</span>
-   use (discharger := skip) 2 * k ^ 2
-   rw [hk]
-   ring
-<span class="t-mode"> NORMAL </span><span class="t-status"> 03-numbers.qed  6:1                                       ∎8  ✔21  Lean ready </span></pre>
+    <div class="board-bar"><span>$ qed check examples/09-paper-proofs.qed --goals</span><span>captured output, lines 12–19 (repeated goal lines shortened)</span></div>
+<pre><span class="t-dim">  12 │</span> <span class="t-kw">Claim</span> (square of an even number). For every n ∈ ℤ, if n is even then n² is even.  <span class="t-done">∎ verified by Lean</span>
+<span class="t-dim">  13 │</span> <span class="t-kw">Proof.</span>
+<span class="t-dim">  14 │</span>   <span class="t-verb">Let</span> n ∈ ℤ.                                                    <span class="t-ok">✔</span>
+        n : ℤ
+        ⊢ n is even → n² is even     <span class="t-move">(if … then … → Suppose … .)</span>
+<span class="t-dim">  15 │</span>   <span class="t-verb">Suppose</span> n is even.  (H)                                       <span class="t-ok">✔</span>
+        n : ℤ
+        (H) : n is even
+        ⊢ n² is even     <span class="t-move">(there is … in disguise → Take k = … .)</span>
+<span class="t-dim">  16 │</span>   <span class="t-verb">There is</span> k ∈ ℤ with n = 2k, by (H).                           <span class="t-ok">✔</span>
+        n k : ℤ
+        line 16 : n = 2 · k
+        ⊢ n² is even
+<span class="t-dim">  17 │</span>   <span class="t-verb">Take</span> m = 2k².                                                 <span class="t-ok">✔</span>
+        ⊢ n² = 2 · (2 · k²)     <span class="t-move">(an equation → Then … = … = … .)</span>
+<span class="t-dim">  18 │</span>   <span class="t-verb">Then</span> n² = (2k)² = 2(2k²).                                     <span class="t-ok">✔  ∎</span>
+<span class="t-dim">  19 │</span> <span class="t-kw">∎</span>                                                               <span class="t-done">∎ verified by Lean</span></pre>
   </figure>
-  <p class="caption">The cursor is on line 6. The goal pane shows what is left to prove at that line and whose move it is. The Lean pane shows the Lean 4 behind the proof, with the current line highlighted.</p>
+  <p class="caption">After each sentence, the goal shows what you know (with your labels) and what is left, and names the opener that fits. Line 18 states exactly what was left, so it finishes the proof; Lean's kernel then checks the whole proof again.</p>
 </section>
 
 <section id="start" class="stack-lg" aria-labelledby="h-start">
@@ -249,20 +246,86 @@ footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--mute
 cd ~/Projects/qed/lean &amp;&amp; lake exe cache get &amp;&amp; lake build</pre></div></li>
     <li><strong>Install qed.</strong><div>
 <pre class="cmd">cd ~/Projects/qed &amp;&amp; python3 -m venv .venv &amp;&amp; .venv/bin/pip install -e '.[dev]'</pre></div></li>
-    <li><strong>Take the tutor.</strong><div><p>Eighteen chapters, from 1 + 1 to groups and linear algebra, written for someone who has never seen a proof. Each exercise starts broken (a false line or a <code>todo</code>) for you to fix.</p>
-<pre class="cmd">qed tutor</pre></div></li>
-    <li><strong>Type your first lines.</strong><div><p>Open a file and start typing plain keys. The editor draws paper notation as each word completes (<code>all</code> becomes ∀, <code>x^2</code> becomes x²), and results appear on the right.</p>
+    <li><strong>Take the tutor.</strong><div><p>Eighteen chapters, from 1 + 1 to groups and linear algebra, written for someone who has never seen a proof. Each exercise is a proof with a <code>…</code> gap to fill, or a false line to fix. <code>qed tutor</code> teaches the same chapters with short proof moves instead of sentences.</p>
+<pre class="cmd">qed tutor --paper</pre></div></li>
+    <li><strong>Type your first proof the way you'd say it.</strong><div><p>Open a file and type plain keys. The words of a sentence stay words; what you say for the mathematics becomes its symbol as soon as it's complete. Results appear on the right.</p>
 <pre class="cmd">qed myproofs.qed
 
-2^10 &gt; 1000                       <span class="t-dim">→</span> true  ✔
-claim double: all x in R: 2*x == x + x
-  take x
-  ring                            <span class="t-dim">→</span> ✔  ∎</pre></div></li>
+Claim. for all t in R there exists s in R such that s &gt; t
+  <span class="t-dim">→ appears as</span>  Claim. ∀ t ∈ ℝ ∃ s ∈ ℝ such that s &gt; t
+Proof.
+  Let t in R.                     <span class="t-dim">→</span> Let t ∈ ℝ.        ✔
+  Take s = t + 1.                                    ✔
+  Then s &gt; t.                                        ✔  ∎
+∎                                                    ∎ verified by Lean</pre>
+<p>On a claim with an empty proof, <kbd>Space</kbd> <kbd>o</kbd> writes the outline: what is given, spelled out, and what is left to show.</p></div></li>
     <li><strong>Check from the shell when you want a record.</strong><div>
-<pre class="cmd">qed check myproofs.qed --goals        <span class="t-dim"># every step with its goal</span>
-qed translate myproofs.qed            <span class="t-dim"># the Lean 4 it becomes</span>
+<pre class="cmd">qed check myproofs.qed --goals        <span class="t-dim"># every sentence with what's left</span>
+qed outline myproofs.qed --line 5     <span class="t-dim"># the outline of the claim on line 5</span>
+qed format myproofs.qed --write       <span class="t-dim"># line the reasons up in a column</span>
 qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean accepted</span></pre></div></li>
   </ol>
+</section>
+
+<section id="paper" class="stack-lg" aria-labelledby="h-paper">
+  <div class="stack prose">
+    <p class="label">Proofs as on paper</p>
+    <h2 id="h-paper">Write the proof you would hand in</h2>
+    <p>A proof is a list of sentences. Each starts with an opener, may end with a label such as <code>(H)</code> that later lines cite, and may give its reason: <code>by (H)</code>, <code>since x² ≥ 0</code>, or a library fact by name. Each opener has one meaning and one Lean translation. Behind <i>then</i>, <i>so</i> and <i>by</i> is a fixed list of standard Lean steps, tried one at a time on what the sentence cites. The one that works is recorded, so the exported Lean replays exactly. When none works, qed says “I can't see why this follows from (H)”: add the line in between. Lean never accepts a step it didn't prove; the list only decides how big one step may be.</p>
+  </div>
+  <figure class="board" style="margin:0">
+    <div class="board-bar"><span>the proof loop</span><span>tutor-paper/04-first-proof.qed onward</span></div>
+<pre> 1. <span class="t-move">READ</span>   what's left to show (after ⊢). Find its MAIN symbol.
+ 2. <span class="t-move">OPEN</span>   the sentence it asks for:
+              ∀ Let x ∈ ℝ. · ⇒ Suppose … (H) · ∃ Take x = … . · ¬ Suppose … then Contradiction.
+              ∧ both parts · ∨ the side that holds · ⇔ First, ⇒ … Next, ⇐ …
+ 3. <span class="t-move">USE</span>    what you know: substitute by (H) · There is k with …, by (H) · Case … : Case … :
+ 4. <span class="t-move">CLOSE</span>  only a calculation left: state it. Then a = b = c, by (H).
+ Then READ again. Nothing left (✔ ∎) → ∎.</pre>
+  </figure>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Sentence</th><th>When what's left is</th><th>Lean</th></tr></thead>
+    <tbody>
+      <tr><td><code>Let x ∈ ℝ.</code> · <code>Let ε &gt; 0.</code> · <code>Let s, t ∈ ℝ with s·u + t·v = 0.</code></td><td>for every …, A ⊆ B, H ≤ K, independent, injective</td><td><code>intro</code>, unfolding the definition if needed</td></tr>
+      <tr><td><code>Suppose P.  (H)</code></td><td>if P then …</td><td><code>intro (H : P)</code></td></tr>
+      <tr><td><code>Suppose, for contradiction, P.  (*)</code></td><td>anything</td><td><code>by_contra!</code> / <code>intro</code></td></tr>
+      <tr><td><code>Take m = 2k².</code> · <code>Take a = 1 and b = 2.</code></td><td>there is …, even, divides, congruence, span</td><td><code>use</code>; the name then means the value</td></tr>
+      <tr><td><code>There is k ∈ ℤ with n = 2k, by (H).</code></td><td>(a known line says there is …)</td><td><code>obtain ⟨k, l⟩ := H</code></td></tr>
+      <tr><td><code>Then P.</code> · <code>So P.</code> · <code>In particular, P.</code> · <code>Since Q, P.</code></td><td>P follows from what's cited</td><td><code>have l : P := by</code> a standard step</td></tr>
+      <tr><td><code>Then a = b ≤ c.</code></td><td>a calculation</td><td><code>calc</code>, one step per link</td></tr>
+      <tr><td><code>First, P.</code> + indented lines</td><td>a step that needs its own proof</td><td><code>have l : P := by …</code></td></tr>
+      <tr><td><code>Case P:</code> … <code>Otherwise:</code> …</td><td>cases that cover everything</td><td><code>obtain h | h : P ∨ ¬P</code></td></tr>
+      <tr><td><code>By induction on n.</code> <code>Base case: …</code> <code>Induction step: …  (IH)</code></td><td>every n ∈ ℕ</td><td><code>induction'</code></td></tr>
+      <tr><td><code>Contradiction.</code> · <code>Done.</code> · <code>We must show P.</code> · <code>…</code></td><td>two lines clash · it follows · restating · a gap still to fill</td><td>close · close · <code>show</code> · <code>sorry</code> (⚠)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="pairs">
+    <article class="pair">
+      <header><b>Parity: a hidden “there is”</b><span>examples/09-paper-proofs.qed · Lean from qed check --lean</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="1">Claim (square of an even number). For every n ∈ ℤ, if n is even then n² is even.</span><span data-k="2">  Let n ∈ ℤ.</span><span data-k="3">  Suppose n is even.  (H)</span><span data-k="4">  There is k ∈ ℤ with n = 2k, by (H).</span><span data-k="5">  Take m = 2k².</span><span data-k="6">  Then n² = (2k)² = 2(2k²).</span><span data-k="7">∎</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="1">theorem square_of_an_even_number : ∀ n : ℤ, Even n → Even (n ^ 2) := by</span><span data-k="2">  intro (n : ℤ)</span><span data-k="3">  intro (H : Even n)</span><span data-k="4">  (rw [even_iff_exists_two_mul] at H; obtain ⟨k, (l16 : n = 2 * k)⟩ := H)</span><span data-k="5">  (rw [even_iff_exists_two_mul]; use (discharger := skip) 2 * k ^ 2)</span><span data-k="6">  have l18 : n ^ 2 = 2 * (2 * k ^ 2) := by</span><span data-k="6">    calc</span><span data-k="6">      n ^ 2 = (2 * k) ^ 2 := by (subst_vars; ring)</span><span data-k="6">      _ = 2 * (2 * k ^ 2) := by linarith [l16]</span><span data-k="6">  exact l18</span><span data-k="7"> </span></pre></div>
+    </article>
+    <article class="pair">
+      <header><b>Your own operation, and a contradiction</b><span>examples/09-paper-proofs.qed</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="9">define a ⊕ b = |a + b| for a, b ∈ ℝ</span><span data-k="1">Claim (no neutral element). There is no e ∈ ℝ with a ⊕ e = a for every a ∈ ℝ.</span><span data-k="2">  Suppose, for contradiction, there is e ∈ ℝ with a ⊕ e = a for every a ∈ ℝ.  (*)</span><span data-k="3">  In particular, (−1) ⊕ e = −1.            by (*)</span><span data-k="4">  But (−1) ⊕ e = |−1 + e| ≥ 0.</span><span data-k="5">  Contradiction.</span><span data-k="6">∎</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="9">noncomputable def oplus (a : ℝ) (b : ℝ) := |a + b|</span><span data-k="1">theorem no_neutral_element : ¬(∃ e : ℝ, ∀ a : ℝ, oplus a e = a) := by</span><span data-k="2">  rintro ⟨e, (star : ∀ a : ℝ, oplus a e = a)⟩</span><span data-k="3">  have l26 : oplus (-1) e = -1 := by exact star _</span><span data-k="4">  have l27 : oplus (-1) e ≥ 0 := by</span><span data-k="4">    calc</span><span data-k="4">      oplus (-1) e = |-1 + e| := by rfl</span><span data-k="4">      _ ≥ 0 := by norm_num</span><span data-k="5">  linarith</span><span data-k="6"> </span></pre></div>
+    </article>
+  </div>
+  <p class="caption">The Lean on the right is what <code>qed check --lean</code> wrote after Lean accepted the proof; it compiles on its own. Hover a line to see its partner.</p>
+  <figure class="board" style="margin:0">
+    <div class="board-bar"><span>Space o on an empty proof · then qed check</span><span>captured output</span></div>
+<pre><span class="t-dim">   1 │</span> <span class="t-kw">Claim</span> (part of an independent family). Let v1, v2, v3 ∈ ℝ^n. If v1, v2, v3 are independent, then v1, v2 are independent.
+<span class="t-dim">   2 │</span> <span class="t-kw">Proof.</span>
+<span class="t-dim">   3 │</span>   <span class="t-verb">Suppose</span> v₁, v₂, v₃ are independent.  (H)                      <span class="t-ok">✔</span>
+<span class="t-dim">   4 │</span>   <span class="t-verb">That is,</span> ∀ s, t, r ∈ ℝ: s·v₁ + t·v₂ + r·v₃ = 0 ⇒ s = 0 and t = 0 and r = 0.  <span class="t-ok">✔</span>
+<span class="t-dim">   5 │</span>   <span class="t-verb">Let</span> s, t ∈ ℝ with s·v₁ + t·v₂ = 0.                            <span class="t-ok">✔</span>
+<span class="t-dim">   6 │</span>   <span class="t-verb">We must show</span> s = 0 and t = 0.                                 <span class="t-ok">✔</span>
+<span class="t-dim">   7 │</span>   …                                                             <span class="t-warn">⚠ … your part: still to show s = 0 ∧ t = 0</span>
+<span class="t-dim">   8 │</span> <span class="t-kw">∎</span>                                                               <span class="t-warn">⚠ proved, except the … gaps</span></pre>
+  </figure>
+  <p class="caption">The outline reads the claim and its definitions: what is given (independence, written out) and what is left to show. Lean checks the outline at once; only the gap is open. <kbd>Space</kbd> <kbd>=</kbd> lines the <code>by …</code> reasons up in a right-hand column, as in a two-column proof.</p>
 </section>
 
 <section id="vision" class="stack-lg" aria-labelledby="h-vision">
@@ -281,9 +344,9 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <p class="back"><b>Coming back:</b> the new goal, in qed spelling, with whose move it is. Lean's errors come back as one plain sentence.</p>
   </div>
   <div class="principles">
-    <div><h3>One line, one Lean step</h3><p>No hidden search. The only automation is named: <code>ring</code>, <code>linarith</code>, <code>auto</code>. <code>auto</code> tells you which finisher worked.</p></div>
-    <div><h3>Whose move is it?</h3><p>“For all” means the opponent picks, so you <code>take</code>. “There exists” means you pick, so you <code>pick</code>. Every goal is labelled with whose move it is.</p></div>
-    <div><h3>Nothing done behind your back</h3><p>After <code>pick 7</code>, you still prove <code>7 * 7 = 49</code> yourself. Lean is told not to finish it for you.</p></div>
+    <div><h3>One sentence, one Lean step</h3><p>Your sentence's own formula is the statement Lean checks. The standard step that proved it is recorded and shown in the Lean pane, so nothing is hidden.</p></div>
+    <div><h3>Whose move is it?</h3><p>“For every” means the opponent picks, so you write <code>Let x ∈ ℝ.</code> “There is” means you pick, so you write <code>Take x = 7.</code> Every goal names the opener that fits, and qed refuses a Take where the value is given to you.</p></div>
+    <div><h3>Nothing done behind your back</h3><p>After <code>Take n = 7.</code> you still state <code>Then 7·7 = 49.</code> yourself. A step too big for one sentence is refused with “I can't see why”, never filled in silently.</p></div>
     <div><h3>Every ✔ is checked</h3><p>Computed values are proved equal to their result, not just evaluated. A statement shown as false comes with a proof of its negation or a counterexample.</p></div>
     <div><h3>Fast like a calculator</h3><p>Lean loads only the slice of Mathlib that qed uses. On this Mac that cut start-up from 94 s to 12–19 s. After that, each line answers in milliseconds.</p></div>
   </div>
@@ -293,7 +356,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
   <div class="stack prose">
     <p class="label">Minimum syntax</p>
     <h2 id="h-min">What each level of math actually needs</h2>
-    <p>Each level adds only the words its mathematics uses. About 20 proof moves cover a first proofs course, in line with the small tactic vocabularies of beginner Lean courses such as the Natural Number Game and <i>The Mechanics of Proof</i>. The rest are the nouns of each subject.</p>
+    <p>This section and the next three describe the <b>short-move style</b> (<code>claim name: … / take x / ring / qed</code>), which works alongside sentences in the same file. Each level adds only the words its mathematics uses. About 20 proof moves cover a first proofs course, in line with the small tactic vocabularies of beginner Lean courses such as the Natural Number Game and <i>The Mechanics of Proof</i>. The rest are the nouns of each subject.</p>
   </div>
   <div class="table-wrap">
   <table>
@@ -546,7 +609,8 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <p class="label">The tutor</p>
     <h2 id="h-tutor">From 1 + 1 to induction, one move at a time</h2>
     <p>The tutor assumes you have never written a proof. Each chapter teaches the idea on paper first, then the qed word, then a worked example with the solution shown and every line annotated, then exercises that change one small thing at a time. Answers sit at the bottom of each chapter. When nothing is left to fix, qed says so and <code>:next</code> opens the next chapter.</p>
-    <p>Every proof runs on one method, introduced in chapter 4 and repeated in every worked example after it:</p>
+    <p>There are two tutors with the same eighteen chapters. <code>qed tutor --paper</code> writes every proof in sentences (chapter 4: <code>Claim.</code> <code>Let</code> <code>Then</code> <code>…</code>; 5: <code>Suppose</code>, labels, <code>by (H)</code>; 6: chains, <code>since</code>, blocks; 7: <code>Take</code>; 8: cases; 9: <code>There is</code>, <code>That is</code>; 10: <code>Contradiction</code>; 11: library facts; 13: induction; 14: <code>We must show</code>, <code>Done</code>, <kbd>Space</kbd> <kbd>o</kbd>). <code>qed tutor</code> teaches the short moves shown below. A test plays both tutors in full.</p>
+    <p>In the short-move tutor every proof runs on one method, introduced in chapter 4 and repeated in every worked example after it:</p>
   </div>
   <figure class="board" style="margin:0">
     <div class="board-bar"><span>the proof loop</span><span>tutor/04-first-proof.qed onward</span></div>
@@ -599,9 +663,11 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <dl>
       <dt><kbd>K</kbd></dt><dd>what is this: a verb, a word, a symbol, your definition, or a Mathlib fact (on a blank spot: the line's first word)</dd>
       <dt><kbd>gd</kbd></dt><dd>jump to where a name is defined</dd>
-      <dt><kbd>?</kbd></dt><dd>hint ladder: question, then moves, then a finisher Lean confirms</dd>
+      <dt><kbd>?</kbd></dt><dd>hint ladder: a question, then the opener that fits, then a sentence Lean confirms</dd>
       <dt><kbd>Space</kbd> <kbd>s</kbd></dt><dd>search Mathlib for one fact that closes the goal</dd>
       <dt><kbd>Space</kbd> <kbd>i</kbd></dt><dd>insert the last suggestion as the next step</dd>
+      <dt><kbd>Space</kbd> <kbd>o</kbd></dt><dd>write the outline of the claim under the cursor: givens spelled out, what to show, … gaps</dd>
+      <dt><kbd>Space</kbd> <kbd>=</kbd></dt><dd>line up the <code>by …</code> reasons of every proof in a column</dd>
       <dt><kbd>Space</kbd> <kbd>t</kbd></dt><dd>show or hide the Lean pane</dd>
       <dt><kbd>Space</kbd> <kbd>f</kbd></dt><dd>92 starter facts by topic, statements taken from Lean</dd>
       <dt><kbd>Space</kbd> <kbd>u</kbd></dt><dd>paper notation ⇄ plain ASCII, whole file</dd>
@@ -618,7 +684,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <dt><kbd>:set rnu</kbd></dt><dd>relative line numbers</dd>
       <dt><kbd>:help next</kbd></dt><dd>straight to one page: any command, verb, key or topic</dd>
       <dt><kbd>:</kbd> <kbd>Tab</kbd></dt><dd>command line with completion: each command, what it does, its shortcut</dd>
-      <dt><kbd>:tutor 5</kbd></dt><dd>open tutor chapter 5</dd>
+      <dt><kbd>:tutor paper 5</kbd></dt><dd>open chapter 5 of the paper tutor (<kbd>:tutor 5</kbd> for the short-move tutor)</dd>
     </dl>
   </div>
 </section>
@@ -632,9 +698,10 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <div class="stack">
       <h3>How this was verified</h3>
       <ul class="list">
-        <li><b>240 tests pass</b>, including end-to-end runs against real Lean: parser, golden translations, paper notation, the notation catalog, matrices, sequences, reserved letters, aliases, goal shapes, editor keys and palette, every example, every broken example, a full play-through of the tutor, and a check that every help link leads somewhere.</li>
-        <li><b>Six example files</b> check with no errors: 20 proofs verified by Lean, plus calculator lines and decided statements.</li>
-        <li><b>The exported Lean compiles on its own.</b> Each file's accepted Lean was compiled with plain <code>lake env lean</code>, with zero errors.</li>
+        <li><b>314 tests pass</b>, including end-to-end runs against real Lean: the paper grammar (every sentence form, reasons, labels, spoken formulas, outlines, two columns), parser, golden translations, notation, editor keys, every example, every broken example, full play-throughs of both tutors, and a check that every help link leads somewhere.</li>
+        <li><b>Both tutors play through.</b> For each chapter: worked examples reach ∎, exercises start unfinished, the answers verify, and no chapter uses a sentence or symbol before a chapter teaches it.</li>
+        <li><b>The skill's 34 paper-style recipes verify</b>, from parity to ε–M limits, groups and kernels. An AI agent given only the skill proved three new statements in two check runs; the two snags it hit were fixed in the engine.</li>
+        <li><b>The exported Lean compiles on its own.</b> The Lean that <code>qed check --lean</code> writes compiles with plain <code>lake env lean</code>, with zero errors.</li>
         <li><b>Facts can't drift.</b> All 92 fact statements were read from Lean itself.</li>
         <li><b>Pinned:</b> Lean v4.35.0, Mathlib v4.35.0, REPL v4.35.0.</li>
       </ul>
@@ -642,6 +709,8 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <div class="stack">
       <h3>Known limits today</h3>
       <ul class="list limits">
+        <li><b>A fixed grammar, not free English.</b> Each sentence starts with one of the openers above. “Similarly, …” is not understood yet: write the second case out.</li>
+        <li><b>How big a step may be</b> is decided by the list of standard steps. Deeper library facts are cited by name (<code>by sq_nonneg(a − b)</code>).</li>
         <li><b>Lean warm-up</b> takes 12–19 s per editor session on this Mac, which was short on memory (swap nearly full). You can type during warm-up.</li>
         <li><b>Integer definitions divide like Lean does.</b> After <code>let price := 120</code>, <code>price / 7</code> rounds down to 17. Literal-only lines with <code>/</code> are exact.</li>
         <li><b>Real numbers</b> can be proved about, but not evaluated: <code>sqrt 2</code> has no exact value to print.</li>
@@ -657,7 +726,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <li><b>A Neovim client.</b> <span>The same engine, inline in your own nvim, with virtual text and a goal split.</span></li>
       <li><b>Typed definitions.</b> <span><code>let price in Q := 120</code>, so division stays exact.</span></li>
       <li><b>Exact real computation.</b> <span>Compute with SymPy, then have Lean prove the result with <code>norm_num</code>.</span></li>
-      <li><b>Blocks for split and cases.</b> <span>Optional indented sub-proofs per part.</span></li>
+      <li><b>“Similarly”.</b> <span>Re-check the previous block with the names swapped.</span></li>
       <li><b>More levels.</b> <span>Sequences and limits, polynomials, modular arithmetic.</span></li>
     </ul>
   </div>
