@@ -1,0 +1,118 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 6 · Calculating: substitution, chains, steps
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: since First
+#
+# THE IDEA
+#   Most proofs on paper are calculations. Three habits make them clear:
+#
+#   SUBSTITUTE   if you know x = 2y, you may replace x by 2y:
+#                    x + y = 2y + y = 3y
+#   CHAIN        write the calculation as one chain: each step is small and
+#                each one is checked. The chain proves "first = last".
+#                    a² = (b + 1)² = b² + 2b + 1
+#   STEP         when the way is long, stop at a stepping stone: a line that
+#                is not the goal yet, but brings you closer.
+#                    2x + 1 = 7,  so 2x = 6,  so x = 3
+#
+# THE WORDS
+#   Then a = b = c, by (H).     a CHAIN: Lean checks each link (with what you
+#                               cite), and the line then says a = c.
+#   Then P, since Q.            another kind of reason: Lean first checks Q,
+#                               then uses it.  (Since Q, P.  works too.)
+#   First, P.                   a stepping stone that needs its own proof: the
+#     <indented lines>          lines indented under it prove P. Then the
+#                               proof goes on, and P is known.
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → OPEN → USE → CLOSE. Repeat.                                       │
+# │ toolbox:   ∀ → Let …        ⇒ → Suppose … (H)                            │
+# │ use:       a known x = … → substitute it in a chain: by (H)              │
+# │ close:     Then <what's left>.  or a chain  Then a = … = <what's left>.  │
+# │ stuck?     write a stepping stone first (Then …, or First, … + lines).   │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: substitute ─────────────────────────────────────────
+Claim (substitute). For all x, y ∈ ℝ, if x = 2y then x + y = 3y.
+Proof.
+  Let x, y ∈ ℝ.
+  Suppose x = 2y.  (H)
+  Then x + y = 2y + y = 3y, by (H).     # USE (H) in the first link, algebra in the second
+∎
+#
+# ── Exercise 1: substitute ───────────────────────────────────────────────
+Claim (substitute again). For all x, y ∈ ℝ, if x = 3y then x − y = 2y.
+Proof.
+  …
+∎
+#
+# ── Worked example 2: a chain ────────────────────────────────────────────
+# On paper: a² = (b + 1)² = b² + 2b + 1. The first link uses (H), the second
+# is algebra. Put the cursor on the chain line: the goal pane shows the result.
+Claim (chain). For all a, b ∈ ℝ, if a = b + 1 then a² = b² + 2b + 1.
+Proof.
+  Let a, b ∈ ℝ.
+  Suppose a = b + 1.  (H)
+  Then a² = (b + 1)² = b² + 2b + 1, by (H).
+∎
+#
+# ── Exercise 2: the same chain with other numbers ─────────────────────────
+Claim (chain again). For all a, b ∈ ℝ, if a = b + 2 then a² = b² + 4b + 4.
+Proof.
+  …
+∎
+#
+# ── Worked example 3: a stepping stone ────────────────────────────────────
+# 2x + 1 = 7. Subtract 1: 2x = 6. Halve: x = 3. Each line follows from the one above.
+Claim (solve). For every x ∈ ℝ, if 2x + 1 = 7 then x = 3.
+Proof.
+  Let x ∈ ℝ.
+  Suppose 2x + 1 = 7.  (H)
+  Then 2x = 6.                # a stepping stone: not the goal yet
+  So x = 3.                   # follows from the line above
+∎
+#
+# The same proof with the stepping stone as a block: useful when the step itself
+# needs several lines. "since" gives a reason that is a formula, not a label.
+Claim (solve with a block). For every x ∈ ℝ, if 2x + 1 = 7 then x = 3.
+Proof.
+  Let x ∈ ℝ.
+  Suppose 2x + 1 = 7.  (H)
+  First, 2x = 6.
+    Then 2x = (2x + 1) − 1 = 7 − 1 = 6, by (H).
+  So x = 3, since 2x = 6.
+∎
+#
+# ── Exercise 3: solve an equation, with a stepping stone ──────────────────
+# 3x − 2 = 10: add 2, then divide by 3.
+Claim (solve again). For every x ∈ ℝ, if 3x − 2 = 10 then x = 4.
+Proof.
+  …
+∎
+#
+# ── Exercise 4: two things you know, two substitutions ────────────────────
+# Two Suppose lines, (H1) and (H2). Then a chain citing both:  by (H1) and (H2).
+Claim (two steps). For all x, y ∈ ℝ, x = y + 2 ⇒ y = 5 ⇒ x = 7.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer substitute_again
+#   Let x, y ∈ ℝ.
+#   Suppose x = 3y.  (H)
+#   Then x − y = 3y − y = 2y, by (H).
+# @answer chain_again
+#   Let a, b ∈ ℝ.
+#   Suppose a = b + 2.  (H)
+#   Then a² = (b + 2)² = b² + 4b + 4, by (H).
+# @answer solve_again
+#   Let x ∈ ℝ.
+#   Suppose 3x − 2 = 10.  (H)
+#   Then 3x = 12.
+#   So x = 4.
+# @answer two_steps
+#   Let x, y ∈ ℝ.
+#   Suppose x = y + 2.  (H1)
+#   Suppose y = 5.  (H2)
+#   Then x = y + 2 = 5 + 2 = 7, by (H1) and (H2).

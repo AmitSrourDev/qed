@@ -1,0 +1,120 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 11 · Inequalities, facts, and getting unstuck
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: fact
+#
+# THE IDEA
+#   "Then …" sees what follows by adding up what you know. Squares and products
+#   need one more idea:
+#       a square is never negative:   (anything)² ≥ 0
+#   Many famous inequalities come from that single fact. For example
+#       2ab ≤ a² + b²    because    0 ≤ (a − b)² = a² − 2ab + b²
+#   On paper you would write: "since (a − b)² ≥ 0". Write exactly that.
+#
+#   You will also meet FACTS: results already proved in Lean's library
+#   (Mathlib), each with a name, such as  sq_nonneg : 0 ≤ a²  for every a.
+#   Cite one like a line:   …, by sq_nonneg(a − b).
+#   You don't have to remember names. Ask qed:
+#       ?         three times: a question → the opener that fits → a sentence
+#                 Lean confirms
+#       Space s   search the library for one fact that finishes what's left
+#       Space i   insert the suggestion as your next line
+#       K         on a fact's name: what it says
+#       Space f   browse facts by topic
+#
+# THE WORDS
+#   Then P, since x² ≥ 0.       a reason that is a formula: Lean checks it first
+#   Then P, by sq_nonneg(x).    a reason that is a library fact, by name
+#   Then a = b ≥ c ≥ d.         a chain of inequalities: it proves a ≥ d
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → OPEN → USE → CLOSE.     STUCK? press ? (and again, and again)      │
+# │ close ≤ <:  Then … (adds up what you know, multiplies it too)             │
+# │             … since (…)² ≥ 0   · a chain   · …, by a library fact          │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: obvious from the shape ─────────────────────────────
+Claim (square plus one). For every x ∈ ℝ, x² + 1 > 0.
+Proof.
+  Let x ∈ ℝ.
+  Then x² + 1 > 0, since x² ≥ 0.
+∎
+#
+# ── Worked example 2: multiplying what you know ──────────────────────────
+# x > 1, so x·x > 1·x: Lean multiplies (H) by x for you.
+Claim (square beats itself). For every x ∈ ℝ, if x > 1 then x² > x.
+Proof.
+  Let x ∈ ℝ.
+  Suppose x > 1.  (H)
+  Then x² > x, by (H).
+∎
+#
+# ── Worked example 3: the key fact, given by name ────────────────────────
+Claim (two a b). For all a, b ∈ ℝ, 2ab ≤ a² + b².
+Proof.
+  Let a, b ∈ ℝ.
+  Then 2ab ≤ a² + b², by sq_nonneg(a − b).
+∎
+#
+# ── Worked example 4: a chain of inequalities ────────────────────────────
+# x ≥ 2: x² = x·x ≥ 2·x ≥ 2·2 = 4. Each link is checked on its own.
+Claim (square at least four). For every x ∈ ℝ, if x ≥ 2 then x² ≥ 4.
+Proof.
+  Let x ∈ ℝ.
+  Suppose x ≥ 2.  (H)
+  Then x² = x·x ≥ 2x ≥ 4, by (H).
+∎
+#
+# ── Exercise 1: shape ─────────────────────────────────────────────────────
+Claim (square plus four). For every x ∈ ℝ, x² + 4 > 0.
+Proof.
+  …
+∎
+#
+# ── Exercise 2: multiply ──────────────────────────────────────────────────
+Claim (square beats double). For every x ∈ ℝ, if x > 2 then x² > 2x.
+Proof.
+  …
+∎
+#
+# ── Exercise 3: the same key fact, statement flipped ──────────────────────
+Claim (two a b flipped). For all a, b ∈ ℝ, a² + b² ≥ 2ab.
+Proof.
+  …
+∎
+#
+# ── Exercise 4: practise getting unstuck ──────────────────────────────────
+# After Let a, b ∈ ℝ., put the cursor on the … and press ? three times. Read
+# each answer. If it needs a fact, think: which square is ≥ 0 here?
+Claim (half the sum). For all a, b ∈ ℝ, ab ≤ (a² + b²)/2.
+Proof.
+  …
+∎
+#
+# ── Exercise 5: find a fact with search ───────────────────────────────────
+# After Let x, y ∈ ℝ. and the two Suppose lines, put the cursor on the … and
+# press Space s. Lean searches its library; Space i inserts the sentence.
+Claim (product of nonnegatives). For all x, y ∈ ℝ, 0 ≤ x ⇒ 0 ≤ y ⇒ 0 ≤ xy.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer square_plus_four
+#   Let x ∈ ℝ.
+#   Then x² + 4 > 0, since x² ≥ 0.
+# @answer square_beats_double
+#   Let x ∈ ℝ.
+#   Suppose x > 2.  (H)
+#   Then x² > 2x, by (H).
+# @answer two_a_b_flipped
+#   Let a, b ∈ ℝ.
+#   Then a² + b² ≥ 2ab, by sq_nonneg(a − b).
+# @answer half_the_sum
+#   Let a, b ∈ ℝ.
+#   Then ab ≤ (a² + b²)/2, since (a − b)² ≥ 0.
+# @answer product_of_nonnegatives
+#   Let x, y ∈ ℝ.
+#   Suppose 0 ≤ x.  (H1)
+#   Suppose 0 ≤ y.  (H2)
+#   Then 0 ≤ xy, by mul_nonneg.

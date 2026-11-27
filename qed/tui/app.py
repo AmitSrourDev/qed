@@ -33,7 +33,7 @@ from . import panes
 from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.widgets import SearchToolbar
 
-from .commands import command_completer, mark_done
+from .commands import command_completer, is_tutor, mark_done
 from .palette import Palette
 from .viewer import Viewer
 
@@ -177,7 +177,7 @@ class QedApp:
 
     def chapter_position(self) -> str:
         """"chapter 3/15" when editing a tutor chapter."""
-        if self.path.parent.name != "tutor":
+        if not is_tutor(self.path):
             return ""
         files = sorted(self.path.parent.glob("*.qed"))
         if self.path not in files:
@@ -187,7 +187,7 @@ class QedApp:
         return f"chapter {self.path.name[:2].lstrip('0') or '0'}/{total}"
 
     def todo_count(self) -> int:
-        return sum(1 for line in self.buffer.document.lines if line.strip() == "todo")
+        return sum(1 for line in self.buffer.document.lines if line.strip() in ("todo", "…", "..."))
 
     def _publish(self, report: Report, text: str, version: int, final: bool = True) -> None:
         if version != self._version and report.cancelled:
@@ -205,7 +205,7 @@ class QedApp:
 
     def _chapter_done(self) -> bool:
         """A tutor chapter is done when nothing is false, ✘, ⚠ or unsettled, and no todo is left."""
-        if not self.report or self.path.parent.name != "tutor":
+        if not self.report or not is_tutor(self.path):
             return False
         statuses = {r.status for r in self.report.results.values()}
         unfinished = {"error", "false", "warn", "info", "pending", "blocked"}

@@ -1,0 +1,160 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 17 · Linear algebra: spaces, subspaces, linear maps
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: VectorSpace Subspace Lin ker im
+#
+# THE IDEA
+#   A VECTOR SPACE V (over ℝ) is a set of "vectors" you can add and scale by real
+#   numbers, following the familiar rules: u + v = v + u, a(u + v) = au + av,
+#   (a + b)u = au + bu, … ℝ³ from chapter 15 is one; so are polynomials,
+#   functions, and matrices. As with groups, we prove things once, for EVERY
+#   vector space at the same time.
+#
+#   A SUBSPACE U of V contains 0 and is closed under adding and scaling:
+#       0 ∈ U          u, v ∈ U ⇒ u + v ∈ U          u ∈ U ⇒ a·u ∈ U
+#   Subspaces nest like subgroups: {0} ≤ U ∩ W ≤ U ≤ U + W ≤ V.
+#
+#   A LINEAR MAP T : V → W keeps the structure:
+#       T(u + v) = T(u) + T(v)          T(a·u) = a·T(u)
+#   Its KERNEL ker T = {v | T(v) = 0} is a subspace of V; its IMAGE im T a
+#   subspace of W.
+#
+# THE WORDS
+#   Let V be a vector space.  Let a ∈ ℝ and u, v ∈ V.     givens of a claim
+#   a u  /  a·u  /  a(u + v)        a number times a vector
+#   Let U, W be subspaces of V.     U ≤ W: U is inside W
+#   {0}    V                        next to subspaces: the zero subspace, the whole space
+#   U ∩ W      U + W                intersection and sum of subspaces
+#   Let T: V → W be linear.         a linear map      T(v)   T applied to v
+#   ker T      im T                 kernel and image  (v ∈ ker T  means  T(v) = 0)
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ a vector identity        → Then … = … .  (the rules of a vector space)   │
+# │ x ∈ U                    → from what's in U: 0, sums, multiples          │
+# │ U ≤ W, chains            → one line per link: First, … Next, …            │
+# │ v ∈ ker T                → it means T(v) = 0: state that                  │
+# │ T of a combination       → Then T(…) = … , the linear map rules           │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: a rule of every vector space ───────────────────────
+Claim (scaling a sum). Let V be a vector space. Let a ∈ ℝ and u, v ∈ V. Then a(u + v) = au + av.
+Proof.
+  Done.
+∎
+#
+# ── Exercise 1: the other distributive rule ──────────────────────────────
+Claim (a sum of scalars). Let V be a vector space. Let a, b ∈ ℝ and u ∈ V. Then (a + b)u = au + bu.
+Proof.
+  …
+∎
+#
+# ── Worked example 2: a subspace is closed under combinations ────────────
+Claim (combinations stay inside). Let V be a vector space. Let U be a subspace of V. Let a, b ∈ ℝ and u, v ∈ V. If u ∈ U and v ∈ U, then au + bv ∈ U.
+Proof.
+  Suppose u ∈ U and v ∈ U.  (H)
+  Then au ∈ U and bv ∈ U.        # multiples stay in U
+  So au + bv ∈ U.                # sums stay in U
+∎
+#
+# ── Exercise 2: differences ──────────────────────────────────────────────
+Claim (differences stay inside). Let V be a vector space. Let U be a subspace of V. Let u, v ∈ V. If u ∈ U and v ∈ U, then u − v ∈ U.
+Proof.
+  …
+∎
+#
+# ── Worked example 3: the subspace chain ─────────────────────────────────
+Claim (subspace chain). Let V be a vector space. Let U, W be subspaces of V. Then {0} ≤ U ∩ W ≤ U ≤ U + W ≤ V.
+Proof.
+  First, {0} ≤ U ∩ W.
+  Next, U ∩ W ≤ U.
+  Next, U ≤ U + W.
+  Finally, U + W ≤ V.
+∎
+#
+# ── Exercise 3: a shorter chain ──────────────────────────────────────────
+Claim (short chain). Let V be a vector space. Let U, W be subspaces of V. Then U ∩ W ≤ W ≤ U + W.
+Proof.
+  …
+∎
+#
+# ── Worked example 4: linear maps respect differences ────────────────────
+Claim (differences of images). Let V, W be vector spaces. Let T: V → W be linear. Let u, v ∈ V. Then T(u − v) = T(u) − T(v).
+Proof.
+  Done.
+∎
+#
+# ── Exercise 4: a combination ────────────────────────────────────────────
+Claim (images of combinations). Let V, W be vector spaces. Let T: V → W be linear. Let a, b ∈ ℝ and u, v ∈ V. Then T(au + bv) = aT(u) + bT(v).
+Proof.
+  …
+∎
+#
+# ── Worked example 5: the kernel is closed under + ───────────────────────
+#   u, v ∈ ker T means T(u) = 0 and T(v) = 0. Then T(u + v) = 0 + 0 = 0.
+Claim (kernel adds). Let V, W be vector spaces. Let T: V → W be linear. Let u, v ∈ V. If u ∈ ker T and v ∈ ker T, then u + v ∈ ker T.
+Proof.
+  Suppose u ∈ ker T and v ∈ ker T.  (H)
+  Then T(u) = 0 and T(v) = 0.                          # what the kernel means
+  So T(u + v) = T(u) + T(v) = 0 + 0 = 0.
+  Hence u + v ∈ ker T.
+∎
+#
+# ── Exercise 5: the kernel is closed under scaling ───────────────────────
+Claim (kernel scales). Let V, W be vector spaces. Let T: V → W be linear. Let a ∈ ℝ and u ∈ V. If u ∈ ker T, then au ∈ ker T.
+Proof.
+  …
+∎
+#
+# ── Worked example 6: where kernel and image live ────────────────────────
+Claim (kernel chain). Let V, W be vector spaces. Let T: V → W be linear. Then {0} ≤ ker T ≤ V.
+Proof.
+  First, {0} ≤ ker T.
+  Next, ker T ≤ V.
+∎
+#
+# ── Exercise 6: the image ────────────────────────────────────────────────
+Claim (image chain). Let V, W be vector spaces. Let T: V → W be linear. Then {0} ≤ im T ≤ W.
+Proof.
+  …
+∎
+#
+# ── Worked example 7: kernel {0} means one-to-one ────────────────────────
+#   If only 0 is sent to 0, then T(u) = T(v) forces u = v:
+#   T(u − v) = T(u) − T(v) = 0, so u − v ∈ ker T = {0}, so u − v = 0.
+Claim (one to one). Let V, W be vector spaces. Let T: V → W be linear. If ker T = {0}, then T is injective.
+Proof.
+  Suppose ker T = {0}.  (H)
+  Let u, v ∈ V with T(u) = T(v).  (1)
+  Then T(u − v) = T(u) − T(v) = 0, by (1).
+  So u − v ∈ ker T.
+  Hence u − v = 0, by (H).
+  So u = v.
+∎
+#
+# ── Exercise 7: a linear map sends 0 to 0 ────────────────────────────────
+Claim (zero to zero). Let V, W be vector spaces. Let T: V → W be linear. Then T(0) = 0.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer a_sum_of_scalars
+#   Done.
+# @answer differences_stay_inside
+#   Suppose u ∈ U and v ∈ U.  (H)
+#   Then u − v ∈ U.
+# @answer short_chain
+#   First, U ∩ W ≤ W.
+#   Next, W ≤ U + W.
+# @answer images_of_combinations
+#   Then T(au + bv) = T(au) + T(bv) = aT(u) + bT(v).
+# @answer kernel_scales
+#   Suppose u ∈ ker T.  (H)
+#   Then T(u) = 0.
+#   So T(au) = aT(u) = 0, by (H).
+#   Hence au ∈ ker T.
+# @answer image_chain
+#   First, {0} ≤ im T.
+#   Next, im T ≤ W.
+# @answer zero_to_zero
+#   Done.

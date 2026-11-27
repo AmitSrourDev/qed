@@ -21,6 +21,13 @@ ROOT = Path(__file__).resolve().parents[2]
 FACTS = ROOT / "facts" / "starter.json"
 TUTOR = ROOT / "tutor"
 TUTOR_HOME = Path.home() / ".qed" / "tutor"
+TUTOR_PAPER = ROOT / "tutor-paper"  # the same lessons, with proofs written as on paper
+TUTOR_PAPER_HOME = Path.home() / ".qed" / "tutor-paper"
+TUTOR_FOLDERS = ("tutor", "tutor-paper")
+
+
+def is_tutor(path: Path) -> bool:
+    return path.parent.name in TUTOR_FOLDERS
 
 
 @dataclass(frozen=True)
@@ -99,7 +106,10 @@ def _aliases(ui: "QedApp", arg: str, force: bool) -> None:
 
 
 def _tutor(ui: "QedApp", arg: str, force: bool) -> None:
-    open_file(ui, tutor_chapter(int(arg) if arg.isdigit() else None, reset=force))
+    words = arg.split()
+    paper = "paper" in words or (not words and ui.path.parent.name == "tutor-paper")
+    number = next((int(w) for w in words if w.isdigit()), None)
+    open_file(ui, tutor_chapter(number, reset=force, paper=paper))
 
 
 def _chapters(ui: "QedApp", arg: str, force: bool) -> None:
@@ -170,7 +180,7 @@ COMMANDS: list[Command] = [
             detail="Saves your work first, then opens the previous file in the folder. In the tutor: the chapter before."),
     Command(("chapters", "toc"), "", "list the tutor chapters; Enter opens one", _chapters, keys="Space c",
             detail="Shows every chapter with whether it is done. Move to one and press Enter."),
-    Command(("tutor",), "[N]", "open the tutor (chapter N; :tutor! starts over)", _tutor,
+    Command(("tutor",), "[paper] [N]", "open the tutor (chapter N; paper: proofs written as on paper; :tutor! starts over)", _tutor,
             detail="Without N: the first chapter that still has a todo. Your work is kept in ~/.qed/tutor; "
                    ":tutor! copies fresh chapters over it."),
     Command(("help", "h"), "[topic]", "this help (or the page for a topic, command, verb or key)", _help, keys="F1",
@@ -236,7 +246,7 @@ def open_file(ui: "QedApp", path: Path) -> None:
     ui.saved_text = text
     ui.buffer.set_document(Document(text, 0), bypass_readonly=True)
     ui.say(f"opened {path.name}" + ("   — gt / :next next chapter · gT / :prev previous · :chapters all"
-                                    if path.parent.name == "tutor" else ""))
+                                    if is_tutor(path) else ""))
 
 
 def step(ui: "QedApp", direction: int) -> None:
@@ -277,21 +287,23 @@ def is_done(chapter: Path) -> bool:
         return False
 
 
-def tutor_chapter(number: int | None = None, reset: bool = False) -> Path:
-    """Copy the lessons to ~/.qed/tutor (keeping your work) and pick a chapter:
-    the one asked for, else the first that still has a `todo`."""
-    TUTOR_HOME.mkdir(parents=True, exist_ok=True)
-    for src in sorted(TUTOR.glob("*.qed")):
-        dst = TUTOR_HOME / src.name
+def tutor_chapter(number: int | None = None, reset: bool = False, paper: bool = False) -> Path:
+    """Copy the lessons to ~/.qed/tutor (or ~/.qed/tutor-paper), keeping your work, and pick a
+    chapter: the one asked for, else the first one not finished yet."""
+    source, home = (TUTOR_PAPER, TUTOR_PAPER_HOME) if paper else (TUTOR, TUTOR_HOME)
+    home.mkdir(parents=True, exist_ok=True)
+    for src in sorted(source.glob("*.qed")):
+        dst = home / src.name
         if reset or not dst.exists():
             shutil.copy(src, dst)
-    if reset and _progress_file(TUTOR_HOME).exists():
-        _progress_file(TUTOR_HOME).unlink()
-    chapters = sorted(TUTOR_HOME.glob("*.qed"))
+    if reset and _progress_file(home).exists():
+        _progress_file(home).unlink()
+    chapters = sorted(home.glob("*.qed"))
     if number is not None:
         match = [c for c in chapters if c.name.startswith(f"{number:02d}")]
         return match[0] if match else chapters[0]
-    return next((c for c in chapters if re.search(r"^\s+todo\b", c.read_text(), re.M)), chapters[0])
+    # the first chapter not finished yet (a finished one is recorded when everything checks)
+    return next((c for c in chapters if not is_done(c)), chapters[-1])
 
 
 def set_option(ui: "QedApp", arg: str) -> None:

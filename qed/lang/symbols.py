@@ -146,6 +146,8 @@ def _is_rw(code: str) -> bool:
 
 def _code_to_unicode(code: str) -> str:
     rw = _is_rw(code)
+    for phrase, sym in {**PAPER_PHRASES, **CLAIM_PHRASES}.items():
+        code = re.sub(rf"(?<![\w'])({phrase})(?![\w'])", sym, code, flags=re.I)
     code = SUBSCRIPTED.sub(lambda m: subscript_name(m.group(1), m.group(2)), code)
     code = _WORD.sub(lambda m: m.group(0) if m.group(0) in STEP_VERBS and _verb_position(code, m.start())
                      else BASE_WORDS.get(m.group(0), GREEK_WORDS.get(m.group(0), m.group(0))), code)
@@ -354,6 +356,10 @@ def _symbol_sequence(before: str) -> tuple[int, str] | None:
 
 def _finished(text: str) -> tuple[int, str] | None:
     """A word or subscripted name ending `text`: (its length, what it becomes)."""
+    for phrase, sym in {**PAPER_PHRASES, **CLAIM_PHRASES}.items():  # for all → ∀, there is → ∃
+        m = re.search(rf"(?<![\w'])({phrase})$", text, re.I)
+        if m:
+            return len(m.group(1)), sym
     m = re.search(rf"(?<![\w.'])({SUB_BASE})_({SUB_INDEX})$", text)
     if m:
         return len(m.group(0)), subscript_name(m.group(1), m.group(2))

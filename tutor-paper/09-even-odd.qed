@@ -1,0 +1,167 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 9 · Even, odd, divides, congruences
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: even odd dvd equiv There-is That-is
+#
+# THE IDEA
+#   Mathematics runs on DEFINITIONS. To prove something about "even", you must
+#   use exactly what "even" means:
+#
+#       n is even    means   n = 2k       for some integer k
+#       n is odd     means   n = 2k + 1   for some integer k
+#       a divides b  means   b = a·c      for some integer c        (a ∣ b)
+#
+#   All three hide a "there is" (there is k …). That decides the sentences:
+#       PROVE "n is even"   → a hidden ∃ → YOU choose k         Take k = … .
+#       KNOW  "n is even"   → someone hands you a k → name it:  There is k ∈ ℤ with n = 2k.
+#
+#   This chapter is the first long proof: Let, Suppose, There is, Take and a
+#   calculation, in one proof. Go slowly, use the loop.
+#
+# THE WORDS
+#   n is even   n is odd   a divides b  /  a ∣ b  (type: a divides b)
+#   There is k ∈ ℤ with n = 2k, by (H).     (H) says "there is …": name the k it gives
+#   That is, P.                             the line above, with its definition
+#                                           written out (Lean checks they agree)
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → OPEN → USE → CLOSE.                                               │
+# │ goals:  ∀ Let · ⇒ Suppose · ∃ Take · ∧ both · ∨ one side · ⇔ two blocks  │
+# │         even / odd / ∣  are ∃ in disguise → Take                          │
+# │ known:  x = … → substitute · and → either · or → Case ·                  │
+# │         ∃ (even …) → There is k … with …                                 │
+# │ close:  Then <what's left>. (a chain)                                    │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example: even + even = even ───────────────────────────────────
+#   On paper:
+#     Let a, b be integers. Suppose a and b are even.
+#     Then a = 2x for some x, and b = 2y for some y.
+#     We need a + b = 2k for some k. Take k = x + y:
+#     a + b = 2x + 2y = 2(x + y).  ∎
+Claim (even plus even). For all a, b ∈ ℤ, if a is even then if b is even then a + b is even.
+Proof.
+  Let a, b ∈ ℤ.                          # READ ∀ · OPEN
+  Suppose a is even.  (A)                # READ ⇒ · OPEN
+  Suppose b is even.  (B)
+  There is x ∈ ℤ with a = 2x, by (A).  (A2)    # USE (A): name its x
+  There is y ∈ ℤ with b = 2y, by (B).  (B2)    # USE (B): name its y
+  Take k = x + y.                        # READ "even" = ∃ hidden · OPEN: choose k
+  Then a + b = 2x + 2y = 2(x + y), by (A2) and (B2).   # CLOSE: substitute, then algebra
+∎
+# Put the cursor on each line and watch the goal pane. Every sentence does one thing.
+#
+# ── Exercise 1: odd + odd = even ──────────────────────────────────────────
+# a = 2x + 1, b = 2y + 1, so a + b = 2x + 2y + 2 = 2(x + y + 1).
+Claim (odd plus odd). For all a, b ∈ ℤ, if a is odd then if b is odd then a + b is even.
+Proof.
+  …
+∎
+#
+# ── Exercise 2: the square of an even number is even ──────────────────────
+# n = 2k, so n² = 4k² = 2(2k²).
+Claim (even square). For every n ∈ ℤ, if n is even then n² is even.
+Proof.
+  …
+∎
+#
+# ── Exercise 3: the square of an odd number is odd ────────────────────────
+# n = 2k + 1, so n² = 4k² + 4k + 1 = 2(2k² + 2k) + 1.
+Claim (odd square). For every n ∈ ℤ, if n is odd then n² is odd.
+Proof.
+  …
+∎
+#
+# ── Worked example 2: divides ────────────────────────────────────────────
+#   a ∣ b means b = a·c for some c. Then b·d = a·(c·d), so a ∣ b·d.
+Claim (divides a product). For all a, b, d ∈ ℤ, if a ∣ b then a ∣ b·d.
+Proof.
+  Let a, b, d ∈ ℤ.
+  Suppose a ∣ b.  (H)
+  There is c ∈ ℤ with b = a·c, by (H).  (H2)
+  Take m = c·d.                          # a ∣ b·d hides "b·d = a·m for some m"
+  Then b·d = (a·c)·d = a·(c·d), by (H2).
+∎
+#
+# ── Exercise 4: divides a sum ─────────────────────────────────────────────
+# b = a·c and d = a·e, so b + d = a·(c + e).
+Claim (divides a sum). For all a, b, d ∈ ℤ, if a ∣ b then if a ∣ d then a ∣ b + d.
+Proof.
+  …
+∎
+#
+# ── Congruence: a ≡ b (mod n) ────────────────────────────────────────────
+# a ≡ b (mod n), "a is congruent to b modulo n", means n divides b − a: a and b
+# leave the same remainder when divided by n.  17 ≡ 2 (mod 5).
+# (In group theory: a and b lie in the same class of ℤ modulo nℤ.)
+# Type:  a equiv b (mod n).   Chains work too, and so do chains of ∣.
+17 ≡ 2 (mod 5)
+17 ≡ 5 ≡ 2 (mod 3)
+2 ∣ 4 ∣ 12
+#
+# To PROVE a congruence, use its definition — a hidden ∃ again:
+#   3k + 1 ≡ 1 (mod 3) means 3 ∣ 1 − (3k + 1), and 1 − (3k + 1) = 3·(−k).
+Claim (congruence). For every k ∈ ℤ, 3k + 1 ≡ 1 (mod 3).
+Proof.
+  Let k ∈ ℤ.
+  Take c = −k.                           # 3 ∣ 1 − (3k + 1): choose the c with … = 3c
+  Then 1 − (3k + 1) = 3·(−k).
+∎
+#
+# ── Exercise 4b: the same proof, modulo 5 ─────────────────────────────────
+Claim (congruence mod five). For every k ∈ ℤ, 5k + 2 ≡ 2 (mod 5).
+Proof.
+  …
+∎
+#
+# ── Exercise 5: see the definition ────────────────────────────────────────
+# "That is," writes a known line out by its definition, and Lean checks the two
+# agree. Start like this, then continue as usual (n = 2k, so 3n = 2(3k)):
+#   Suppose n is even.  (H)
+#   That is, there is k ∈ ℤ with n = 2k.
+#   There is k ∈ ℤ with n = 2k.
+Claim (triple even). For every n ∈ ℤ, if n is even then 3n is even.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer odd_plus_odd
+#   Let a, b ∈ ℤ.
+#   Suppose a is odd.  (A)
+#   Suppose b is odd.  (B)
+#   There is x ∈ ℤ with a = 2x + 1, by (A).  (A2)
+#   There is y ∈ ℤ with b = 2y + 1, by (B).  (B2)
+#   Take k = x + y + 1.
+#   Then a + b = (2x + 1) + (2y + 1) = 2(x + y + 1), by (A2) and (B2).
+# @answer even_square
+#   Let n ∈ ℤ.
+#   Suppose n is even.  (H)
+#   There is k ∈ ℤ with n = 2k, by (H).  (H2)
+#   Take m = 2k².
+#   Then n² = (2k)² = 2(2k²), by (H2).
+# @answer odd_square
+#   Let n ∈ ℤ.
+#   Suppose n is odd.  (H)
+#   There is k ∈ ℤ with n = 2k + 1, by (H).  (H2)
+#   Take m = 2k² + 2k.
+#   Then n² = (2k + 1)² = 2(2k² + 2k) + 1, by (H2).
+# @answer divides_a_sum
+#   Let a, b, d ∈ ℤ.
+#   Suppose a ∣ b.  (H1)
+#   Suppose a ∣ d.  (H2)
+#   There is c ∈ ℤ with b = a·c, by (H1).  (C)
+#   There is e ∈ ℤ with d = a·e, by (H2).  (E)
+#   Take m = c + e.
+#   Then b + d = a·c + a·e = a·(c + e), by (C) and (E).
+# @answer congruence_mod_five
+#   Let k ∈ ℤ.
+#   Take c = −k.
+#   Then 2 − (5k + 2) = 5·(−k).
+# @answer triple_even
+#   Let n ∈ ℤ.
+#   Suppose n is even.  (H)
+#   That is, there is k ∈ ℤ with n = 2k.
+#   There is k ∈ ℤ with n = 2k.  (H2)
+#   Take m = 3k.
+#   Then 3n = 3·(2k) = 2(3k), by (H2).

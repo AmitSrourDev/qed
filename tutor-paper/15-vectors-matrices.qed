@@ -1,0 +1,150 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 15 · Vectors, matrices, subscripts
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: det span
+#
+# THE IDEA
+#   A VECTOR is a list of numbers:  [1, 2, 3] is a vector in ℝ³.
+#   Vectors add entry by entry, and a number scales every entry:
+#       [1, 2] + [3, 4] = [4, 6]          2·[1, 2] = [2, 4]
+#   A MATRIX is a table of numbers. Write its rows separated by ; and, if you
+#   like, one row per line (a line with an open [ continues on the next):
+#       [2, 1;          ⎡2  1⎤
+#        1, 3]          ⎣1  3⎦
+#   Matrix times vector: each row times the vector, entry by entry, added up:
+#       [2, 1; 1, 3]·[1, −1] = [2·1 + 1·(−1), 1·1 + 3·(−1)] = [1, −2]
+#
+#   SUBSCRIPTS name related things: u₁, u₂, u₃. Type  u1  (or u_1) and see u₁.
+#   A SEQUENCE u gives one value for every natural number: u₀, u₁, u₂, …
+#   Declare it with  Let u: ℕ → ℝ.  Then uᵢ means "term number i", and
+#   {u₁, …, uₙ} is the set of its first n terms.
+#
+#   (Chapter 17 does linear algebra abstractly: any vector space, subspaces, linear maps.)
+#
+#   A vector w is in the SPAN of u and v when w = a·u + b·v for some numbers
+#   a, b. That is a hidden ∃, so: Take a = … and b = … , then check.
+#
+# THE WORDS (type → what you see)
+#   [1, 2, 3]                vector          [1, 2; 3, 4]    matrix
+#   A * v                    A·v             det A           determinant
+#   A^T   A^-1               Aᵀ   A⁻¹        I_3             I₃ (identity)
+#   R^3                      ℝ³              u1   u_n        u₁   uₙ
+#   Let u: N -> R.           a sequence      i in 1..n       i ∈ 1..n
+#   {u1, ..., un}            {u₁, …, uₙ}     span {u, v}     all combinations a·u + b·v
+#   Take a = 1 and b = 2.    choose two values at once
+#
+# FORGOT HOW TO TYPE SOMETHING?
+#   Ctrl-k while typing (or Space n) opens the notation palette. Type what you
+#   are looking for ("matrix", "subscript", "sigma", "subset") and press Enter.
+#
+# ── Calculator: read each result ─────────────────────────────────────────
+[1, 2] + [3, 4]
+2 * [1, 2]
+define A = [2, 1;
+            1, 3]
+det A
+A * [1, -1]
+A * A
+det I_3
+# Put the cursor on the  define  line, then on  A * A : the insight pane draws
+# each matrix with brackets.
+#
+# ✎ EXERCISE 1. False. Fix the right side: det [a, b; c, d] = a·d − b·c.
+det [1, 2; 3, 4] = 2
+#
+# ✎ EXERCISE 2. False. Fix the vector on the right (row 1 · [1, 0], row 2 · [1, 0]).
+[1, 2; 3, 4] * [1, 0] = [2, 4]
+#
+# ── Worked example 1: vectors with subscripts ────────────────────────────
+Claim (vectors commute). For all u₁, u₂ ∈ ℝ³, u₁ + u₂ = u₂ + u₁.
+Proof.
+  Let u₁, u₂ ∈ ℝ³.
+  Then u₁ + u₂ = u₂ + u₁.      # vectors add like numbers
+∎
+#
+# ── Worked example 2: a vector in a span ─────────────────────────────────
+#   On paper: [3, 5] = 1·[1, 1] + 2·[1, 2], so [3, 5] ∈ span{[1, 1], [1, 2]}.  ∎
+Claim (in a span). [3, 5] ∈ span {[1, 1], [1, 2]}.
+Proof.
+  Take a = 1 and b = 2.                        # the hidden ∃: choose the coefficients
+  Then 1·[1, 1] + 2·[1, 2] = [3, 5].           # CLOSE: check the combination
+∎
+#
+# ── Exercise 3: find a and b ──────────────────────────────────────────────
+# [5, 8] = a·[1, 1] + b·[1, 2]:  a + b = 5 and a + 2b = 8. Solve, then Take.
+Claim (in a span again). [5, 8] ∈ span {[1, 1], [1, 2]}.
+Proof.
+  …
+∎
+#
+# ── Exercise 4: a negative coefficient ────────────────────────────────────
+Claim (a negative coefficient). [0, 1] ∈ span {[1, 1], [1, 2]}.
+Proof.
+  …
+∎
+#
+# ── Worked example: a chain of subspaces ─────────────────────────────────
+#   span{u} ⊆ span{u, v} ⊆ span{u, v, w}: more vectors can only make the span
+#   bigger. A chain: one line per link.
+Claim (span chain). Let u, v, w ∈ ℝ³. Then span {u} ⊆ span {u, v} ⊆ span {u, v, w}.
+Proof.
+  First, span {u} ⊆ span {u, v}.        # {u} ⊆ {u, v}, and spans follow their sets
+  Next, span {u, v} ⊆ span {u, v, w}.
+∎
+#
+# ── Worked example 3: terms of a sequence ────────────────────────────────
+#   On paper: every term is ≥ 0, so u₁ ≥ 0 and u₂ ≥ 0, so u₁ + u₂ ≥ 0.  ∎
+Claim (terms). Let u: ℕ → ℝ. If uᵢ ≥ 0 for every i ∈ ℕ, then u₁ + u₂ ≥ 0.
+Proof.
+  Suppose uᵢ ≥ 0 for every i ∈ ℕ.  (H)
+  Then u₁ ≥ 0 and u₂ ≥ 0, by (H).       # (H) at i = 1 and at i = 2
+  So u₁ + u₂ ≥ 0.
+∎
+#
+# ── Exercise 5: three terms ───────────────────────────────────────────────
+Claim (three terms). Let u: ℕ → ℝ. If uᵢ ≥ 1 for every i ∈ ℕ, then u₁ + u₂ + u₃ ≥ 3.
+Proof.
+  …
+∎
+#
+# ── Worked example 4: every vector in a set {u₁, …, uₙ} ──────────────────
+#   Claim. If uᵢ ≠ 0 for every i from 1 to n, then every v in {u₁, …, uₙ}
+#          is nonzero.
+#   Proof. Let v ∈ {u₁, …, uₙ}. Then v = uᵢ for some i between 1 and n.
+#          By assumption uᵢ ≠ 0, so v ≠ 0.  ∎
+Claim (all nonzero). Let n ∈ ℕ. Let u: ℕ → ℝ³. If uᵢ ≠ 0 for every i ∈ 1..n, then v ≠ 0 for every v ∈ {u₁, …, uₙ}.
+Proof.
+  Suppose uᵢ ≠ 0 for every i ∈ 1..n.  (H)
+  Let v ∈ {u₁, …, uₙ}.
+  There is i with i ∈ 1..n and uᵢ = v.  (I)     # what being in {u₁, …, uₙ} means
+  Then uᵢ ≠ 0, by (H).
+  So v ≠ 0, by (I).
+∎
+#
+# ── Exercise 6: the same chain with ≥ ─────────────────────────────────────
+# If uᵢ ≥ 1 for i from 1 to n, every v in {u₁, …, uₙ} is ≥ 0.
+Claim (all nonnegative). Let n ∈ ℕ. Let u: ℕ → ℝ. If uᵢ ≥ 1 for every i ∈ 1..n, then v ≥ 0 for every v ∈ {u₁, …, uₙ}.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @fix det [1, 2; 3, 4] = −2
+# @fix [1, 2; 3, 4] * [1, 0] = [1, 3]
+# @answer in_a_span_again
+#   Take a = 2 and b = 3.
+#   Then 2·[1, 1] + 3·[1, 2] = [5, 8].
+# @answer a_negative_coefficient
+#   Take a = −1 and b = 1.
+#   Then (−1)·[1, 1] + 1·[1, 2] = [0, 1].
+# @answer three_terms
+#   Suppose uᵢ ≥ 1 for every i ∈ ℕ.  (H)
+#   Then u₁ ≥ 1 and u₂ ≥ 1, by (H).
+#   Also u₃ ≥ 1, by (H).
+#   So u₁ + u₂ + u₃ ≥ 3.
+# @answer all_nonnegative
+#   Suppose uᵢ ≥ 1 for every i ∈ 1..n.  (H)
+#   Let v ∈ {u₁, …, uₙ}.
+#   There is i with i ∈ 1..n and uᵢ = v.  (I)
+#   Then uᵢ ≥ 1, by (H).
+#   So v ≥ 0, by (I).

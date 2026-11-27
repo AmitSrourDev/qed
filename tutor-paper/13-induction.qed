@@ -1,0 +1,90 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 13 · Sums and induction
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: sum induction
+#
+# THE IDEA: SUMS
+#   ∑ᵢ₌₀ⁿ i  means  0 + 1 + 2 + … + n.  The ∑ (sigma) says "add up", the bottom
+#   says where the index i starts, the top where it stops.
+#   Type it as   sum i in 0..n: i    and qed draws the sigma when you type the ':'.
+#   ∑ takes the product after it: write  ∑ᵢ₌₀ⁿ (2i + 1)  with brackets for a sum.
+#
+# THE IDEA: INDUCTION (dominoes)
+#   To prove a statement P(n) for EVERY natural number n:
+#       BASE  prove P(0).                     (the first domino falls)
+#       STEP  prove: if P(k), then P(k + 1).  (each domino knocks over the next)
+#   Then P holds for 0, so for 1, so for 2, … for all n.
+#   In the step you KNOW P(k): the induction hypothesis, labelled (IH).
+#
+#   On paper (Gauss's sum):
+#       Claim. For all n:  (0 + 1 + … + n)·2 = n(n + 1).
+#       Base.  n = 0:  0·2 = 0 = 0·1.
+#       Step.  Suppose (0 + … + k)·2 = k(k + 1).                       (IH)
+#              (0 + … + k + (k + 1))·2 = (0 + … + k)·2 + 2(k + 1)
+#                                      = k(k + 1) + 2(k + 1)            by (IH)
+#                                      = (k + 1)(k + 2).  ∎
+#
+# THE WORDS
+#   By induction on n.                    after  Let n ∈ ℕ.
+#   Base case (n = 0): <sentence>         prove it for 0 (lines may go below, indented)
+#   Induction step: Let k ∈ ℕ and suppose <P(k)>.  (IH)
+#     <indented lines>                    prove it for k + 1, using (IH)
+#   A sum up to k + 1 is the sum up to k plus the last term; "Then" knows that.
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ A statement for every n ∈ ℕ that builds on the previous n → induction.   │
+# │ Then the loop runs TWICE: once for the base, once for the step.          │
+# │ In the step: split off the last term, USE (IH), CLOSE — one chain.       │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example: Gauss's sum ──────────────────────────────────────────
+Claim (Gauss). For every n ∈ ℕ, (∑ i in 0..n: i)·2 = n(n + 1).
+Proof.
+  Let n ∈ ℕ.
+  By induction on n.
+  Base case (n = 0): (∑ i in 0..0: i)·2 = 0·(0 + 1).
+  Induction step: Let k ∈ ℕ and suppose (∑ i in 0..k: i)·2 = k(k + 1).  (IH)
+    Then (∑ i in 0..k+1: i)·2 = (∑ i in 0..k: i)·2 + 2(k + 1) = k(k + 1) + 2(k + 1) = (k + 1)(k + 2), by (IH).
+∎
+# The step's chain: split off the last term · USE (IH) · algebra.
+#
+# ── Exercise 1: the sum of the first odd numbers is a square ──────────────
+# 1 + 3 + 5 + … + (2n + 1) = (n + 1)². The last term of the sum up to k + 1 is
+# 2(k + 1) + 1.
+Claim (odd sum). For every n ∈ ℕ, ∑ i in 0..n: (2i + 1) = (n + 1)².
+Proof.
+  …
+∎
+#
+# ── Exercise 2: even numbers ──────────────────────────────────────────────
+Claim (even sum). For every n ∈ ℕ, ∑ i in 0..n: 2i = n(n + 1).
+Proof.
+  …
+∎
+#
+# ── Exercise 3: induction without a sum ───────────────────────────────────
+# Base: 2⁰ = 1 ≥ 0 + 1.  Step: 2^(k+1) = 2·2^k ≥ 2(k + 1) ≥ k + 2.
+Claim (powers of two). For every n ∈ ℕ, 2^n ≥ n + 1.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer odd_sum
+#   Let n ∈ ℕ.
+#   By induction on n.
+#   Base case (n = 0): ∑ i in 0..0: (2i + 1) = (0 + 1)².
+#   Induction step: Let k ∈ ℕ and suppose ∑ i in 0..k: (2i + 1) = (k + 1)².  (IH)
+#     Then ∑ i in 0..k+1: (2i + 1) = (k + 1)² + (2(k + 1) + 1) = (k + 2)², by (IH).
+# @answer even_sum
+#   Let n ∈ ℕ.
+#   By induction on n.
+#   Base case (n = 0): ∑ i in 0..0: 2i = 0·(0 + 1).
+#   Induction step: Let k ∈ ℕ and suppose ∑ i in 0..k: 2i = k(k + 1).  (IH)
+#     Then ∑ i in 0..k+1: 2i = k(k + 1) + 2(k + 1) = (k + 1)(k + 2), by (IH).
+# @answer powers_of_two
+#   Let n ∈ ℕ.
+#   By induction on n.
+#   Base case (n = 0): 2^0 ≥ 0 + 1.
+#   Induction step: Let k ∈ ℕ and suppose 2^k ≥ k + 1.  (IH)
+#     Then 2^(k + 1) = 2·2^k ≥ 2(k + 1) ≥ k + 2, by (IH).

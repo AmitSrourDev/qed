@@ -188,3 +188,15 @@ def test_paper_sentences_keep_their_words(tmp_path):
     for ch in "  Then, in particular, x in A and there is k with v1 = 2k":
         ui.buffer.insert_text(ch)
     assert ui.buffer.document.current_line == "  Then, in particular, x ∈ A and there is k with v₁ = 2k"
+
+
+def test_paper_tutor_opens_first_unfinished_chapter(tmp_path, monkeypatch):
+    from qed.tui import commands
+
+    monkeypatch.setattr(commands, "TUTOR_PAPER_HOME", tmp_path / "tutor-paper")
+    first = commands.tutor_chapter(paper=True)
+    assert first.parent.name == "tutor-paper" and first.name.startswith("00")  # a new learner starts at 0
+    commands.mark_done(first)
+    assert commands.tutor_chapter(paper=True).name.startswith("01")  # then the first unfinished one
+    assert commands.tutor_chapter(7, paper=True).name.startswith("07")
+    assert commands.is_tutor(first)

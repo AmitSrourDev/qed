@@ -133,7 +133,7 @@ class Viewer:
             self.close()
             if self.ui.modified:
                 self.ui.save()
-            open_file(self.ui, match[0] if match and folder != helppages.TUTOR
-                      else tutor_chapter(int(target.split(":")[1])))
+            open_file(self.ui, match[0] if match and not helppages.is_source(folder)
+                      else tutor_chapter(int(target.split(":")[1]), paper=folder.name == "tutor-paper"))
             return
         self.show(target)

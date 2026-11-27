@@ -1,0 +1,149 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 12 · Sets and functions
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Set sub cap cup injective definition
+#
+# THE IDEA
+#   A SET is a collection of things, its MEMBERS. x ∈ A means x is a member of A.
+#   Every set word is defined by the logic you already know:
+#
+#       A ⊆ B      for every x ∈ A: x ∈ B          every member of A is in B
+#       x ∈ A ∩ B  x ∈ A and x ∈ B                 in both
+#       x ∈ A ∪ B  x ∈ A or x ∈ B                  in at least one
+#       A = B      A ⊆ B and B ⊆ A                 same members
+#       {n ∈ ℤ | n > 2}                            the integers n with n > 2
+#
+#   So set proofs need no new sentences. ⊆ is a "for every": Let x ∈ A.
+#
+#   A FUNCTION f is INJECTIVE when different inputs give different outputs:
+#       for all a, b: f(a) = f(b) ⇒ a = b
+#
+# THE WORDS (say it → what you see)
+#   Let A, B be sets.               givens of a claim: sets (of anything)
+#   A subset B · A cap B · A union B     A ⊆ B · A ∩ B · A ∪ B
+#   x in A · x not in A             x ∈ A · x ∉ A
+#   f is injective                  the definition above
+#   …, by definition of f.          a reason: f's definition, written out
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → OPEN → USE → CLOSE.                                               │
+# │ goals:  A ⊆ B → Let x ∈ A. … Then x ∈ B.                                  │
+# │         A = B → First, A ⊆ B. (block) Next, B ⊆ A. (block)                │
+# │         f injective → Let a, b ∈ ℝ with f(a) = f(b). … Then a = b.        │
+# │ known:  x ∈ A ∩ B → Then x ∈ A (and x ∈ B) · x ∈ A ∪ B → Case …           │
+# │         x ∈ {n | …} → Then <its property>.                                │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: A ∩ B ⊆ A ──────────────────────────────────────────
+Claim (intersection left). Let A, B be sets. Then A ∩ B ⊆ A.
+Proof.
+  Let x ∈ A ∩ B.        # READ ⊆ · OPEN: an arbitrary member of A ∩ B
+  Then x ∈ A.           # USE: in both, so in A · CLOSE
+∎
+#
+# ── Exercise 1: the other half ────────────────────────────────────────────
+Claim (intersection right). Let A, B be sets. Then A ∩ B ⊆ B.
+Proof.
+  …
+∎
+#
+# ── Worked example 2: A ⊆ A ∪ B ──────────────────────────────────────────
+Claim (in the union). Let A, B be sets. Then A ⊆ A ∪ B.
+Proof.
+  Let x ∈ A.
+  Then x ∈ A ∪ B.       # in A, so in at least one of A, B
+∎
+#
+# ── Exercise 2: B ⊆ A ∪ B ─────────────────────────────────────────────────
+Claim (in the union again). Let A, B be sets. Then B ⊆ A ∪ B.
+Proof.
+  …
+∎
+#
+# ── Worked example 3: sets described by a property ───────────────────────
+Claim (bigger set). {n ∈ ℤ | n > 2} ⊆ {n ∈ ℤ | n > 0}.
+Proof.
+  Let x ∈ {n ∈ ℤ | n > 2}.
+  Then x > 2.                     # what membership says
+  So x > 0.
+  Hence x ∈ {n ∈ ℤ | n > 0}.
+∎
+#
+# ── Exercise 3: same shape ────────────────────────────────────────────────
+Claim (bigger set again). {x ∈ ℝ | x > 5} ⊆ {x ∈ ℝ | x > 1}.
+Proof.
+  …
+∎
+#
+# ── Worked example 4: two sets are equal ─────────────────────────────────
+# Same members: each set is inside the other. Two blocks, one per direction.
+Claim (intersection swap). Let A, B be sets. Then A ∩ B = B ∩ A.
+Proof.
+  First, A ∩ B ⊆ B ∩ A.
+    Let x ∈ A ∩ B.
+    Then x ∈ B ∩ A.
+  Next, B ∩ A ⊆ A ∩ B.
+    Let x ∈ B ∩ A.
+    Then x ∈ A ∩ B.
+∎
+#
+# ── Exercise 4: ∪ in either order ─────────────────────────────────────────
+Claim (union swap). Let A, B be sets. Then A ∪ B = B ∪ A.
+Proof.
+  …
+∎
+#
+# ── Exercise 4b: a chain of inclusions ────────────────────────────────────
+# A chain says every link: two blocks, one per ⊆.
+Claim (sandwich). Let A, B be sets. Then A ∩ B ⊆ A ⊆ A ∪ B.
+Proof.
+  …
+∎
+#
+# ── Worked example 5: an injective function ──────────────────────────────
+#   On paper: Suppose f(a) = f(b), i.e. 2a + 3 = 2b + 3. Then a = b.  ∎
+define f(x) = 2x + 3
+Claim (f is injective). f is injective.
+Proof.
+  Let a, b ∈ ℝ with f(a) = f(b).  (H)      # READ injective = a hidden "for all a, b"
+  Then 2a + 3 = 2b + 3, by definition of f.
+  So a = b.
+∎
+#
+# ── Exercise 5: another injective function ────────────────────────────────
+define g(x) = 5x − 1
+Claim (g is injective). g is injective.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer intersection_right
+#   Let x ∈ A ∩ B.
+#   Then x ∈ B.
+# @answer in_the_union_again
+#   Let x ∈ B.
+#   Then x ∈ A ∪ B.
+# @answer bigger_set_again
+#   Let y ∈ {x ∈ ℝ | x > 5}.
+#   Then y > 5.
+#   So y > 1.
+#   Hence y ∈ {x ∈ ℝ | x > 1}.
+# @answer union_swap
+#   First, A ∪ B ⊆ B ∪ A.
+#     Let x ∈ A ∪ B.
+#     Then x ∈ B ∪ A.
+#   Next, B ∪ A ⊆ A ∪ B.
+#     Let x ∈ B ∪ A.
+#     Then x ∈ A ∪ B.
+# @answer sandwich
+#   First, A ∩ B ⊆ A.
+#     Let x ∈ A ∩ B.
+#     Then x ∈ A.
+#   Next, A ⊆ A ∪ B.
+#     Let x ∈ A.
+#     Then x ∈ A ∪ B.
+# @answer g_is_injective
+#   Let a, b ∈ ℝ with g(a) = g(b).  (H)
+#   Then 5a − 1 = 5b − 1, by definition of g.
+#   So a = b.

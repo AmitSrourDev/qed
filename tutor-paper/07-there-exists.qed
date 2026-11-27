@@ -1,0 +1,98 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 7 · There exists
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: some Take
+#
+# THE IDEA
+#   "There is a natural number n with n·n = 49."  To prove that something
+#   EXISTS, show one: n = 7 works, because 7·7 = 49. The value you show is
+#   called a WITNESS. One good witness is a complete proof.
+#
+#   ∀ and ∃ are opposites in who chooses:
+#       for every x …    the opponent chooses x; you must handle any choice
+#       there is an x …  YOU choose x; choose well
+#
+#   On paper:
+#       Claim.  There is n ∈ ℕ with n·n = 49.
+#       Proof.  Take n = 7. Then 7·7 = 49.  ∎
+#
+# THE WORDS
+#   there is n in N such that …   /   there exists …     ∃ n ∈ ℕ such that …
+#                                 (in a claim, "there is" turns into ∃ as you type;
+#                                  "with" and ":" work instead of "such that")
+#   Take n = 7.                   the goal is "there is n …": choose n = 7.
+#                                 From then on n means 7, and what's left is
+#                                 the statement about 7.
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ toolbox:   ∀ → Let …     ⇒ → Suppose …     ∃ → Take … = … .              │
+# │ ∀ ∃ together: Let the opponent's value come first, then Take yours —     │
+# │ your choice may depend on theirs.                                        │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1 (solution shown) ────────────────────────────────────
+Claim (forty nine). ∃ n ∈ ℕ such that n·n = 49.
+Proof.
+  Take n = 7.            # READ ∃ · OPEN: choose the witness
+  Then 7·7 = 49.         # CLOSE: what's left is a calculation
+∎
+#
+# ── Exercise 1: change the numbers only ───────────────────────────────────
+Claim (find n). ∃ n ∈ ℕ such that n + 5 = 12.
+Proof.
+  …
+∎
+#
+# ── Exercise 2: the witness can be a fraction ─────────────────────────────
+Claim (half). ∃ x ∈ ℝ such that 2x = 7.
+Proof.
+  …
+∎
+#
+# ── Worked example 2: ∀ then ∃ — the answer may depend on the opponent ───
+# Whatever integer n the opponent names, n + 1 is bigger. Your witness uses n.
+Claim (no largest integer). For every n ∈ ℤ there is m ∈ ℤ such that m > n.
+Proof.
+  Let n ∈ ℤ.             # READ ∀ · OPEN: the opponent's n
+  Take m = n + 1.        # READ ∃ · OPEN: your m, built from their n
+  Then n + 1 > n.        # CLOSE
+∎
+#
+# ── Exercise 3: same shape, a different answer ────────────────────────────
+Claim (opposite). For every n ∈ ℤ there is m ∈ ℤ such that m + n = 0.
+Proof.
+  …
+∎
+#
+# ── Exercise 4: same shape again ──────────────────────────────────────────
+Claim (bigger). For every x ∈ ℝ there is y ∈ ℝ such that y > 2x.
+Proof.
+  …
+∎
+#
+# ── Exercise 5: who chooses? ──────────────────────────────────────────────
+# This proof chooses x — but the claim says "for every x": the opponent
+# chooses. Read the ✘, then replace the first sentence with  Let x ∈ ℝ.
+Claim (who chooses). ∀ x ∈ ℝ: x + 1 > x.
+Proof.
+  # ✎ fix this sentence:
+  Take x = 0.
+  Then x + 1 > x.
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer find_n
+#   Take n = 7.
+#   Then 7 + 5 = 12.
+# @answer half
+#   Take x = 7/2.
+#   Then 2·(7/2) = 7.
+# @answer opposite
+#   Let n ∈ ℤ.
+#   Take m = −n.
+#   Then −n + n = 0.
+# @answer bigger
+#   Let x ∈ ℝ.
+#   Take y = 2x + 1.
+#   Then 2x + 1 > 2x.
+# @fix Let x ∈ ℝ.

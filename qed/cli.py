@@ -158,7 +158,7 @@ def cmd_tutor(args: argparse.Namespace) -> int:
     from .tui.app import run
     from .tui.commands import tutor_chapter
 
-    return run(tutor_chapter(args.chapter, reset=args.reset))
+    return run(tutor_chapter(args.chapter, reset=args.reset, paper=args.paper))
 
 
 def cmd_config(args: argparse.Namespace) -> int:
@@ -237,6 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     tu = sub.add_parser("tutor", help="interactive lessons (like vimtutor)")
     tu.add_argument("chapter", nargs="?", type=int, help="chapter number (default: first unfinished)")
     tu.add_argument("--reset", action="store_true", help="start the lessons over")
+    tu.add_argument("--paper", action="store_true", help="the lessons with proofs written as on paper")
     tu.set_defaults(fn=cmd_tutor)
     sg = sub.add_parser("suggest", help="the goal at a line, and what Lean suggests (like ? and Space s)")
     sg.add_argument("file")

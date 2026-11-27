@@ -1,11 +1,15 @@
 """Check the tutor the way a student would finish it.
 
-For each chapter in tutor/:
+For each chapter in tutor/ (or tutor-paper/ with --paper):
   1. as shipped: worked examples are ∎, exercises are unfinished (⚠ todo or a false line), nothing ✘
   2. with the answer key applied (`# @answer NAME` blocks and `# @fix` lines): everything ✔ / ∎
   3. it only uses words taught in this chapter or earlier (`# @teaches:` lines)
 
-usage: python scripts/check_tutor.py [chapter-number ...]
+In the paper tutor an exercise is a claim with … gaps; its `# @answer NAME` block (NAME is the
+name in `Claim (NAME).`, as qed spells it) replaces the gaps. Sentence kinds count as words:
+Let, Suppose, Take, Then, There-is, … (see PAPER_WORDS).
+
+usage: python scripts/check_tutor.py [--paper] [chapter-number ...]
 """
 
 from __future__ import annotations
@@ -23,6 +27,14 @@ from qed.lang.lexer import tokenize  # noqa: E402
 from qed.lang.parser import parse_document, strip_comment  # noqa: E402
 
 TUTOR = ROOT / "tutor"
+TUTOR_PAPER = ROOT / "tutor-paper"
+# sentence kinds of a paper proof → the word a chapter must teach first
+PAPER_WORDS = {"let": "Let", "suppose": "Suppose", "contra": "Suppose-for-contradiction", "take": "Take",
+               "obtain": "There-is", "fact": "Then", "block": "First", "case": "Case", "otherwise": "Case",
+               "induction": "induction", "base": "induction", "step": "induction", "contradiction": "Contradiction",
+               "done": "Done", "show": "show", "suffices": "suffices", "that_is": "That-is", "gap": "…"}
+PARAM_WORDS = {"space": "VectorSpace", "group": "Group", "subgroup": "Subgroup", "subspace": "Subspace",
+               "linmap": "Lin", "sets": "Set", "var": "Let", "hyp": "Suppose"}
 # words whose first use must be taught (proof verbs are checked separately, from the parse)
 WATCHED = {"all", "some", "in", "and", "or", "not", "=>", "<=>", "==", "!=", "<", "<=", ">", ">=",
            "even", "odd", "dvd", "sub", "cap", "cup", "sum", "injective", "mod", "gcd", "!", "^",
@@ -94,16 +106,44 @@ def solve(ch: Chapter) -> str:
         if isinstance(item, A.Claim) and any(s.verb == "todo" for s in item.steps):
             if item.name not in ch.answers:
                 raise SystemExit(f"{ch.path.name}: claim {item.name} has a todo but no @answer")
-    out, claim_name = [], None
-    for line in text.splitlines():
+    gaps = paper_gaps(text)
+    for name in set(gaps.values()):
+        if name not in ch.answers:
+            raise SystemExit(f"{ch.path.name}: paper claim {name} has a … gap but no @answer")
+    out, claim_name, filled = [], None, set()
+    for row, line in enumerate(text.splitlines()):
         m = re.match(r"claim\s+(\w+)\s*:", line)
         if m:
             claim_name = m.group(1)
         if line.strip() == "todo" and claim_name in ch.answers:
             out += ch.answers[claim_name]
             continue
+        if row in gaps:  # a … gap: the answer goes in place of the first one
+            name = gaps[row]
+            if name not in filled:
+                out += ch.answers[name]
+                filled.add(name)
+            continue
         out.append(line)
     return "\n".join(out) + "\n"
+
+
+def paper_gaps(text: str) -> dict[int, str]:
+    """Line of each … gap (and `Take x = …`) in a paper claim → the claim's name."""
+    out: dict[int, str] = {}
+
+    def walk(sentences, name):
+        for s in sentences:
+            if s.kind == "gap":
+                out[s.lineno] = name
+            walk(s.children, name)
+            if s.then is not None:
+                walk([s.then], name)
+
+    for item in parse_document(text):
+        if isinstance(item, A.PaperClaim):
+            walk(item.sentences, item.name)
+    return out
 
 
 def words_used(text: str) -> tuple[set[str], set[str]]:
@@ -119,15 +159,52 @@ def words_used(text: str) -> tuple[set[str], set[str]]:
                     verbs.update(by.verb for _, _, by in s.args["links"] if by)
         if isinstance(item, A.Let):
             words.add("let")
+        if isinstance(item, A.Define):
+            words.add("define")
+        if isinstance(item, A.PaperClaim):
+            words.add("Claim")
+            for prm in item.params:
+                words.add(PARAM_WORDS[prm.kind] if not (prm.kind == "group" and prm.field == "comm") else "CommGroup")
+                if prm.label:
+                    words.add("label")
+            words.update(paper_words(item.sentences))
     for line in text.splitlines():
         code = strip_comment(line)
         if not code.strip() or code.lstrip().startswith("lean:"):
             continue
+        code = re.sub(r"(?<!\.)\.(?=\s|$)", " ", code)  # sentences' full stops (not 0..n)
+        code = re.sub(r"^(\s*(?:Claim|Theorem|Lemma|Proposition|Corollary|Exercise|Example))\s*\([^)]*\)", r"\1",
+                      code)  # a claim's name is prose
         try:
             words.update(t.text for t in tokenize(code) if t.text in WATCHED)
         except Exception:
             pass
     return verbs, words
+
+
+def paper_words(sentences) -> set[str]:
+    out: set[str] = set()
+    for s in sentences:
+        if s.kind in PAPER_WORDS:
+            out.add(PAPER_WORDS[s.kind])
+        if s.label:
+            out.add("label")
+        r = s.reason
+        if r is not None:
+            if r.refs:
+                out.add("by")
+            if any(b for _, b in r.refs):
+                out.add("with")
+            if r.since:
+                out.add("since")
+            if r.terms:
+                out.add("fact")
+            if r.definitions:
+                out.add("definition")
+        out |= paper_words(s.children)
+        if s.then is not None:
+            out |= paper_words([s.then])
+    return out
 
 
 def check(chapters: list[Chapter], only: set[int] | None = None) -> int:
@@ -146,7 +223,18 @@ def check(chapters: list[Chapter], only: set[int] | None = None) -> int:
         lines = ch.text.splitlines()
         heads = set(exercise_lines(ch.text))
         exercise_rows = set(heads)
+        gap_claims = set(paper_gaps(ch.text).values())
         for item in parse_document(ch.text):
+            if isinstance(item, A.PaperClaim):
+                end = item.end_line if item.end_line is not None else item.lineno
+                block = set(range(item.lineno, end + 1))
+                if block & heads:
+                    exercise_rows |= block
+                    continue
+                r = rep.results.get(item.lineno)
+                if item.name not in gap_claims and (not r or r.status != "done"):
+                    problems.append(f"line {item.lineno + 1}: worked example not ∎ ({r.inline if r else 'no result'})")
+                continue
             if not isinstance(item, A.Claim):
                 continue
             block = {item.lineno, item.qed_line} | {ln for s in item.steps for ln in s.lines}
@@ -187,6 +275,8 @@ def check(chapters: list[Chapter], only: set[int] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    chs = [load(p) for p in sorted(TUTOR.glob("*.qed"))]
-    only = {int(a) for a in sys.argv[1:]} or None
+    args = sys.argv[1:]
+    folder = TUTOR_PAPER if "--paper" in args else TUTOR
+    chs = [load(p) for p in sorted(folder.glob("*.qed"))]
+    only = {int(a) for a in args if a.isdigit()} or None
     sys.exit(1 if check(chs, only) else 0)

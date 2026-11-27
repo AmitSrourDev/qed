@@ -1,0 +1,113 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 14 · Boss level
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Done show
+#
+# You now know every sentence. Real proofs are chains of them, and the loop
+# handles any length: READ the main symbol, OPEN, USE what you know, CLOSE,
+# repeat. The challenges below come with fewer hints. Before typing, say the
+# proof out loud the way you would write it on paper — then write that.
+#
+# TWO LAST WORDS
+#   We must show P.   restate what's left in your own words. Lean checks it
+#                     matches. Useful in long proofs: it tells the reader
+#                     where you are. (We show P. · It remains to show P.)
+#   Done.             what's left follows from the lines above.
+#
+# AND ONE KEY
+#   Space o           on a claim with an empty proof: qed writes the OUTLINE —
+#                     the Let / Suppose / There is … lines the claim asks for,
+#                     with … where your mathematics goes. Try it on a boss.
+#
+# ┌─ THE WHOLE TOOLBOX ──────────────────────────────────────────────────────┐
+# │ READ the main symbol of what's left, then OPEN:                          │
+# │   ∀ x         Let x ∈ … .           ∃ x          Take x = … . (YOU choose)│
+# │   P ⇒ Q       Suppose P.  (H)       ¬P           Suppose P. … Contradiction.│
+# │   P and Q     both parts            P or Q       the side that holds      │
+# │   P ⇔ Q       First, ⇒ … Next, ⇐ …  ⊆            Let x ∈ A. … x ∈ B.       │
+# │   A = B sets  First, ⊆ … Next, ⊇ …  every n ∈ ℕ  By induction on n.       │
+# │   even/odd/∣  Take k = … . (a hidden ∃)                                   │
+# │ USE what you know:                                                        │
+# │   a = b       substitute, by (H)    P and Q      use either part          │
+# │   P or Q      Case P: … Case Q: …   ∃ / even     There is k with …, by (H) │
+# │   {x | …}     Then <its property>.  definitions  …, by definition of f    │
+# │ CLOSE:  Then <what's left>. — a chain · …, since … · …, by a fact · Done. │
+# │ Stuck? ? and Space s.   Not sure the claim is true? Try numbers first.     │
+# │ Prove by contradiction:  Suppose, for contradiction, <the opposite>.      │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example: a perfect square is never negative ───────────────────
+Claim (square trick). For every x ∈ ℝ, x² − 2x + 1 ≥ 0.
+Proof.
+  Let x ∈ ℝ.
+  We must show x² − 2x + 1 ≥ 0.
+  Then x² − 2x + 1 = (x − 1)² ≥ 0.
+∎
+#
+# ── Boss 1: divisibility is transitive ────────────────────────────────────
+# a ∣ b and b ∣ c: b = a·d, c = b·e, so c = a·(d·e).
+Claim (divides transitive). For all a, b, c ∈ ℤ, if a ∣ b then if b ∣ c then a ∣ c.
+Proof.
+  …
+∎
+#
+# ── Boss 2: an even number beyond any n ───────────────────────────────────
+# Choose m = 2n + 2. Then show both parts; the second hides another ∃.
+Claim (even beyond). For every n ∈ ℕ there is m ∈ ℕ such that m > n and m is even.
+Proof.
+  …
+∎
+#
+# ── Boss 3: a subset intersection ─────────────────────────────────────────
+# If A ⊆ B then A ∩ B = A: two inclusions.
+Claim (intersection of a subset). Let A, B be sets. If A ⊆ B, then A ∩ B = A.
+Proof.
+  …
+∎
+#
+# ── Boss 4: a sum of squares ──────────────────────────────────────────────
+# a² + b² − 2(a + b) + 2 = (a − 1)² + (b − 1)².
+Claim (squares bound). For all a, b ∈ ℝ, a² + b² ≥ 2(a + b) − 2.
+Proof.
+  …
+∎
+#
+# ── Boss 5: every integer is even or odd ──────────────────────────────────
+# Space s finds the library fact. (Or: K on Int.even_or_odd.)
+Claim (even or odd). For every n ∈ ℤ, n is even or n is odd.
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer divides_transitive
+#   Let a, b, c ∈ ℤ.
+#   Suppose a ∣ b.  (H1)
+#   Suppose b ∣ c.  (H2)
+#   There is d ∈ ℤ with b = a·d, by (H1).  (D)
+#   There is e ∈ ℤ with c = b·e, by (H2).  (E)
+#   Take m = d·e.
+#   Then c = b·e = (a·d)·e = a·(d·e), by (D) and (E).
+# @answer even_beyond
+#   Let n ∈ ℕ.
+#   Take m = 2n + 2.
+#   First, 2n + 2 > n.
+#   Next, 2n + 2 is even.
+#     Take k = n + 1.
+#     Then 2n + 2 = 2(n + 1).
+# @answer intersection_of_a_subset
+#   Suppose A ⊆ B.  (H)
+#   First, A ∩ B ⊆ A.
+#     Let x ∈ A ∩ B.
+#     Then x ∈ A.
+#   Next, A ⊆ A ∩ B.
+#     Let x ∈ A.
+#     Then x ∈ B, by (H).
+#     So x ∈ A ∩ B.
+# @answer squares_bound
+#   Let a, b ∈ ℝ.
+#   Then a² + b² − (2(a + b) − 2) = (a − 1)² + (b − 1)² ≥ 0.
+#   So a² + b² ≥ 2(a + b) − 2.
+# @answer even_or_odd
+#   Let n ∈ ℤ.
+#   Then n is even or n is odd, by Int.even_or_odd(n).

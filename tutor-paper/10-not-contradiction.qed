@@ -1,0 +1,120 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 10 · Not, and proof by contradiction
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Contradiction Suppose-for-contradiction
+#
+# THE IDEA
+#   "not P" (¬P) says P is impossible. So to PROVE ¬P:
+#       suppose P, and show that this leads to something absurd.
+#   "Something absurd" means two things you know clash: x > 0 and x < 0.
+#   Then what's left to show is False, and  Contradiction.  closes it.
+#
+#   PROOF BY CONTRADICTION works for any goal Q:
+#       suppose Q is false, and reach a contradiction. Then Q must be true.
+#
+#   On paper:
+#       Claim.  If x > 0 then x is not negative.
+#       Proof.  Suppose x > 0, and suppose x < 0.
+#               Then 0 < x < 0, which is impossible.  ∎
+#
+# THE WORDS
+#   not P                          shows as ¬P. To prove it:  Suppose P.  …
+#   Contradiction.                 two lines you know clash: finishes the goal
+#                                  (This contradicts (H).  names one of them)
+#   Suppose, for contradiction, P. P is the opposite of what's left to show;
+#                                  now reach a contradiction
+#   Suppose there is n ∈ ℕ with P. the goal is "there is no n with P"
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → OPEN → USE → CLOSE.                                               │
+# │ goals:  ∀ Let · ⇒ Suppose · ∃ Take · ∧ both · ∨ one side · ⇔ two blocks  │
+# │         ¬P → Suppose P. … Contradiction.                                  │
+# │         stuck? → Suppose, for contradiction, <the opposite>.              │
+# │ known:  substitute · and → either · or → Case · ∃ → There is …           │
+# │ The goal False means: find two lines that clash, then  Contradiction.    │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: proving a 'not' ────────────────────────────────────
+Claim (not negative). For every x ∈ ℝ, if x > 0 then not (x < 0).
+Proof.
+  Let x ∈ ℝ.
+  Suppose x > 0.  (H)
+  Suppose x < 0.  (H2)          # READ ¬ · OPEN: suppose the thing that's "not"
+  Contradiction.                # (H) and (H2) clash
+∎
+#
+# ── Exercise 1: same sentences ────────────────────────────────────────────
+Claim (not small). For every x ∈ ℝ, if x > 3 then not (x < 1).
+Proof.
+  …
+∎
+#
+# ── Exercise 2: a number is never less than itself ────────────────────────
+Claim (not less than itself). For every n ∈ ℤ, not (n < n).
+Proof.
+  …
+∎
+#
+# ── Worked example 2: proof by contradiction ─────────────────────────────
+# To show x ≤ 0: suppose not, so x > 0. Then x + x > 0, but x + x = 0.
+Claim (at most zero). For every x ∈ ℝ, if x + x = 0 then x ≤ 0.
+Proof.
+  Let x ∈ ℝ.
+  Suppose x + x = 0.  (H)
+  Suppose, for contradiction, x > 0.  (*)
+  Then x + x > 0, by (*).
+  This contradicts (H).
+∎
+#
+# ── Exercise 3: by contradiction ──────────────────────────────────────────
+Claim (at most one). For every x ∈ ℝ, if 3x = 3 then x ≤ 1.
+Proof.
+  …
+∎
+#
+# ── Worked example 3: "there is no …" ────────────────────────────────────
+# Suppose there were one. A natural number n has n + 1 ≥ 1, so n + 1 = 0 clashes.
+Claim (no minus one). There is no n ∈ ℕ with n + 1 = 0.
+Proof.
+  Suppose there is n ∈ ℕ with n + 1 = 0.  (H)
+  Contradiction.
+∎
+#
+# ── Exercise 4: there is no natural number with 2n + 1 = 0 ────────────────
+Claim (no odd zero). There is no n ∈ ℕ with 2n + 1 = 0.
+Proof.
+  …
+∎
+#
+# ── Exercise 5: a short chain ─────────────────────────────────────────────
+# Suppose x + 1 ≤ 1. Then x ≤ 0, which clashes with x > 0.
+Claim (not at most one). For every x ∈ ℝ, if x > 0 then not (x + 1 ≤ 1).
+Proof.
+  …
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer not_small
+#   Let x ∈ ℝ.
+#   Suppose x > 3.  (H)
+#   Suppose x < 1.  (H2)
+#   Contradiction.
+# @answer not_less_than_itself
+#   Let n ∈ ℤ.
+#   Suppose n < n.  (H)
+#   Contradiction.
+# @answer at_most_one
+#   Let x ∈ ℝ.
+#   Suppose 3x = 3.  (H)
+#   Suppose, for contradiction, x > 1.  (*)
+#   Then 3x > 3, by (*).
+#   This contradicts (H).
+# @answer no_odd_zero
+#   Suppose there is n ∈ ℕ with 2n + 1 = 0.  (H)
+#   Contradiction.
+# @answer not_at_most_one
+#   Let x ∈ ℝ.
+#   Suppose x > 0.  (H)
+#   Suppose x + 1 ≤ 1.  (H2)
+#   Then x ≤ 0, by (H2).
+#   Contradiction.

@@ -488,6 +488,13 @@ class Translator:
             if base == "I" and idx.isdigit():  # I₃: the 3×3 identity matrix
                 ty = self._default_ty or "ℚ"
                 return T(f"(1 : Matrix (Fin {idx}) (Fin {idx}) {ty})", ATOM, Kind("mat", ty, (int(idx), int(idx))))
+        if n not in TYPES and n not in self.defs and len(n) > 1 and n.isalpha() and n.isascii() \
+                and all(c in env for c in n):  # 2ab: a, b are variables, so ab is a·b, as on paper
+            prod: A.Expr = A.Name(n[0])
+            for c in n[1:]:
+                prod = A.BinOp("*", prod, A.Name(c))
+            t = self._t(prod, env)
+            return T(f"({t.text})", ATOM, t.kind)
         if n in TYPES:
             return T(TYPES[n], ATOM, Kind("type", TYPES[n]))
         if n in CONSTANTS:
@@ -519,6 +526,10 @@ class Translator:
         return T(joined, 35, PROP)
 
     def _binop(self, e: A.BinOp, env: dict) -> T:
+        if e.op in ("in", "notin") and isinstance(e.right, A.Range):  # i ∈ 1..n
+            l, lo, hi = self._t(e.left, env), self._t(e.right.lo, env), self._t(e.right.hi, env)
+            fn = "Set.Icc" if e.right.inclusive else "Set.Ico"
+            return T(f"{paren(l, 51)} {OPS[e.op][0]} {fn} {paren(lo, ATOM)} {paren(hi, ATOM)}", 50, PROP)
         l, r = self._t(e.left, env), self._t(e.right, env)
         op = e.op
         if op in CUSTOM_OPS:  # a ⊕ b: your own operation
@@ -590,6 +601,11 @@ class Translator:
         if f == "Lin" and len(args) == 2:
             v, w = self._t(args[0], env), self._t(args[1], env)
             return T(f"{v.text} →ₗ[{v.kind.ty or 'ℝ'}] {w.text}", 25, Kind("type"))
+        if f in env and env[f].sort == "num" and len(args) == 1:  # a(u + v): a number times a bracket
+            return self._binop(A.BinOp("*", A.Name(f), args[0]), env)
+        if f not in env and f not in self.defs and len(f) > 1 and f.isalpha() and f[-1] in env \
+                and env[f[-1]].sort in ("linmap", "fun") and all(c in env for c in f[:-1]):
+            return self._t(A.BinOp("*", A.Name(f[:-1]), A.Call(f[-1], args)), env)  # aT(u) is a·T(u)
         if f in env and env[f].sort in ("linmap", "fun"):  # T(v): apply a linear map / function
             k = env[f]
             ts = [self._t(x, env) for x in args]

@@ -291,6 +291,9 @@ class ExprParser:
                 continue
             if op in CHAINABLE:
                 right = self.expr(bp)
+                if op in ("in", "notin") and (self.at("..") or self.at("..<")):  # i ∈ 1..n
+                    inclusive = self.next().text == ".."
+                    right = A.Range(right, self.expr(INFIX["+"]), inclusive)
                 if chain is not None and INFIX.get(chain.ops[-1], 0) == bp:
                     chain.terms.append(right)
                     chain.ops.append(op)
@@ -383,7 +386,7 @@ class ExprParser:
         if t.text in ("all", "some"):
             return self.binder(t.text)
         if t.text == "if":  # if P then Q
-            cond = self.expr(0)
+            cond = self.postfix_binder(self.expr(0))
             if self.at(","):
                 self.next()
             self.expect("then")

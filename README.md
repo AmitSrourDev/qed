@@ -39,7 +39,7 @@ like `by (H)` or `since |x| ≥ 0`. Type what you'd say (`for all n in Z, if n i
 and it appears in symbols. `Space o` writes the outline of a claim (givens and what to
 show); `Space =` lines the reasons up in a column. Lean checks every sentence and the
 whole proof. The full language: [docs/proof-language.md](docs/proof-language.md);
-examples: `examples/09-paper-proofs.qed`.
+examples: `examples/09-paper-proofs.qed`; lessons: `qed tutor --paper`.
 
 ## Quick start
 
@@ -53,6 +53,7 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 # 3. go
 .venv/bin/qed tutor            # 18 chapters: from 1 + 1 to groups and linear algebra, no proof experience needed
+.venv/bin/qed tutor --paper    # the same 18 chapters, with proofs written as on paper
 .venv/bin/qed myproofs.qed     # the editor
 .venv/bin/qed check examples/03-numbers.qed --goals
 .venv/bin/qed translate examples/03-numbers.qed   # see the Lean underneath
@@ -211,6 +212,15 @@ the sentence you'd write on paper), then exercises that change one small thing a
 Answers sit at the bottom of each chapter. When nothing is left to fix, qed says so;
 `:next` opens the next chapter. `scripts/check_tutor.py` verifies every worked example and
 every answer with Lean.
+
+**`qed tutor --paper`** is the same eighteen chapters with proofs written as on paper. The
+loop reads READ → OPEN (the sentence the main symbol asks for: Let, Suppose, Take, …) →
+USE what you know (There is …, by (H)) → CLOSE (Then <what's left>.). Chapter by chapter it
+teaches `Claim.`/`Proof.`/`∎`, `Let`, `Then`, `…` (4) · `Suppose`, labels, `by (H)` (5) ·
+chains, `since`, `First,` blocks (6) · `Take` (7) · cases (8) · `There is`, `That is` (9) ·
+`Contradiction` (10) · library facts by name (11) · `by induction` (13) · `We must show`,
+`Done`, `Space o` (14). Answers fill the `…` gaps; `scripts/check_tutor.py --paper` checks
+it all, including the teaching order.
 
 ## Editor keys
 

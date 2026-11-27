@@ -85,7 +85,7 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
         except QedSyntaxError:
             return None
         return r
-    parts = [p.strip() for p in re.split(r",\s*|\s+and\s+", _protect_with(tail)) if p.strip()]
+    parts = [p.strip() for p in _split_top(_protect_with(tail)) if p.strip()]
     for part in parts:
         part = part.replace("\x00", ", ")
         m = _LABEL_REF.match(part)
@@ -125,6 +125,27 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
             continue
         return None
     return r
+
+
+def _split_top(text: str) -> list[str]:
+    """Split a reason at commas and `and`, but not inside brackets: mul_comm(a, b)."""
+    parts, depth, buf, i = [], 0, "", 0
+    while i < len(text):
+        ch = text[i]
+        depth += ch in "([{"
+        depth -= ch in ")]}"
+        if depth == 0 and ch == ",":
+            parts.append(buf)
+            buf, i = "", i + 1
+            continue
+        m = re.match(r"\s+and\s+", text[i:])
+        if depth == 0 and m:
+            parts.append(buf)
+            buf, i = "", i + m.end()
+            continue
+        buf += ch
+        i += 1
+    return parts + [buf]
 
 
 def _protect_with(tail: str) -> str:
@@ -223,7 +244,7 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
         return s
     head = _strip_period(body)
     without, label = split_label(head)
-    if label and not re.search(r"(?:^|\s)(?:by|since|because)$", without):  # `by (*)` is a reason, not a label
+    if label and not re.search(r"(?:^|\s)(?:by|since|because|and)$|,$", without):  # `by (*)`, `(1) and (2)`: reasons
         head, s.label = without, label
     head, s.reason = split_reason(head)
     head = _strip_period(head)
@@ -277,6 +298,12 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
         m = re.match(r"^([A-Za-z_Α-Ωα-ω][\w']*)\s*(?::=|==|=)\s*(.+)$", r)
         if m and m.group(2).strip().rstrip(". ") in ("…", "...", ""):  # Take m = … : a choice still to make
             s.kind, s.args["choose"] = "gap", canonical_name(m.group(1))
+            return s
+        many = re.split(r"\s*,\s*(?=[A-Za-z_\u0391-\u03c9][\w']*\s*=)|\s+and\s+(?=[A-Za-z_\u0391-\u03c9][\w']*\s*=)", r)
+        if len(many) > 1 and all(re.match(r"^[A-Za-z_\u0391-\u03c9][\w']*\s*=[^=]", x) for x in many):
+            s.kind = "take"  # Take a = 1 and b = 2.
+            s.args["pairs"] = [(canonical_name(x.split("=", 1)[0].strip()), parse_expr(x.split("=", 1)[1])) for x in many]
+            s.args["name"], s.args["value"] = s.args["pairs"][0]
             return s
         if m and not re.match(r"^=", m.group(2)):
             s.kind, s.args["name"], s.args["value"] = "take", canonical_name(m.group(1)), parse_expr(m.group(2))
@@ -389,9 +416,12 @@ def _absorb(level: list[A.Sentence]) -> None:
 
 # ── the claim: header, givens, statement ─────────────────────────────────────
 
-_STRUCT = re.compile(r"^let\s+(.+?)\s+be\s+(?:a|an)\s+(real\s+|complex\s+)?(vector space|group|abelian group|"
-                     r"commutative group)(?:\s+over\s+(\S+))?$", re.I)
+_STRUCT = re.compile(r"^let\s+(.+?)\s+be\s+(?:a\s+|an\s+)?(real\s+|complex\s+)?(vector space|group|abelian group|"
+                     r"commutative group)s?(?:\s+over\s+(\S+))?$", re.I)
 _SETS = re.compile(r"^let\s+(.+?)\s+be\s+(?:sets|a set|subsets of|a subset of)\s*(\S*)$", re.I)
+_SUBS = re.compile(r"^let\s+(.+?)\s+be\s+(?:a\s+)?(subgroups?|subspaces?)\s+of\s+(\S+)$", re.I)
+_LINEAR = re.compile(r"^let\s+(\S+)\s*(?::\s*(\S+)\s*(?:→|->)\s*(\S+)\s+be\s+(?:a\s+)?linear(?:\s+map)?|"
+                     r"\s+be\s+a\s+linear\s+map\s+from\s+(\S+)\s+to\s+(\S+))$", re.I)
 
 
 def parse_statement(text: str) -> tuple[list[A.Param], A.Expr]:
@@ -417,6 +447,20 @@ def parse_statement(text: str) -> tuple[list[A.Param], A.Expr]:
             params.append(A.Param(kind, names, field=fld if kind == "space" else
                                   ("comm" if "abelian" in m.group(3).lower() or "commutative" in m.group(3).lower() else "")))
             continue
+        m = _SUBS.match(body)
+        if m:  # Let H, K be subgroups of G / Let U be a subspace of V
+            names = [canonical_name(n) for n in re.split(r"[\s,]+|\s+and\s+", m.group(1)) if n and n != "and"]
+            kind = "subgroup" if m.group(2).lower().startswith("subgroup") else "subspace"
+            params.append(A.Param(kind, names, field=canonical_name(m.group(3))))
+            continue
+        m = _LINEAR.match(body)
+        if m:  # Let T: V → W be linear / Let T be a linear map from V to W
+            dom, cod = (m.group(2), m.group(3)) if m.group(2) else (m.group(4), m.group(5))
+            params.append(A.Param("linmap", [canonical_name(m.group(1))], field=f"{canonical_name(dom)},{canonical_name(cod)}"))
+            continue
+        body = re.sub(r"^(let\s+[\w\u0391-\u03c9₀-₉', ]+?)\s*:\s*(?=[ℕℤℚℝℂNZQRC]|[A-Z]\s*(?:→|->))", r"\1 ∈ ", body,
+                      flags=re.I)  # Let u: ℕ → ℝ  is  Let u ∈ ℕ → ℝ
+        body = re.sub(r"\s+be\s+(?:a|an)\s+(?:sequence|function|vector|number)s?$", "", body)
         m = _SETS.match(body)
         if m:  # Let A, B be sets (of anything) / Let A be a subset of ℝ
             names = [canonical_name(n) for n in re.split(r"[\s,]+|\s+and\s+", m.group(1)) if n and n != "and"]

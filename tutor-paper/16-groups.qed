@@ -1,0 +1,175 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 16 · Groups
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Group CommGroup Subgroup closure
+#
+# THE IDEA
+#   A GROUP is a set G with an operation (written ·) that follows three rules:
+#     1. (a·b)·c = a·(b·c)                   associativity     fact: mul_assoc
+#     2. 1·a = a  and  a·1 = a               the identity 1    facts: one_mul, mul_one
+#     3. a⁻¹·a = 1  and  a·a⁻¹ = 1           inverses          facts: inv_mul_cancel, mul_inv_cancel
+#   Examples: the integers with +; the nonzero reals with ·; the rotations of a
+#   square; the shuffles of a deck of cards.
+#
+#   There is NO rule a·b = b·a. Order usually matters: rotate a square, then
+#   flip it, and you get a different result than flipping first. A group where
+#   a·b = b·a always holds is called ABELIAN.
+#
+#   Everything in this chapter is proved from those three rules alone, so it is
+#   true in EVERY group at once: numbers, rotations, shuffles.
+#
+# THE WORDS
+#   Let G be a group.  Let a, b ∈ G.        any group, any elements (givens of a claim)
+#   Let G be an abelian group.              a group where a·b = b·a
+#   1      a^-1  (shows a⁻¹)                the identity, the inverse      a * b  shows a·b
+#   Then a·b·b⁻¹ = a·(b·b⁻¹) = a·1 = a.     a chain: "Then" knows the three rules
+#   Let H, K be subgroups of G.             subgroups of G
+#   H ≤ K                                   H is a subgroup of K: every member of H is in K
+#   {1}    G                                next to subgroups: the trivial subgroup, the whole group
+#   H ∩ K                                   a subgroup again
+#   closure {a}                             the smallest subgroup containing a
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → OPEN → USE → CLOSE.                                               │
+# │ a group equation → a chain, one rule per link (name it: by mul_assoc)    │
+# │ x ∈ H            → from what's in H: 1 ∈ H, products, inverses           │
+# │ H ≤ K            → Let x ∈ H. … Then x ∈ K.  (or state it: Then H ≤ K.)  │
+# │ never swap a·b to b·a — unless the group is abelian                       │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: cancelling, one rule per step ──────────────────────
+#   On paper: a·b·b⁻¹ = a·(b·b⁻¹) = a·1 = a.  Each link is one rule.
+Claim (cancel on the right). Let G be a group. Let a, b ∈ G. Then a·b·b⁻¹ = a.
+Proof.
+  Then a·b·b⁻¹ = a·(b·b⁻¹) = a·1 = a, by mul_assoc, mul_inv_cancel and mul_one.
+∎
+# The same in one sentence: "Then" combines the rules itself.
+Claim (cancel on the right, short). Let G be a group. Let a, b ∈ G. Then a·b·b⁻¹ = a.
+Proof.
+  Done.
+∎
+#
+# ── Exercise 1: cancel on the left ───────────────────────────────────────
+# a⁻¹·(a·b) = (a⁻¹·a)·b = 1·b = b.
+Claim (cancel on the left). Let G be a group. Let a, b ∈ G. Then a⁻¹·(a·b) = b.
+Proof.
+  …
+∎
+#
+# ── Exercise 2: socks and shoes ──────────────────────────────────────────
+# Put on socks, then shoes; to undo, take off shoes first: (a·b)⁻¹ = b⁻¹·a⁻¹.
+Claim (socks and shoes). Let G be a group. Let a, b ∈ G. Then (a·b)⁻¹ = b⁻¹·a⁻¹.
+Proof.
+  …
+∎
+#
+# ── Worked example 2: solving an equation ────────────────────────────────
+#   a·x = b. Multiply on the left by a⁻¹: x = a⁻¹·(a·x) = a⁻¹·b.
+Claim (solve on the left). Let G be a group. Let a, x, b ∈ G. If a·x = b, then x = a⁻¹·b.
+Proof.
+  Suppose a·x = b.  (H)
+  Then x = a⁻¹·(a·x) = a⁻¹·b, by (H).
+∎
+#
+# ── Exercise 3: solve x·a = b ────────────────────────────────────────────
+# Multiply on the RIGHT by a⁻¹: x = (x·a)·a⁻¹ = b·a⁻¹.
+Claim (solve on the right). Let G be a group. Let x, a, b ∈ G. If x·a = b, then x = b·a⁻¹.
+Proof.
+  …
+∎
+#
+# ── Worked example 3: where commutativity is needed ──────────────────────
+# In an abelian group (a·b)⁻¹ = a⁻¹·b⁻¹. In a general group this is false
+# (socks and shoes!). The proof swaps a product exactly once:
+Claim (abelian inverse). Let G be an abelian group. Let a, b ∈ G. Then (a·b)⁻¹ = a⁻¹·b⁻¹.
+Proof.
+  Then (a·b)⁻¹ = b⁻¹·a⁻¹ = a⁻¹·b⁻¹, by mul_comm(b⁻¹, a⁻¹).
+∎
+#
+# THE IDEA: SUBGROUPS
+#   A SUBGROUP H of G is a subset that is a group with the same operation:
+#       1 ∈ H          a, b ∈ H ⇒ a·b ∈ H          a ∈ H ⇒ a⁻¹ ∈ H
+#   "Then" knows these. H ≤ K means H is a subgroup of K; every subgroup sits in
+#   the chain {1} ≤ H ≤ G.
+#
+# ── Worked example 4: closed under a·b⁻¹ ─────────────────────────────────
+Claim (closed under a b inverse). Let G be a group. Let H be a subgroup of G. Let a, b ∈ G. If a ∈ H and b ∈ H, then a·b⁻¹ ∈ H.
+Proof.
+  Suppose a ∈ H and b ∈ H.  (H1)
+  Then b⁻¹ ∈ H.                 # inverses stay in H
+  So a·b⁻¹ ∈ H.                 # products stay in H
+∎
+#
+# ── Exercise 4: one fact ─────────────────────────────────────────────────
+Claim (square in H). Let G be a group. Let H be a subgroup of G. Let a ∈ G. If a ∈ H, then a·a ∈ H.
+Proof.
+  …
+∎
+#
+# ── Exercise 5: facts inside facts ───────────────────────────────────────
+# a ∈ H, so a⁻¹ ∈ H, so a⁻¹·a⁻¹ ∈ H.
+Claim (inverse square in H). Let G be a group. Let H be a subgroup of G. Let a ∈ G. If a ∈ H, then a⁻¹·a⁻¹ ∈ H.
+Proof.
+  …
+∎
+#
+# ── Worked example 5: a chain of subgroups ───────────────────────────────
+#   {1} ≤ H ≤ K ≤ G has three links (chapter 8: a chain is an 'and').
+Claim (subgroup chain). Let G be a group. Let H, K be subgroups of G. If H ≤ K, then {1} ≤ H ≤ K ≤ G.
+Proof.
+  Suppose H ≤ K.  (H1)
+  First, {1} ≤ H.               # every subgroup contains 1
+  Next, H ≤ K, by (H1).
+  Finally, K ≤ G.               # every subgroup sits inside G
+∎
+#
+# ── Exercise 6: another chain ────────────────────────────────────────────
+Claim (intersection chain). Let G be a group. Let H, K be subgroups of G. Then H ∩ K ≤ H ≤ G.
+Proof.
+  …
+∎
+#
+# ── Worked example 6: ≤ by elements ──────────────────────────────────────
+#   H ≤ K is a ⊆ in disguise (chapter 12): take an element of H, show it's in K.
+Claim (subgroups transitive). Let G be a group. Let H, K, L be subgroups of G. If H ≤ K and K ≤ L, then H ≤ L.
+Proof.
+  Suppose H ≤ K and K ≤ L.  (H1)
+  Let x ∈ H.                    # READ ≤ (a hidden "for every") · OPEN
+  Then x ∈ K, by (H1).
+  So x ∈ L, by (H1).
+∎
+#
+# ── Exercise 7: H ∩ K ≤ K by elements ────────────────────────────────────
+Claim (intersection in K). Let G be a group. Let H, K be subgroups of G. Then H ∩ K ≤ K.
+Proof.
+  …
+∎
+#
+# ── Worked example 7: generated subgroups ────────────────────────────────
+# closure {a} is the smallest subgroup containing a, so a is in it.
+Claim (in the closure). Let G be a group. Let a ∈ G. Then a ∈ closure {a}.
+Proof.
+  Done.
+∎
+#
+# ════ Answers (only when stuck) ════
+# @answer cancel_on_the_left
+#   Then a⁻¹·(a·b) = (a⁻¹·a)·b = 1·b = b.
+# @answer socks_and_shoes
+#   Done.
+# @answer solve_on_the_right
+#   Suppose x·a = b.  (H)
+#   Then x = (x·a)·a⁻¹ = b·a⁻¹, by (H).
+# @answer square_in_h
+#   Suppose a ∈ H.  (H1)
+#   Then a·a ∈ H.
+# @answer inverse_square_in_h
+#   Suppose a ∈ H.  (H1)
+#   Then a⁻¹ ∈ H.
+#   So a⁻¹·a⁻¹ ∈ H.
+# @answer intersection_chain
+#   First, H ∩ K ≤ H.
+#   Next, H ≤ G.
+# @answer intersection_in_k
+#   Let x ∈ H ∩ K.
+#   Then x ∈ K.

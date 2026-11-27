@@ -1,0 +1,66 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 1 · Numbers
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: + - * / ^ ! mod gcd define
+#
+# THE IDEA
+#   An expression like 2 + 3·4 has one value. The order of operations decides it:
+#       powers first, then × and ÷, then + and −
+#       2 + 3·4 = 2 + 12 = 14          (2 + 3)·4 = 5·4 = 20          2·3² = 2·9 = 18
+#   Lean computes each value AND proves the answer right. That is the ✔.
+#   Fractions stay exact: 7/2 is seven halves, never a rounded 3.5.
+#
+# THE WORDS (type → what you see)
+#   +  -  *  /     plus, minus, times (· on screen), divided by
+#   2k  3(x + 1)   writing side by side also multiplies, as on paper
+#   ^              power:  x^2 shows as x²
+#   mod            remainder:  17 mod 5 = 2, because 17 = 3·5 + 2
+#   !              factorial:  5! = 5·4·3·2·1
+#   gcd(a, b)      greatest common divisor
+#   a = b          "a equals b": a statement Lean will check
+#
+# ── Try it: these are already filled in. Read each result. ───────────────
+2 + 3·4
+(2 + 3)·4
+2·3²
+7/2
+7/2 + 1/2
+17 mod 5
+5!
+gcd(12, 18)
+2 + 3·4 = 14
+#
+# ✎ EXERCISE 1. False. Fix the number on the right (2·3² is 2·9).
+2·3² = 36
+#
+# ✎ EXERCISE 2. False. Make it true by adding brackets on the left only.
+2 + 3·4 = 20
+#
+# ✎ EXERCISE 3. False. Fix the right side.
+7/3 + 2/3 = 2
+#
+# ── Naming things: define ────────────────────────────────────────────────
+# On paper: "let w = 7". Here a definition starts with the word define.
+define w = 7
+define h = 6
+w·h
+#
+# A function is a rule with an input:  f(x) = x² + 1  means "f of x is x² + 1".
+# (Its input is a real number unless you say otherwise.)
+define f(x) = x² + 1
+f(3) = 10
+#
+# ✎ EXERCISE 4. False. Fix the right side (work out 4² + 1).
+f(4) = 16
+#
+# ✎ EXERCISE 5. Make it true by changing the number inside f( ).
+f(0) = 5
+#
+# Done? :next
+#
+# ════ Answers (only when stuck) ════
+# @fix 2·3² = 18
+# @fix (2 + 3)·4 = 20
+# @fix 7/3 + 2/3 = 3
+# @fix f(4) = 17
+# @fix f(2) = 5

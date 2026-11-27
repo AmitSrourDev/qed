@@ -316,6 +316,9 @@ def hint(ui: "QedApp") -> None:
     if ui.hint_key != key:
         ui.hint_key, ui.hint_rung = key, 0
     ui.hint_rung += 1
+    if res.paper:  # a proof written as on paper: hints are sentences
+        paper_hint(ui, goal, ps)
+        return
     if ui.hint_rung <= 2:
         ui.say(hint_rung(goal, ui.hint_rung) + "    (? again for more)")
         return
@@ -341,6 +344,31 @@ def hint(ui: "QedApp") -> None:
     ui.in_background(ask)
 
 
+def paper_hint(ui: "QedApp", goal: str, ps: int | None) -> None:
+    """The hint ladder in sentences: a question → the opener that fits → a sentence Lean confirms."""
+    from ..engine.insights import classify, paper_move
+
+    target = pretty_goal(goal, ui.ascii)[1]
+    if ui.hint_rung == 1:
+        ui.say("💭 " + classify(goal).question + "    (? again for more)")
+        return
+    if ui.hint_rung == 2:
+        ui.say("🧭 " + paper_move(goal) + "    (? again for more)")
+        return
+
+    def ask():
+        found = ui.session.hint(ps) if ps is not None else []
+        if any(closes for _, closes, _ in found):
+            ui.suggestion = f"Then {target}."
+            ui.say(f"💡 Lean can prove what's left from the lines above. Write:  {ui.suggestion}    (Space i inserts it)")
+        else:
+            ui.say("Lean can't close what's left in one step. Take a step first: the opener that fits (? twice), "
+                   "a stepping stone (Then …), or a library fact (Space s).")
+
+    ui.say("asking Lean…")
+    ui.in_background(ask)
+
+
 def search(ui: "QedApp") -> None:
     res, _ = ui.cursor_result()
     goals, ps = res.open_goal() if res else (None, None)
@@ -350,6 +378,14 @@ def search(ui: "QedApp") -> None:
 
     def ask():
         found = ui.session.search(ps)
+        if found and res.paper:  # a sentence citing the fact by name
+            m = re.search(r"(?:exact|apply|refine)\s+([\w.']+)", found[0])
+            target = pretty_goal(goals[0], ui.ascii)[1]
+            if m:
+                ui.suggestion = f"Then {target}, by {m.group(1)}."
+                ui.say(f"🔎 Lean's library has it: {m.group(1)}. Write:  {ui.suggestion}    (Space i inserts it; "
+                       f"K on the name says what it states)")
+                return
         if found:
             ui.suggestion = tactic_to_qed(found[0])
             ui.say(f"🔎 Mathlib has it: {ui.suggestion}    (Space i to insert)")
@@ -367,7 +403,7 @@ def insert_suggestion(ui: "QedApp") -> None:
     doc = ui.buffer.document
     line = doc.current_line
     indent = len(line) - len(line.lstrip())
-    if line.lstrip().startswith("claim"):
+    if line.lstrip().startswith(("claim", "Proof")):
         indent += 2
     ui.buffer.cursor_position = doc.get_end_of_line_position() + doc.cursor_position
     ui.buffer.insert_text("\n" + " " * indent + ui.suggestion)

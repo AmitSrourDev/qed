@@ -1,0 +1,54 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 3 · Variables and "for all"
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: all in N Z R
+#
+# THE IDEA
+#   A letter like x is a VARIABLE: it stands for a number we have not fixed.
+#   "x + 0 = x" is a statement about x. Is it true? It is true for EVERY x,
+#   so mathematicians write
+#
+#       for every x in ℝ,  x + 0 = x          ∀ x ∈ ℝ: x + 0 = x
+#
+#   The ∈ ℝ part says which numbers x may be:
+#       ℕ   0, 1, 2, 3, …                 (natural numbers)
+#       ℤ   …, −2, −1, 0, 1, 2, …          (integers)
+#       ℝ   every number on the line       (real numbers: 1/2, −3, √2, π, …)
+#
+#   A "for all" statement is FALSE as soon as ONE value breaks it.
+#   That value is called a COUNTEREXAMPLE. When a ∀ is false, Lean hunts for
+#   one and shows it on the right.
+#
+# THE WORDS (say it → what you see)
+#   for all x in R: …   /  for every x in R, …     ∀ x ∈ ℝ: …
+#   for all m, n in N: …                           two variables at once
+#   N  Z  R  (after ∈)                             ℕ  ℤ  ℝ
+#   After the variables, write : or , (or "such that" later) and the statement.
+#
+# ── Try it ───────────────────────────────────────────────────────────────
+∀ x ∈ ℝ: x + 0 = x
+for every n ∈ ℕ, n ≥ 0
+∀ n ∈ ℕ: n + 1 > n
+∀ m, n ∈ ℕ: m + n = n + m
+#
+# ✎ EXERCISE 1. False: read the counterexample on the right (n = 0, or n = 1:
+#   1·1 > 1 fails). Change > to ≥ and it becomes true for every n.
+∀ n ∈ ℕ: n·n > n
+#
+# ✎ EXERCISE 2. False over ℤ (negative numbers exist!), true over ℕ.
+#   Change ℤ to ℕ.
+∀ n ∈ ℤ: n ≥ 0
+#
+# ✎ EXERCISE 3. False: try x = 0. Change the 1 on the right to a 0.
+∀ x ∈ ℝ: x² + 1 > 1
+#
+# WHY THIS MATTERS
+#   Lean settled these statements on its own. Many true statements are too hard
+#   for that: then someone has to explain WHY they hold for every x. That
+#   explanation is a PROOF, and writing proofs is what the rest of this tutor
+#   teaches. Next chapter: your first one.
+#
+# ════ Answers (only when stuck) ════
+# @fix ∀ n ∈ ℕ: n·n ≥ n
+# @fix ∀ n ∈ ℕ: n ≥ 0
+# @fix ∀ x ∈ ℝ: x² + 1 > 0

@@ -35,8 +35,13 @@ from .repl import errors_of, warnings_of
 
 BUDGET = "set_option maxHeartbeats 60000 in "  # each attempt; a slow one fails instead of hanging
 GOAL_FORMS = ["rw [LinearIndependent.pair_iff]", "rw [independent3_iff]", "rw [even_iff_exists_two_mul]",
-              "unfold Function.Injective", "unfold Function.Surjective", "rw [Set.subset_def]"]
-HYP_FORMS = ["LinearIndependent.pair_iff", "independent3_iff", "even_iff_exists_two_mul"]
+              "unfold Function.Injective", "unfold Function.Surjective", "rw [Set.subset_def]",
+              "rw [Submodule.mem_span_pair]", "rw [LinearMap.mem_ker]", "rw [Int.modEq_iff_dvd]"]
+HYP_FORMS = ["LinearIndependent.pair_iff", "independent3_iff", "even_iff_exists_two_mul", "LinearMap.mem_ker",
+             "sub_eq_zero"]
+LATTICE = ["exact bot_le", "exact le_top", "exact inf_le_left", "exact inf_le_right", "exact le_sup_left",
+           "exact le_sup_right", "exact le_rfl", "(apply Submodule.span_mono; intro x hx; simp_all)",
+           "(apply Submodule.span_mono; intro x hx; simp at hx ⊢; tauto)"]
 TRANSITIVE = {"==", "<", "<=", ">", ">="}
 
 
@@ -60,6 +65,7 @@ class State:
     failed: bool = False
     ih: dict[str, str] = field(default_factory=dict)  # induction: "var" → k, "ih" → IH
     after_gap: bool = False  # the line before was …: the next one may rest on it
+    done_ps: int | None = None  # the state just before a line finished the goal (a restatement is checked there)
 
     @property
     def last(self) -> str | None:
@@ -69,6 +75,7 @@ class State:
 class PaperProver:
     def __init__(self, session, tr: Translator, rep, lean_parts: list[str]):
         self._pending: list[Node] = []  # steps a `since` added before the sentence's own
+        self._looks_false: str | None = None
         self.s = session
         self.tr = tr
         self.rep = rep
@@ -132,6 +139,10 @@ class PaperProver:
         st.facts = list(labels.values())
         self.rep.defs[claim.name] = claim.lineno
         self._result(claim.lineno, "pending", "", "", st=st, lean=f"theorem {name}{binders} : {stmt} := by")
+        if all(p.kind in ("var", "hyp") for p in claim.params) and "Fin " not in binders:  # random testing
+            cex = self.s._counterexample(f"∀{binders}, {stmt}" if binders else stmt, env)
+            if cex:
+                self._looks_false = cex
         for extra in claim.header_lines[1:] + ([claim.proof_line] if claim.proof_line is not None else []):
             self._result(extra, "ok", "", "", st=st)
         if not claim.sentences and claim.proof_line is None:
@@ -139,9 +150,16 @@ class PaperProver:
             head.inline = "… write  Proof.  and the sentences under it (Space o writes the outline)"
             return env
 
+        self._looks_false = getattr(self, "_looks_false", None)
         script = self._block(claim.sentences, st)
         end = claim.end_line
         head = self.rep.results[claim.lineno]
+        if self._looks_false:  # the claim itself is wrong: say so on the claim
+            head.status, head.inline = "warn", f"⚠ looks false: {self._looks_false}"
+            head.detail = (f"Lean's random testing found a counterexample ({self._looks_false}). "
+                           "Check the claim before the proof.")
+            self._looks_false = None
+            return env
         if st.failed:
             head.status, head.inline = "pending", "… fix the line marked ✘"
             return env
@@ -199,6 +217,20 @@ class PaperProver:
                     else:
                         out.append(f"({ln} : Type) [{'CommGroup' if p.field == 'comm' else 'Group'} {ln}]")
                         env[n] = Kind("group", None, ("comm",) if p.field == "comm" else ())
+            elif p.kind in ("subgroup", "subspace"):
+                space = p.field
+                if p.kind == "subgroup":
+                    out.append(f"({' '.join(lean_name(n) for n in p.names)} : Subgroup {lean_name(space)})")
+                else:
+                    fty = env.get(space, Kind()).ty or "ℝ"
+                    out.append(f"({' '.join(lean_name(n) for n in p.names)} : Submodule {fty} {lean_name(space)})")
+                for n in p.names:
+                    env[n] = Kind(p.kind, env.get(space, Kind()).ty if p.kind == "subspace" else None, (space,))
+            elif p.kind == "linmap":
+                dom, cod = p.field.split(",")
+                fty = env.get(dom, Kind()).ty or "ℝ"
+                out.append(f"({lean_name(p.names[0])} : {lean_name(dom)} →ₗ[{fty}] {lean_name(cod)})")
+                env[p.names[0]] = Kind("linmap", fty, (dom, cod))
             elif p.kind == "sets":
                 if p.domain is None:
                     if "α" not in env:
@@ -294,6 +326,8 @@ class PaperProver:
         if st.failed:
             self._blocked(s)
             return None
+        if not st.goals and st.done_ps is not None and s.kind in ("fact", "that_is", "done") and not s.children:
+            return self._restatement(s, st)
         if not st.goals:
             msg = "Nothing is left to prove here: the claim (or this part) was already finished above."
             self._result(s.lineno, "error", "✘ not needed — already proved above", msg, st=st, kind=s.kind)
@@ -312,6 +346,24 @@ class PaperProver:
             second = self._sentence(s.then, st)
             return _seq([n for n in (node, second) if n is not None]) if (node or second) else None
         return node
+
+    def _restatement(self, s: A.Sentence, st: State) -> None:
+        """`Hence u + v ∈ ker T.` after the line above already finished: checked, then nothing to add."""
+        if s.kind == "done":
+            self._ok(s, st, None, [], st.ps, "✔", "already finished above")
+            return None
+        probe = State(st.done_ps, ["?"], st.env, dict(st.labels), list(st.facts), dict(st.by_line), dict(st.shown))
+        plean = self.term(s.args["prop"], probe)
+        cites, defs = self._cites(s, probe)
+        alts = ["assumption"] + [f"exact {c}" for c in reversed(st.facts[-3:])] + \
+            self._alternatives(s.args["prop"], plean, cites, probe, defs)
+        won, _, _ = self._send([f"have _again : {plean} := by {a}" for a in alts], probe, budget=True)
+        if won is None:
+            self._fail(s, st, "The proof was already finished on the line above, and this line doesn't follow from it.",
+                       [], st.ps)
+            return None
+        self._ok(s, st, None, [], st.ps, "✔", "already shown by the line above — this line says it again")
+        return None
 
     def _blocked(self, s: A.Sentence) -> None:
         from .session import LineResult
@@ -441,6 +493,8 @@ class PaperProver:
         shape = _shape(e, lean)
         alts = ["assumption"] + [f"exact {c}" for c in cites]
         alts += [f"exact {c} {us}" for c in cites for us in ("_", "_ _", "_ _ _")]
+        alts += [f"exact {c} {us}" for c in cites if c.startswith("(")  # a library fact fed with known lines
+                 for us in ("‹_›", "‹_› ‹_›", "_ ‹_›", "(by assumption) (by assumption)")]
         alts += [f"(have hfw := {c}{us} ‹_›; first | exact hfw | tauto | linarith)"
                  for c in cites for us in ("", " _", " _ _", " _ _ _")]
         if defs:
@@ -470,6 +524,21 @@ class PaperProver:
                      "(simp only [zero_smul, add_zero, zero_add, one_smul, smul_zero] at *; assumption)",
                      f"(simp only [zero_smul, add_zero, zero_add, one_smul, smul_zero]; exact {st.last})" if st.last else "skip"]
         elif shape == "and":
+            from ..lang.paper import _conjuncts
+
+            parts = _conjuncts(e)
+            each: list[str] = []
+            for part in parts:  # what proves each part, tried on both
+                try:
+                    pl = self.term(part, st)
+                except QedSyntaxError:
+                    continue
+                each += [a for a in self._structure_alternatives(part, pl, cites, st) if "\n" not in a]
+            fast = ["assumption", "linarith", "positivity", "norm_num"]
+            slow = ["tauto", "(simp_all; done)"]  # last: a slow one would use up the budget of the rest
+            holes = ", ".join("?_" for _ in parts)
+            alts.append(f"(refine ⟨{holes}⟩ <;> first | "  # each must finish its part, not just make progress
+                        + " | ".join(f"({a}; done)" for a in dict.fromkeys(fast + each + slow)) + ")")
             alts += ["(constructor <;> assumption)", "tauto", "(simp only [Set.mem_inter_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_compl_iff] at *; tauto)",
                      "(constructor <;> linarith)",
                      "(refine ⟨?_, ?_⟩ <;> simp_all)", "(constructor <;> norm_num)", "(constructor <;> nlinarith)"]
@@ -480,16 +549,68 @@ class PaperProver:
                      for c in cites] + ["(exact ⟨_, ‹_›⟩)"]
         elif shape == "set":
             alts += [f"exact {c} (by tauto)" for c in cites] + [f"exact {c} (by simp_all)" for c in cites]
-            alts += ["(simp only [Set.mem_inter_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_compl_iff] at *; tauto)", "(exact ⟨by tauto, by tauto⟩)", "(simp_all; done)", "tauto",
+            alts += ["(intro x hx; simp at hx ⊢; tauto)", "(simp only [Set.mem_inter_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_compl_iff] at *; tauto)", "(exact ⟨by tauto, by tauto⟩)", "(simp_all; done)", "tauto",
                      "(exact Set.Subset.antisymm ‹_› ‹_›)", "(intro x hx; simp_all)", "(ext x; simp_all)"]
             alts += [f"(exact {c} ‹_›)" for c in cites]
+        alts += self._structure_alternatives(e, lean, cites, st)
+        if st.last:  # rewrite the line above with what you cite
+            alts += [f"(have hfw := {st.last}; rw [{c}] at hfw; first | exact hfw | simpa using hfw)" for c in cites
+                     if c != st.last]
         for c in cites:
             if re.fullmatch(r"[\w']+", c):
                 for pf in HYP_FORMS:  # the paper form of a definition, then use it
                     alts += [f"(rw [{pf}] at {c}; exact {c})", f"(simpa [{pf}] using {c})"]
                     alts += [f"(rw [{pf}] at {c}; have hfw := {c}{us} ‹_›; first | exact hfw | tauto | linarith)"
                              for us in (" _", " _ _", " _ _ _")]
-        alts += ["tauto", "(simp_all; done)", "norm_num", "linarith", "nlinarith"]
+        alts += ["(subst_vars; assumption)", "tauto", "(simp_all; done)", "norm_num", "linarith", "nlinarith"]
+        return alts
+
+    def _structure_alternatives(self, e: A.Expr | None, lean: str, cites: list[str], st: State) -> list[str]:
+        """Groups, subgroups, subspaces, linear maps, spans, matrices, congruences."""
+        alts: list[str] = []
+        kinds = {k.sort for k in st.env.values() if isinstance(k, Kind)}
+        if "gelem" in kinds or "group" in kinds:
+            alts += ["group"] + [f"(rw [{c}]; group)" for c in cites] + [f"(rw [← {c}]; group)" for c in cites]
+            alts += ["(subst_vars; group)", "(simp only [mul_assoc, mul_inv_cancel, inv_mul_cancel, mul_one, one_mul])",
+                     "(simp [mul_assoc])"] + [f"(rw [{c}])" for c in cites]
+        if isinstance(e, A.BinOp) and e.op in ("in", "notin"):
+            try:
+                sk = self.tr.expr(e.right, st.env, ascribe=False)
+            except QedSyntaxError:
+                sk = None
+            if sk is not None and sk.kind.sort in ("subgroup", "subspace"):
+                S = f"({sk.text})"
+                alts += [f"exact {S}.mul_mem ‹_› ‹_›", f"exact {S}.inv_mem ‹_›", f"exact {S}.one_mem",
+                         f"exact {S}.add_mem ‹_› ‹_›", f"exact {S}.sub_mem ‹_› ‹_›", f"exact {S}.smul_mem _ ‹_›",
+                         f"exact {S}.zero_mem", f"exact {S}.neg_mem ‹_›",
+                         f"exact {S}.mul_mem ‹_› ({S}.inv_mem ‹_›)", f"exact {S}.mul_mem ({S}.inv_mem ‹_›) ({S}.inv_mem ‹_›)",
+                         f"exact {S}.add_mem ({S}.smul_mem _ ‹_›) ({S}.smul_mem _ ‹_›)",
+                         "(exact Subgroup.subset_closure (by simp))", "(exact Submodule.subset_span (by simp))",
+                         "(rw [LinearMap.mem_ker] at *; simp [map_add, map_sub, map_smul, *])",
+                         "(simp only [LinearMap.mem_ker] at *; simp_all)"]
+                alts += [f"exact {S}.mul_mem (by tauto) (by tauto)", f"exact {S}.add_mem (by tauto) (by tauto)",
+                         f"exact {S}.sub_mem (by tauto) (by tauto)", f"exact {S}.smul_mem _ (by tauto)",
+                         f"exact {S}.inv_mem (by tauto)", f"exact {S}.neg_mem (by tauto)"]
+                alts += [f"exact {c} ‹_›" for c in cites] + [f"exact {c} (by tauto)" for c in cites]
+        if isinstance(e, (A.BinOp, A.Chain)) and ("≤" in lean or "⊆" in lean or "<" in lean) \
+                and (kinds & {"subgroup", "subspace", "group", "vspace"} or "span" in lean or "closure" in lean):
+            alts += LATTICE + [f"exact {c}" for c in cites]
+            alts += [f"exact le_trans {a} {b}" for a in st.facts[-4:] for b in st.facts[-4:] if a != b]
+            alts += [f"exact Submodule.span_mono {c}" for c in cites]
+            alts += ["(intro x hx; simp_all)", "(intro x hx; exact ‹_ ≤ _› (‹_ ≤ _› hx))"]
+        if "linmap" in kinds:
+            cl = ", ".join(cites)
+            alts += ["(simp [map_add, map_sub, map_smul])", "(simp only [map_add, map_sub, map_smul, map_zero])",
+                     f"(simp [map_add, map_sub, map_smul, {cl}])" if cl else "simp", "simp", "(rw [map_sub])",
+                     "exact map_zero _", "(simp_all [map_sub, sub_eq_zero])"]
+        if "![" in lean or "Matrix" in lean:
+            alts += ["(ext i; fin_cases i <;> simp <;> norm_num)",
+                     "(ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> norm_num)",
+                     "(simp [Matrix.det_fin_two, Matrix.det_fin_three])", "(norm_num [Matrix.det_fin_two, Matrix.det_fin_three])",
+                     "(simp; norm_num)", "norm_num"]
+        if "≡" in lean:
+            alts += ["(simp only [Int.ModEq, Nat.ModEq] at *; omega)", "(rw [Int.modEq_iff_dvd]; exact ⟨_, by ring⟩)",
+                     "decide"]
         return alts
 
     # ── openers ──────────────────────────────────────────────────────────────
@@ -566,8 +687,22 @@ class PaperProver:
             return None
         self._advance(st, resp)
         self._remember(st, name)
+        parts = self._split_and(prop, name, st)
         self._ok(s, st, won, before, ps_before)
-        return Node(won)
+        return _seq([Node(won)] + parts)
+
+    def _split_and(self, prop: A.Expr, name: str, st: State) -> list[Node]:
+        """`Suppose a ∈ H and b ∈ H.`: each part is a fact of its own too."""
+        if not (isinstance(prop, A.BinOp) and prop.op == "and"):
+            return []
+        tac = f"have ⟨{name}_l, {name}_r⟩ := {name}"
+        won, resp, _ = self._send([tac], st)
+        if won is None:
+            return []
+        self._advance(st, resp)
+        for part in (f"{name}_l", f"{name}_r"):
+            st.shown[part] = st.shown.get(name, name)
+        return [Node(won)]
 
     def _s_contra(self, s: A.Sentence, st: State) -> Node | None:
         if s.args["prop"] is None:  # Suppose not.
@@ -603,12 +738,31 @@ class PaperProver:
         before, ps_before = list(st.goals), st.ps
         name, value = s.args["name"], s.args["value"]
         v = self.term(value, st)
+        raw_goal = next((l[1:].strip() for l in reversed(before[0].splitlines()) if l.startswith("⊢")), "")
         goal = _goal_line(before[0])
-        wants_witness = goal.startswith("∃") or goal.startswith(("Even", "Odd")) or " ∣ " in goal
-        if not wants_witness:
+        if raw_goal.startswith("∀") or (raw_goal.startswith("¬") is False and " → " in raw_goal and "∃" not in raw_goal.split(" → ")[0]):
+            what = "for every …" if raw_goal.startswith("∀") else "if … then …"
+            fix = "Let … ∈ … ." if raw_goal.startswith("∀") else "Suppose … ."
+            self._fail(s, st, f"What's left says '{what}': that value is given to you, not chosen. Write  {fix}",
+                       before, ps_before)
+            return None
+        wants_witness = raw_goal.startswith(("∃", "Even", "Odd")) or " ∣ " in raw_goal
+        pairs = s.args.get("pairs") or [(name, value)]
+        vs = ", ".join(self.term(x, st) for _, x in pairs)
+        if not wants_witness:  # a definition may hide a 'there is' (span, divides): try opening it
+            use = f"use (discharger := skip) {vs}"
+            won, resp, _ = self._send([f"({pf}; {use})" for pf in GOAL_FORMS], st)
+            if won is not None:
+                for n, x in pairs:
+                    st.env["__aliases__"][n] = x
+                self._advance(st, resp)
+                self._ok(s, st, won, before, ps_before)
+                return Node(won)
             st.env["__aliases__"][name] = value  # Let x = e: from now on x means e
             self._ok(s, st, None, before, ps_before, "✔", f"{name} stands for {v}")
             return None
+        pairs = s.args.get("pairs") or [(name, value)]
+        v = ", ".join(self.term(x, st) for _, x in pairs)
         use = f"use (discharger := skip) {v}"
         cands = ([f"(rw [even_iff_exists_two_mul]; {use})", use] if goal.startswith("Even") else [use])
         won, resp, errs = self._send(cands, st)
@@ -616,7 +770,8 @@ class PaperProver:
             self._fail(s, st, f"Lean didn't accept {v} as the choice here. {friendly(errs[0]) if errs else ''}",
                        before, ps_before, errs[0] if errs else "")
             return None
-        st.env["__aliases__"][name] = value
+        for n, x in pairs:
+            st.env["__aliases__"][n] = x
         self._advance(st, resp)
         self._ok(s, st, won, before, ps_before)
         return Node(won)
@@ -658,8 +813,9 @@ class PaperProver:
             return None
         self._advance(st, resp)
         self._remember(st, hyp)
+        parts = self._split_and(s.args["prop"], hyp, st)
         self._ok(s, st, won, before, ps_before)
-        return _seq(self._pending + [Node(won)])
+        return _seq(self._pending + [Node(won)] + parts)
 
     def _s_fact(self, s: A.Sentence, st: State, extra_forms: bool = False) -> Node | None:
         before, ps_before = list(st.goals), st.ps
@@ -673,14 +829,23 @@ class PaperProver:
             if tac is None:
                 return None
         else:
-            plean = self.term(prop, st)
-            check = self.s._tac(f"have {name} : {plean} := by sorry", st.ps)
-            errs = errors_of(check)
-            if errs:
-                self._fail(s, st, friendly(errs[0]), before, ps_before, errs[0])
+            variants, first_err = [], None  # 2·(7/2) = 7: as ℕ, 7/2 would be 3
+            for v in self._number_variants(prop, st):
+                errs = errors_of(self.s._tac(f"have {name} : {v} := by sorry", st.ps))
+                if errs:
+                    first_err = first_err or errs[0]
+                else:
+                    variants.append(v)
+            if not variants:
+                self._fail(s, st, friendly(first_err), before, ps_before, first_err)
                 return None
-            alts = self._alternatives(prop, plean, cites, st, defs)
-            tac, resp, errs = self._send([f"have {name} : {plean} := by {a}" for a in alts], st, budget=True)
+            plean = variants[0]
+            tac = None
+            for plean in variants:
+                alts = self._alternatives(prop, plean, cites, st, defs)
+                tac, resp, errs = self._send([f"have {name} : {plean} := by {a}" for a in alts], st, budget=True)
+                if tac is not None:
+                    break
             if tac is None and st.after_gap:
                 return self._provisional(s, st, name, f"have {name} : {plean} := by sorry", before, ps_before)
             if tac is None:
@@ -688,14 +853,36 @@ class PaperProver:
                 return None
             self._advance(st, resp)
         self._remember(st, name)
-        node_list = self._pending + [Node(tac)]
-        closer, resp, _ = self._send([f"exact {name}", f"exact Or.inl {name}", f"exact Or.inr {name}"], st)  # the
+        node_list = self._pending + [Node(tac)] + (self._split_and(prop, name, st) if not chain else [])
+        links = getattr(self, "_chain_links", None)
+        self._chain_links = None
+        closer, resp, _ = self._send([f"exact {name}", f"exact Or.inl {name}", f"exact Or.inr {name}"]
+                                     + ([f"exact {links}"] if links else []), st)  # the
         # sentence states what was left to show (or one side of an `or`)
         if closer is not None and len(resp.get("goals", [])) < len(st.goals):
+            st.done_ps = st.ps
             self._advance(st, resp)
             node_list.append(Node(closer))
         self._ok(s, st, tac, before, ps_before)
         return _seq(node_list)
+
+    def _number_variants(self, e: A.Expr, st: State) -> list[str]:
+        """How to read a formula: as written, and, if it has no variables, also over ℝ and ℚ."""
+        out = [self.term(e, st)]
+        if not _has_names(e, st.env):
+            tr = self.tr
+            for ty in ("ℝ", tr._literal_type(e, st.env)):
+                if not ty:
+                    continue
+                tr._ascribe = tr._default_ty = ty
+                tr._container_typed = False
+                try:
+                    out.append(tr._t(e, dict(st.env)).text)
+                except QedSyntaxError:
+                    pass
+                finally:
+                    tr._ascribe = tr._default_ty = None
+        return list(dict.fromkeys(out))
 
     def _chain(self, s, prop: A.Chain, cites, defs, st: State, name, before, ps_before) -> str | None:
         """Then a = b ≤ c: each link by its own standard step, then calc gives a ≤ c."""
@@ -727,6 +914,16 @@ class PaperProver:
                        before, ps_before, errs[0] if errs else "")
             return None
         self._advance(st, resp)
+        if len(links) > 1:  # every link holds too: 0 < x ≤ 2x also says 0 < x and x ≤ 2x
+            lhs = [terms[0]] + [rhs for _, rhs, _ in links[:-1]]
+            conj = " ∧ ".join(f"({l} {sym} {rhs})" for l, (sym, rhs, _) in zip(lhs, links))
+            proofs = ", ".join(f"by {proof}" for _, _, proof in links)
+            each = f"have {name}_links : {conj} := ⟨{proofs}⟩"
+            ok, resp2, _ = self._send([each], st)
+            if ok is not None:
+                self._advance(st, resp2)
+                won = f"{won}\n{each}"
+                self._chain_links = f"{name}_links"
         return won
 
     def _provisional(self, s: A.Sentence, st: State, name: str | None, tac: str, before, ps_before) -> Node | None:
@@ -749,6 +946,9 @@ class PaperProver:
                                           f"(intro hh; norm_num at hh) | (norm_num; done) | (intro hh; simp_all)"), st.ps)
         if not errors_of(refute) and "proofState" in refute:
             msg = "This is false here: Lean proved the opposite from what we know so far."
+        elif re.search(r"(?<![≤≥<>!:])=(?!>)", plean) and "∀" not in plean and "→" not in plean and not cites:
+            msg = ("The two sides aren't equal by algebra. Is the line true? Try a number, e.g. 1. "
+                   "If it rests on an earlier line, say so: … by (label)")
         else:
             src = ", ".join(st.shown.get(c, c) for c in cites) if cites else "the lines above"
             msg = (f"I can't see why this follows from {src}. Add a line in between, or say why: "
@@ -806,7 +1006,7 @@ class PaperProver:
         """`Done.` and the end of a block: the goal from what we have (cheap steps only)."""
         recent = list(reversed(st.facts[-4:]))
         cands = ["assumption"] + [f"exact {c}" for c in recent] + [
-            "(constructor <;> assumption)", "tauto", "linarith", "(simp_all; done)", "norm_num",
+            "(constructor <;> assumption)", "tauto", "linarith", "module", "(simp_all; done)", "norm_num",
             "(exact Set.Subset.antisymm ‹_› ‹_›)", "positivity", "nlinarith", "omega"]
         won, resp, _ = self._send(cands, st, budget=True, close=True)
         if won is None:
@@ -1022,6 +1222,16 @@ class PaperProver:
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
+
+def _has_names(e, env: dict) -> bool:
+    """Does the formula mention a variable (or anything that isn't a number)?"""
+    if isinstance(e, A.Name):
+        return True
+    if isinstance(e, (A.Call, A.Binder, A.Raw, A.SetLit, A.SetBuilder, A.Sum)):
+        return True
+    return any(_has_names(v, env) for v in vars(e).values() if isinstance(v, A.Expr)) or \
+        any(_has_names(x, env) for v in vars(e).values() if isinstance(v, list) for x in v if isinstance(x, A.Expr))
+
 
 def _with_budget(tac: str) -> str:
     """Wrap the proof part of a tactic in a heartbeat budget."""

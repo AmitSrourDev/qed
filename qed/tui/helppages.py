@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..help import KEYS, VERBS
 from ..lang.notation import CATALOG, CATEGORIES
-from .commands import BY_NAME, COMMANDS, TUTOR, TUTOR_HOME, is_done
+from .commands import BY_NAME, COMMANDS, TUTOR, TUTOR_HOME, TUTOR_PAPER, TUTOR_PAPER_HOME, is_done, is_tutor
 
 LINK = re.compile(r"\|([^|\s][^|]*?)\|")
 FOOTER = "\n\n─────\nEnter (or K, Ctrl-]) opens the link under the cursor · Backspace goes back · q closes · / searches"
@@ -143,9 +143,14 @@ def notation_group(cat: str) -> str:
 
 def chapter_folder(current: Path | None) -> Path:
     """The tutor you're working in: the current file's folder if it's a tutor, else ~/.qed/tutor."""
-    if current is not None and current.parent.name == "tutor":
+    if current is not None and is_tutor(current):
         return current.parent
     return TUTOR_HOME if TUTOR_HOME.exists() else TUTOR
+
+
+def is_source(folder: Path) -> bool:
+    """The shipped lessons (not your copy in ~/.qed)."""
+    return folder in (TUTOR, TUTOR_PAPER)
 
 
 def chapters_page(current: Path | None = None) -> str:
@@ -156,7 +161,7 @@ def chapters_page(current: Path | None = None) -> str:
         text = path.read_text()
         m = re.search(r"Chapter \d+ · (.+)", text)
         title = m.group(1).strip() if m else path.stem
-        todos = len(re.findall(r"^\s+todo\b", text, re.M))
+        todos = len(re.findall(r"^\s+(?:todo\b|…\s*$)", text, re.M))
         state = "✔ done" if is_done(path) and not todos else "open" + (f" · {todos} todo" if todos else "")
         here = "  ◀ you are here" if current is not None and path.name == current.name else ""
         out.append(f"  |chapter:{path.name[:2]}|  {title:<44} {state}{here}")
@@ -203,18 +208,21 @@ KEYS
   Space =   line up the reasons in a column                        (:format)
 
 The full language, with every rule: docs/proof-language.md in the qed folder.
+The lessons, from your first proof to linear algebra:  qed tutor --paper  (or :tutor paper)
 
-See also: |results| · |hints| · |notation|""",
+See also: |tutor| · |results| · |hints| · |notation|""",
     "tutor": """Tutor
 ═════
   qed tutor          (in the shell) opens the first unfinished chapter
+  qed tutor --paper  the same lessons, with proofs written as on paper (Claim. Proof. Let … ∎)
   :tutor 5           open chapter 5               :tutor! start over (fresh copies)
+  :tutor paper 5     chapter 5 of the paper tutor
   gt   or :next      next chapter                  (saves your work first)
   gT   or :prev      previous chapter              (saves your work first)
   :chapters          list of chapters; Enter opens one   [Space c]
 
-A chapter is finished when nothing is false, ✘ or ⚠ and no todo is left; qed says so.
-Answers are at the bottom of each chapter. Your work lives in ~/.qed/tutor.
+A chapter is finished when nothing is false, ✘ or ⚠ and no todo or … is left; qed says so.
+Answers are at the bottom of each chapter. Your work lives in ~/.qed/tutor (and ~/.qed/tutor-paper).
 
 See also: |chapters| · |results| · |loop|""",
     "results": """What the marks mean

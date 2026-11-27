@@ -1,0 +1,101 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed paper tutor · Chapter 4 · Your first proof
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Claim Let Then …
+#
+# THE IDEA: what is a proof?
+#   Is  2·x = x + x  true for every real x? Checking x = 1, 2, 3, … proves
+#   nothing: there are infinitely many numbers and we can't check them all.
+#   A proof argues about an ARBITRARY x: a number we know nothing about.
+#   Whatever we can show for it is shown for every x at once.
+#
+#   On paper:
+#       Claim.  For every x ∈ ℝ, 2x = x + x.
+#       Proof.  Let x ∈ ℝ.                 ← "let x be any real number": we assume nothing about it
+#               Then 2x = x + x.            ← by algebra
+#       ∎
+#
+#   In qed you write exactly that, one sentence per line. Lean checks every
+#   sentence, and the whole proof again at ∎.
+#
+# WHO CHOOSES?
+#   In "for every x", someone else (call them the opponent) chooses x. You don't
+#   get a convenient value: you just give their number a name and argue for it.
+#   That is all  Let x ∈ ℝ.  does.
+#
+# ┌─ THE PROOF LOOP ── you will use it for every proof from now on ────────┐
+# │ 1. READ   what's left to show: the goal pane, after ⊢. Find its MAIN     │
+# │           symbol, the outermost one.                                     │
+# │ 2. OPEN   the main symbol tells you which sentence to write.             │
+# │ 3. USE    what you know (the lines above ⊢). Nothing yet — later.        │
+# │ 4. CLOSE  only a calculation left? State it: Then … . Lean checks it.    │
+# │ Then READ again. Nothing left (✔ ∎ at the end of the line)? Write ∎.     │
+# │                                                                          │
+# │ toolbox so far:   ∀ → Let x ∈ ℝ.        = (algebra) → Then … = … .       │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# THE WORDS
+#   Claim (name). statement    start a claim. The name in brackets is yours to choose.
+#   Proof.                     the proof starts on the next line
+#   Let x ∈ ℝ.                 "for every x" to show: name the opponent's choice
+#   Then … .                   a sentence that follows (here: by algebra)
+#   ∎                          end of proof (Lean replies ∎ when it agrees)
+#   …                          "not written yet": a gap Lean marks ⚠
+#
+# ── Worked example (solution shown) ──────────────────────────────────────
+# Put the cursor on each line below (j) and watch the goal pane change.
+Claim (double). For every x ∈ ℝ, 2x = x + x.
+Proof.
+  Let x ∈ ℝ.            # READ ∀ · OPEN  "Let x be any real number."
+  Then 2x = x + x.      # READ = · CLOSE "Then 2x = x + x (by algebra)."
+∎
+#
+# ── Exercise 1: change nothing but the numbers ────────────────────────────
+# Same two sentences. Replace  …  with them:   Let x ∈ ℝ.   then   Then … .
+Claim (triple). For every x ∈ ℝ, 3x = x + x + x.
+Proof.
+  …
+∎
+#
+# ── Exercise 2: two variables ─────────────────────────────────────────────
+# READ: ∀ a, b  → one sentence names both:  Let a, b ∈ ℝ.  Then CLOSE.
+Claim (swap sum). For all a, b ∈ ℝ, a + b = b + a.
+Proof.
+  …
+∎
+#
+# ── Exercise 3: a famous identity ─────────────────────────────────────────
+# (a + b)² = a² + 2ab + b². The same loop; Lean does the expanding.
+Claim (square of a sum). For all a, b ∈ ℝ, (a + b)² = a² + 2ab + b².
+Proof.
+  …
+∎
+#
+# ── Exercise 4: when the CLAIM is wrong ───────────────────────────────────
+# ✎ The sentences below are right, but Lean marks ✘: the statement is false
+#   (try x = 1: 2² = 4, but 1² + 1 = 2). Fix the CLAIM (and its last line):
+#   (x + 1)² really equals x² + 2x + 1.
+Claim (plus one squared). For every x ∈ ℝ, (x + 1)² = x² + 1.
+Proof.
+  Let x ∈ ℝ.
+  # ✎ and here too: the last sentence states the claim, so fix it the same way.
+  Then (x + 1)² = x² + 1.
+∎
+#
+# WHAT YOU LEARNED
+#   A proof handles an arbitrary value. The loop: READ the main symbol, OPEN with
+#   the sentence it asks for, CLOSE by stating what's left. When Lean says ✘,
+#   ask first: is the claim even true?
+#
+# ════ Answers (only when stuck) ════
+# @answer triple
+#   Let x ∈ ℝ.
+#   Then 3x = x + x + x.
+# @answer swap_sum
+#   Let a, b ∈ ℝ.
+#   Then a + b = b + a.
+# @answer square_of_a_sum
+#   Let a, b ∈ ℝ.
+#   Then (a + b)² = a² + 2ab + b².
+# @fix Claim (plus one squared). For every x ∈ ℝ, (x + 1)² = x² + 2x + 1.
+# @fix Then (x + 1)² = x² + 2x + 1.
