@@ -1,0 +1,93 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 5 · If … then
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: => assume linarith use
+#
+# THE IDEA
+#   "If x > 2, then x + 1 > 3."  This does not say x > 2. It says: IN CASE
+#   x > 2, it follows that x + 1 > 3. To prove an "if P then Q":
+#       suppose P is true, and show that Q follows.
+#   The supposition becomes something you are GIVEN. You may use it.
+#
+#   On paper:
+#       Claim.  For all real x, if x > 2 then x + 1 > 3.
+#       Proof.  Let x be any real number.
+#               Suppose x > 2.                       ← now a given, called h
+#               Adding 1 to both sides: x + 1 > 3.  ∎
+#
+# THE WORDS
+#   P => Q          shows as P → Q:  "if P then Q"
+#   assume h        → goal: suppose P, and call it h. h appears ABOVE ⊢.
+#   assume h1 h2    two "if"s in a row: P → Q → R
+#   linarith        FINISH an inequality (or equation) that follows from the
+#                   givens by adding them up and multiplying by numbers
+#   use h           FINISH when a given says exactly what the goal says
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ the main symbol → MOVE → USE the givens → FINISH. Repeat.           │
+# │ toolbox:   ∀ → take x       → → assume h                                 │
+# │ finish:    = by algebra → ring     follows from givens → linarith        │
+# │            a given IS the goal → use h                                   │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example (solution shown) ──────────────────────────────────────
+# Think it through with the loop before reading the code:
+#   READ  ∀ x ∈ ℝ: x > 2 → x + 1 > 3     main symbol ∀    MOVE take x
+#   READ  x > 2 → x + 1 > 3              main symbol →    MOVE assume h
+#   READ  x + 1 > 3   (given h : x > 2)  no logic left    FINISH linarith
+claim plus_one: all x in R: x > 2 => x + 1 > 3
+  take x                # READ ∀ · MOVE take x        "Let x be any real number."
+  assume h              # READ → · MOVE assume h      "Suppose x > 2."
+  linarith              # FINISH from h                "Add 1 to both sides."
+qed
+#
+# ── Exercise 1: change the numbers only ───────────────────────────────────
+claim plus_two: all x in R: x > 5 => x + 2 > 7
+  todo
+qed
+#
+# ── Exercise 2: same moves, multiply instead of add ───────────────────────
+# (if x > 3 then 2x > 6: "multiply both sides by 2" — linarith can do that)
+claim twice: all x in R: x > 3 => 2*x > 6
+  todo
+qed
+#
+# ── Exercise 3: two givens ────────────────────────────────────────────────
+# READ: ∀ x y, then →, then → again. Name both suppositions: assume h1 h2.
+claim add_both: all x y in R: x > 1 => y > 2 => x + y > 3
+  todo
+qed
+#
+# ── Exercise 4: the given IS the goal ─────────────────────────────────────
+# After take and assume, look at the goal pane: h says exactly the goal.
+claim same: all x in R: x >= 0 => x >= 0
+  todo
+qed
+#
+# ── Exercise 5: subtraction flips things ──────────────────────────────────
+# If x < 1 then 3 − x > 2. Same loop; linarith knows how to rearrange.
+claim sub_flip: all x in R: x < 1 => 3 - x > 2
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer plus_two
+#   take x
+#   assume h
+#   linarith
+# @answer twice
+#   take x
+#   assume h
+#   linarith
+# @answer add_both
+#   take x y
+#   assume h1 h2
+#   linarith
+# @answer same
+#   take x
+#   assume h
+#   use h
+# @answer sub_flip
+#   take x
+#   assume h
+#   linarith

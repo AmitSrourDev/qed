@@ -34,14 +34,30 @@ VERBS = {
 }
 
 WORDS = {
-    "all": "all x in R: P   — for every real x, P", "some": "some x in Z: P   — there is an integer x with P",
-    "in": "x in S   — membership; in binders: the type or set", "=>": "P => Q   — if P then Q",
-    "<=>": "P <=> Q   — P if and only if Q", "and": "P and Q", "or": "P or Q", "not": "not P",
+    "all": "∀ x ∈ ℝ: P   — for EVERY real x, P. Opponent picks x → you write: take x   (type: all)",
+    "some": "∃ n ∈ ℤ: P   — there is SOME integer n with P. You pick n → you write: pick 7   (type: some)",
+    "in": "x ∈ S   — x is a member of S; after ∀/∃ it names where x lives   (type: in)",
+    "=>": "P → Q   — if P then Q. Prove it: assume P (call it h), then prove Q   (type: =>)",
+    "<=>": "P ↔ Q   — P if and only if Q: two directions, prove each after split   (type: <=>)",
+    "and": "P ∧ Q   — both P and Q. Prove it: split   (type: and)",
+    "or": "P ∨ Q   — at least one of P, Q. Prove it: left or right   (type: or)",
+    "not": "¬P   — P is false. Prove it: assume P, reach a contradiction   (type: not)",
     "even": "even n  — n = k + k for some k", "odd": "odd n  — n = 2k + 1 for some k",
     "prime": "prime p  — p ≥ 2 with no divisors but 1 and p", "dvd": "a dvd b  — a divides b",
     "det": "det A  — determinant", "span": "span {u, v}  — all linear combinations",
     "independent": "independent [u, v]  — no nontrivial combination is 0",
-    "sum": "sum i in 0..n: e   — e summed over i = 0 … n",
+    "sum": "∑ᵢ₌₀ⁿ e   — e added up for i = 0, 1, …, n   (type: sum i in 0..n: e)",
+    "notin": "x ∉ S  — x is not a member of S   (type: notin)",
+    "sub": "A ⊆ B  — every member of A is a member of B   (type: sub)",
+    "cap": "A ∩ B  — members of both A and B   (type: cap)",
+    "cup": "A ∪ B  — members of A or B (or both)   (type: cup)",
+    "<=": "a ≤ b  — a is at most b   (type: <=)", ">=": "a ≥ b  — a is at least b   (type: >=)",
+    "!=": "a ≠ b  — a and b are different   (type: !=)", "==": "a = b  — equal   (type: ==)",
+    "*": "a · b  — times   (type: *)", "^": "x², xⁿ  — powers; Aᵀ transpose, A⁻¹ inverse   (type: x^2, A^T, A^-1)",
+    "<-": "rw ←h  — rewrite right-to-left: replace h's right side by its left side   (type: <-)",
+    "sqrt": "√x  — square root   (type: sqrt)", "pi": "π  — 3.14159…   (type: pi)",
+    "N": "ℕ  — natural numbers 0, 1, 2, …   (type: N)", "Z": "ℤ  — integers …, -1, 0, 1, …   (type: Z)",
+    "Q": "ℚ  — fractions   (type: Q)", "R": "ℝ  — real numbers   (type: R)", "C": "ℂ  — complex numbers   (type: C)",
 }
 
 KEYS = [
@@ -54,10 +70,12 @@ KEYS = [
     ("Space i", "insert the last suggestion as the next proof step"),
     ("Space t", "toggle the Lean pane (see the Lean behind each line)"),
     ("Space f", "fact list by topic"),
+    ("Space u", "switch paper notation (∀ ∈ ℝ x² ∑) ⇄ typed ASCII, whole file"),
     ("] e  / [ e", "next / previous problem"),
     (":w :q :wq :e", "write / quit / write+quit / open file"),
     (":export [f]", "write the generated Lean 4 file"),
-    (":set ascii", "goals in typed spelling (:set unicode to undo); :set rnu for relative numbers"),
+    (":set rnu", "relative line numbers"),
+    (":next :prev", "next / previous file in this folder (tutor chapters); :tutor N opens chapter N"),
     (":help [verb]", "this help, or one verb"),
 ]
 

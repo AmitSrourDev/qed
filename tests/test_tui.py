@@ -71,3 +71,35 @@ def test_commands_write_and_refuse_dirty_quit(tmp_path):
     assert ui.ascii
     run_command(ui, "help take")
     assert "intro" in ui.message
+
+
+def test_symbols_render_on_open_and_toggle(tmp_path):
+    ui = make_ui(tmp_path, "claim c: all x in R: x^2 >= 0\n")
+    assert ui.buffer.text.startswith("claim c: ∀ x ∈ ℝ: x² ≥ 0") and not ui.modified
+    ui.toggle_symbols()
+    assert ui.buffer.text.startswith("claim c: all x in R: x^2 >= 0") and ui.ascii
+    ui.toggle_symbols()
+    assert "∀" in ui.buffer.text
+
+
+def test_live_conversion_and_single_backspace(tmp_path):
+    from prompt_toolkit.key_binding.vi_state import InputMode
+
+    ui = make_ui(tmp_path, "")
+    ui.app.vi_state.input_mode = InputMode.INSERT
+    for ch in "sum k in 1..m:":
+        ui.buffer.insert_text(ch)
+    assert ui.buffer.text == "∑ₖ₌₁ᵐ"
+    ui.finish_word(ui.buffer)
+    from qed.lang.symbols import SIGMA_BLOCK
+    assert SIGMA_BLOCK.fullmatch(ui.buffer.text)
+
+
+def test_hover_on_indentation_explains_the_line(tmp_path):
+    ui = make_ui(tmp_path, "claim c: all x in R: x == x\n  take x\n")
+    ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(1, 0)
+    keys.hover(ui)
+    assert ui.message.startswith("take —")
+    ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(0, 9)  # on ∀
+    keys.hover(ui)
+    assert "EVERY" in ui.message

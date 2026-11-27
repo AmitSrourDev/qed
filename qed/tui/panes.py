@@ -141,6 +141,10 @@ def status_fragments(app: "QedApp") -> StyleAndTextTuples:
     counts = app.report.counts() if app.report else {}
     tally = "  ".join(f"{s}{counts[k]}" for k, s in (("done", "∎"), ("ok", "✔"), ("error", "✘"), ("warn", "⚠"))
                       if counts.get(k))
+    todos = app.todo_count()
+    if todos:
+        tally += f"  todo {todos}"
+    tally += "   " + ("ASCII" if app.ascii else "∀∃ℝ")
     modified = " [+]" if app.modified else ""
     lean = app.lean_status_text()
     mode_cls = "class:status.insert" if mode == "INSERT" else "class:status.mode"

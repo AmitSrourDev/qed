@@ -1,0 +1,88 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 13 · Sums and induction
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: sum induct
+#
+# THE IDEA: SUMS
+#   ∑ᵢ₌₀ⁿ i  means  0 + 1 + 2 + … + n.  The ∑ (sigma) says "add up", the bottom
+#   says where the index i starts, the top where it stops.
+#   Type it as   sum i in 0..n: i    and qed draws the sigma when you type the ':'.
+#
+# THE IDEA: INDUCTION (dominoes)
+#   To prove a statement P(n) for EVERY natural number n:
+#       BASE  prove P(0).                     (the first domino falls)
+#       STEP  prove: if P(k), then P(k + 1).  (each domino knocks over the next)
+#   Then P holds for 0, so for 1, so for 2, … for all n.
+#   In the step you are GIVEN P(k), called the induction hypothesis (ih).
+#
+#   On paper (Gauss's sum):
+#       Claim. For all n:  (0 + 1 + … + n)·2 = n·(n + 1).
+#       Base.  n = 0:  0·2 = 0 = 0·1.  ✓
+#       Step.  Suppose (0 + … + k)·2 = k(k + 1).            ← ih
+#              (0 + … + k + (k+1))·2 = (0 + … + k)·2 + (k+1)·2
+#                                    = k(k + 1) + 2(k + 1)  ← by ih
+#                                    = (k + 1)(k + 2).  ∎
+#
+# THE WORDS
+#   sum i in 0..n: e         ∑ᵢ₌₀ⁿ e
+#   induct n as k ih         two goals: first the base (n = 0), then the step
+#                            (from k, with ih, to k + 1)
+#   Finset.sum_range_succ    a fact: ∑ up to k+1 = (∑ up to k) + the last term
+#   pow_succ                 a fact: 2^(k+1) = 2^k · 2
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ A statement for every n ∈ ℕ that builds on the previous n → induct.     │
+# │ Then the loop runs TWICE: once for the base, once for the step.          │
+# │ In the step: split off the last term (rw Finset.sum_range_succ), USE ih  │
+# │ (rw ih), FINISH (ring).                                                  │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example: Gauss's sum ──────────────────────────────────────────
+claim gauss: all n in N: (sum i in 0..n: i) * 2 == n * (n + 1)
+  take n
+  induct n as k ih                         # two goals: base, then step
+  simp                                     # BASE: n = 0
+  rw Finset.sum_range_succ, add_mul, ih    # STEP: split off k+1, distribute, use ih
+  ring                                     # FINISH: k(k+1) + (k+1)·2 = (k+1)(k+2)
+qed
+# On the  rw  line, watch the goal pane: ∑ᵢ₌₀ᵏ⁺¹ becomes ∑ᵢ₌₀ᵏ plus the last term,
+# then ih replaces the sum by k·(k + 1).
+#
+# ── Exercise 1: the sum of the first odd numbers is a square ──────────────
+# 1 + 3 + 5 + … + (2n + 1) = (n + 1)². Same pattern: base simp; step rw, ih, ring.
+# (here no add_mul is needed: rw Finset.sum_range_succ, ih)
+claim odd_sum: all n in N: (sum i in 0..n: (2*i + 1)) == (n + 1)^2
+  todo
+qed
+#
+# ── Exercise 2: even numbers ──────────────────────────────────────────────
+claim even_sum: all n in N: (sum i in 0..n: 2*i) == n * (n + 1)
+  todo
+qed
+#
+# ── Exercise 3: induction without a sum ───────────────────────────────────
+# 2ⁿ ≥ n + 1.  Base: 2⁰ = 1 ≥ 1 (norm).  Step: rw pow_succ turns 2^(k+1) into
+# 2^k · 2; with ih : 2^k ≥ k + 1, linarith finishes.
+claim pow_two_ge: all n in N: 2^n >= n + 1
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer odd_sum
+#   take n
+#   induct n as k ih
+#   simp
+#   rw Finset.sum_range_succ, ih
+#   ring
+# @answer even_sum
+#   take n
+#   induct n as k ih
+#   simp
+#   rw Finset.sum_range_succ, ih
+#   ring
+# @answer pow_two_ge
+#   take n
+#   induct n as k ih
+#   norm
+#   rw pow_succ
+#   linarith

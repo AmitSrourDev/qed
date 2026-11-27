@@ -1,0 +1,113 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 11 · Inequalities, facts, and getting unstuck
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: positivity nlinarith with
+#
+# THE IDEA
+#   linarith only adds givens up. Squares and products need one more idea:
+#       a square is never negative:   (anything)² ≥ 0
+#   Many famous inequalities come from that single fact. For example
+#       2ab ≤ a² + b²    because    0 ≤ (a − b)² = a² − 2ab + b²
+#
+#   You will also meet FACTS: results already proved in Lean's library
+#   (Mathlib), each with a name, such as  sq_nonneg : 0 ≤ a²  for every a.
+#   You don't have to remember names. Ask qed:
+#       ?         three times: a question → the moves that fit → what Lean confirms
+#       Space s   search the library for one fact that closes the goal
+#       Space i   insert the suggestion as your next line
+#       K         on a fact's name: what it says
+#       Space f   browse facts by topic
+#
+# THE WORDS
+#   positivity               FINISH 0 < e or 0 ≤ e when it's clear from the shape
+#                            (squares, sums of positives …)
+#   nlinarith                like linarith, but also multiplies givens together
+#   nlinarith with fact      … and gets an extra fact to work with
+#   use fact(arguments)      FINISH with a library fact, e.g.  use sq_nonneg(x)
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.     STUCK? press ? (and again, and again)     │
+# │ finish for ≤ <:  linarith (adds givens) · nlinarith (multiplies too)      │
+# │                  positivity (shape) · use fact · nlinarith with fact      │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: obvious from the shape ─────────────────────────────
+claim sq_plus_one: all x in R: x^2 + 1 > 0
+  take x
+  positivity            # FINISH: a square plus 1 is positive
+qed
+#
+# ── Worked example 2: multiplying givens ─────────────────────────────────
+#   On paper: Suppose x > 1. Then x·x > 1·x, i.e. x² > x.  ∎
+claim sq_gt_self: all x in R: x > 1 => x^2 > x
+  take x
+  assume h
+  nlinarith             # multiplies h by itself / by x
+qed
+#
+# ── Worked example 3: the key fact, given by name ────────────────────────
+#   On paper: 0 ≤ (a − b)² = a² − 2ab + b², so 2ab ≤ a² + b².  ∎
+claim two_ab: all a b in R: 2*a*b <= a^2 + b^2
+  take a b
+  nlinarith with sq_nonneg(a - b)    # "since (a − b)² ≥ 0"
+qed
+# Put the cursor on sq_nonneg and press K: Lean shows what the fact says.
+#
+# ── Worked example 4: a chain of inequalities ────────────────────────────
+#   On paper: Suppose x ≥ 2. Then x² = x·x ≥ 2·2 = 4.  ∎
+claim sq_ge_four: all x in R: x >= 2 => x^2 >= 4
+  take x
+  assume h
+  calc x^2
+     == x*x      by ring
+     >= 2*2      by nlinarith
+     == 4        by norm
+qed
+#
+# ── Exercise 1: shape ─────────────────────────────────────────────────────
+claim sq_plus_four: all x in R: x^2 + 4 > 0
+  todo
+qed
+#
+# ── Exercise 2: multiply ──────────────────────────────────────────────────
+claim sq_gt_double: all x in R: x > 2 => x^2 > 2*x
+  todo
+qed
+#
+# ── Exercise 3: the same key fact, statement flipped ──────────────────────
+claim two_ab_flipped: all a b in R: a^2 + b^2 >= 2*a*b
+  todo
+qed
+#
+# ── Exercise 4: practise getting unstuck ──────────────────────────────────
+# After take a b, put the cursor on  todo  and press ? three times. Read each
+# answer. If the finish needs a fact, think: which square is ≥ 0 here?
+claim half_sum: all a b in R: a*b <= (a^2 + b^2) / 2
+  todo
+qed
+#
+# ── Exercise 5: find a fact with search ───────────────────────────────────
+# After take x y and assume hx hy, put the cursor on todo and press Space s.
+# Lean searches its library; Space i inserts what it found.
+claim product_nonneg: all x y in R: 0 <= x => 0 <= y => 0 <= x*y
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer sq_plus_four
+#   take x
+#   positivity
+# @answer sq_gt_double
+#   take x
+#   assume h
+#   nlinarith
+# @answer two_ab_flipped
+#   take a b
+#   nlinarith with sq_nonneg(a - b)
+# @answer half_sum
+#   take a b
+#   nlinarith with sq_nonneg(a - b)
+# @answer product_nonneg
+#   take x y
+#   assume hx hy
+#   use mul_nonneg(hx, hy)

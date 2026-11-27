@@ -1,0 +1,107 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 6 · Using an equation: rewrite, chain, stepping stones
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: rw calc have
+#
+# THE IDEA
+#   Three habits every written proof uses:
+#
+#   1. SUBSTITUTE.  "Since x = 2y, replace x by 2y."  An equation you are given
+#      lets you swap its left side for its right side.
+#
+#   2. CHAIN.  a = b = c = d, each step with its reason. The chain proves a = d.
+#      This is how long calculations are written so a reader can check them.
+#
+#   3. STEPPING STONES.  Prove a small fact first ("so 2x = 6"), then use it.
+#
+# THE WORDS
+#   rw h                 replace h's left side by its right side, in the goal
+#   rw h1, h2            two replacements, in order
+#   calc a               a chain; each next line:   == b   by <reason>
+#      == b  by ring       (also <=, <, >=, > for inequality chains)
+#      == c  by rw h
+#   have h2: P by …      prove P right now, keep it as the given h2
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.   USE now has a tool: rw h (substitute h).  │
+# │ toolbox:   ∀ → take    → → assume    a given equation → rw h             │
+# │ finish:    ring · linarith · use h        long calculation → calc        │
+# │            need a small fact first → have h2: … by …                     │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: substitute ─────────────────────────────────────────
+#   On paper: Let x, y be real. Suppose x = 2y. Then x + y = 2y + y = 3y.  ∎
+claim subst: all x y in R: x == 2*y => x + y == 3*y
+  take x y              # READ ∀ · MOVE take x y        "Let x, y be real."
+  assume h              # READ → · MOVE assume h        "Suppose x = 2y."
+  rw h                  # USE h: x becomes 2·y           "Replace x by 2y: 2y + y = 3y."
+  ring                  # FINISH                         "by algebra."
+qed
+# (Put the cursor on  rw h  and look at the goal pane: x is gone.)
+#
+# ── Exercise 1: substitute ───────────────────────────────────────────────
+claim subst2: all x y in R: x == 3*y => x - y == 2*y
+  todo
+qed
+#
+# ── Worked example 2: a chain ────────────────────────────────────────────
+#   On paper: Suppose a = b + 1. Then a² = (b + 1)²   since a = b + 1
+#                                         = b² + 2b + 1   by algebra.  ∎
+claim chain: all a b in R: a == b + 1 => a^2 == b^2 + 2*b + 1
+  take a b
+  assume h
+  calc a^2                          # FINISH with a chain, one reason per step
+     == (b + 1)^2      by rw h      #   since a = b + 1
+     == b^2 + 2*b + 1  by ring      #   by algebra
+qed
+#
+# ── Exercise 2: the same chain with other numbers ─────────────────────────
+# Change the chain above: a = b + 2, so a² = (b + 2)² = b² + 4b + 4.
+claim chain2: all a b in R: a == b + 2 => a^2 == b^2 + 4*b + 4
+  todo
+qed
+#
+# ── Worked example 3: a stepping stone ────────────────────────────────────
+#   On paper: Suppose 2x + 1 = 7. Subtracting 1, 2x = 6. Dividing by 2, x = 3.  ∎
+claim solve: all x in R: 2*x + 1 == 7 => x == 3
+  take x
+  assume h
+  have h2: 2*x == 6 by linarith     # "Subtracting 1 from both sides, 2x = 6."
+  linarith                          # "Dividing by 2, x = 3."
+qed
+#
+# ── Exercise 3: solve an equation, with a stepping stone ──────────────────
+# 3x − 2 = 10.  Stone: 3x = 12.  Then x = 4.
+claim solve2: all x in R: 3*x - 2 == 10 => x == 4
+  todo
+qed
+#
+# ── Exercise 4: two givens, two substitutions ─────────────────────────────
+# Suppose x = y + 2 and y = 5. Show x = 7.   hint: rw h1, h2  then FINISH
+# (after both replacements the goal is 5 + 2 = 7, and linarith settles it)
+claim two_steps: all x y in R: x == y + 2 => y == 5 => x == 7
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer subst2
+#   take x y
+#   assume h
+#   rw h
+#   ring
+# @answer chain2
+#   take a b
+#   assume h
+#   calc a^2
+#      == (b + 2)^2      by rw h
+#      == b^2 + 4*b + 4  by ring
+# @answer solve2
+#   take x
+#   assume h
+#   have h2: 3*x == 12 by linarith
+#   linarith
+# @answer two_steps
+#   take x y
+#   assume h1 h2
+#   rw h1, h2
+#   linarith

@@ -344,6 +344,7 @@ def _names(src: str) -> list[str]:
 
 def parse_step(lineno: int, body: str, prev: A.Step | None) -> A.Step | None:
     body = re.sub(r"^[-·*]\s+", "", body)  # optional bullets
+    body = re.sub(r"^(_\s*)?([≤≥≠])", lambda m: (m.group(1) or "") + {"≤": "<=", "≥": ">=", "≠": "!="}[m.group(2)], body)
     if len(body) > 1 and body.startswith("`") and body.endswith("`"):  # a raw Lean tactic
         return A.Step(lineno, body, "raw", {"lean": body[1:-1]}, [lineno])
     rel = next((r for r in RELATIONS if body.startswith(r) and not body.startswith(r + "=")), None)

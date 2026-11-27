@@ -1,0 +1,109 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 10 · Not, and proof by contradiction
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: contra omega
+#
+# THE IDEA
+#   "not P" (¬P) says P is impossible. So to PROVE ¬P:
+#       suppose P, and show that this leads to something absurd.
+#   "Something absurd" has a name: False. Your goal becomes  False , and you
+#   reach it by finding two givens that contradict each other (x > 0 and x < 0).
+#
+#   PROOF BY CONTRADICTION works for any goal Q:
+#       suppose Q is false, and reach False. Then Q must be true.
+#
+#   On paper:
+#       Claim.  If x > 0 then x is not negative.
+#       Proof.  Suppose x > 0, and suppose (for contradiction) x < 0.
+#               Then 0 < x < 0, which is impossible.  ∎
+#
+# THE WORDS
+#   not P            shows as ¬P. Goal ¬P: use  assume h  (it means P → False)
+#   contra h         proof by contradiction: h is "the goal is false". New goal: False
+#   omega            FINISH for whole numbers (ℕ, ℤ): facts like n + 1 ≠ 0 in ℕ
+#   (linarith also finishes False when the givens clash)
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.                                              │
+# │ goals:   ∀ take · → assume · ∃ pick · ∧ ↔ split · ∨ left/right           │
+# │          ¬ assume (then reach False) · stuck? contra h                    │
+# │ givens:  rw h · get · cases                                              │
+# │ finish:  ring · linarith · use h · norm · omega · calc · have            │
+# │ The goal False means: find two givens that clash.                        │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: proving a 'not' ────────────────────────────────────
+claim not_negative: all x in R: x > 0 => not (x < 0)
+  take x                # READ ∀ · MOVE take x
+  assume h              # READ → · MOVE assume h      "Suppose x > 0."
+  assume h2             # READ ¬ · MOVE assume h2     "Suppose x < 0." Goal: False
+  linarith              # FINISH: h and h2 clash       "0 < x < 0 is impossible."
+qed
+#
+# ── Exercise 1: same moves ────────────────────────────────────────────────
+claim not_small: all x in R: x > 3 => not (x < 1)
+  todo
+qed
+#
+# ── Exercise 2: a number is never less than itself ────────────────────────
+claim not_less_self: all n in Z: not (n < n)
+  todo
+qed
+#
+# ── Worked example 2: proof by contradiction ─────────────────────────────
+#   On paper: Suppose x + x = 0. Assume, for contradiction, that x > 0.
+#             Then x + x > 0, contradicting x + x = 0. So x ≤ 0.  ∎
+claim at_most_zero: all x in R: x + x == 0 => x <= 0
+  take x
+  assume h
+  contra h2             # "Suppose not: h2 says x ≤ 0 is false." Goal: False
+  linarith              # h and h2 clash
+qed
+#
+# ── Exercise 3: by contradiction ──────────────────────────────────────────
+claim at_most_one: all x in R: 3*x == 3 => x <= 1
+  todo
+qed
+#
+# ── Worked example 3: "there is no …" ────────────────────────────────────
+#   ¬∃ n ∈ ℕ: n + 1 = 0.   Suppose there were such an n; unpack it; it's absurd.
+claim no_minus_one: not (some n in N: n + 1 == 0)
+  assume h              # READ ¬ · MOVE assume h     h : ∃ n, n + 1 = 0
+  get n, hn from h      # USE h: hn : n + 1 = 0
+  omega                 # FINISH: n + 1 = 0 is impossible in ℕ
+qed
+#
+# ── Exercise 4: there is no natural number with 2n + 1 = 0 ────────────────
+claim no_odd_zero: not (some n in N: 2*n + 1 == 0)
+  todo
+qed
+#
+# ── Exercise 5: a short chain ─────────────────────────────────────────────
+claim not_at_most_one: all x in R: x > 0 => not (x + 1 <= 1)
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer not_small
+#   take x
+#   assume h
+#   assume h2
+#   linarith
+# @answer not_less_self
+#   take n
+#   assume h
+#   linarith
+# @answer at_most_one
+#   take x
+#   assume h
+#   contra h2
+#   linarith
+# @answer no_odd_zero
+#   assume h
+#   get n, hn from h
+#   omega
+# @answer not_at_most_one
+#   take x
+#   assume h
+#   assume h2
+#   linarith

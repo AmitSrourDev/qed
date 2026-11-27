@@ -1,0 +1,136 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 9 · Definitions: even, odd, divides
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: even odd dvd unfold
+#
+# THE IDEA
+#   Mathematics runs on DEFINITIONS. To prove something about "even", you must
+#   use exactly what "even" means:
+#
+#       n is even    means   n = k + k   for some integer k
+#       n is odd     means   n = 2k + 1  for some integer k
+#       a divides b  means   b = a·c     for some integer c        (a ∣ b)
+#
+#   All three hide a "there exists" (∃ k …). That decides the moves:
+#       PROVE "n is even"    → ∃ hidden → YOU pick k          pick …
+#       GIVEN "n is even"    → someone hands you a k → unpack it: get k, hk from h
+#
+#   This chapter is the first real CHAIN: ∀, →, unpack a given, ∃, rewrite,
+#   algebra — every move you know, in one proof. Go slowly, use the loop.
+#
+# THE WORDS
+#   even n   odd n   a dvd b       (a dvd b shows as a ∣ b)
+#   unfold even at h               show the definition inside h (optional; it
+#                                  just lets you SEE the hidden ∃ in the goal pane)
+#   get k, hk from h               a given ∃: name the witness k, and hk its property
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.                                              │
+# │ goals:   ∀ take · → assume · ∃ pick · ∧ ↔ split · ∨ left/right           │
+# │          even / odd / ∣  are ∃ in disguise → pick                         │
+# │ givens:  equation → rw h · ∧ → get · ∨ → cases · ∃ (even…) → get k, hk   │
+# │ finish:  ring · linarith · use h · norm · calc · have                    │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example: even + even = even ───────────────────────────────────
+#   On paper:
+#     Let a, b be integers. Suppose a and b are even.
+#     Then a = x + x for some x, and b = y + y for some y.
+#     We need a + b = k + k for some k. Take k = x + y:
+#     a + b = (x + x) + (y + y) = (x + y) + (x + y).  ∎
+#
+#   The loop, step by step:
+claim even_add: all a b in Z: even a => even b => even (a + b)
+  take a b              # READ ∀      · MOVE take a b
+  assume ha hb          # READ → →    · MOVE assume: ha : even a, hb : even b
+  get x, hx from ha     # USE ha      : hx : a = x + x
+  get y, hy from hb     # USE hb      : hy : b = y + y
+  pick x + y            # READ even   = ∃ hidden · MOVE pick k = x + y
+  rw hx, hy             # USE hx, hy  : the goal is now about x and y only
+  ring                  # FINISH      : (x + x) + (y + y) = (x + y) + (x + y)
+qed
+# Put the cursor on each line and watch the goal pane. Every step does one thing.
+#
+# ── Exercise 1: odd + odd = even ──────────────────────────────────────────
+# Same chain. Now a = 2x + 1 and b = 2y + 1, so a + b = 2x + 2y + 2.
+# Which k gives k + k = 2x + 2y + 2?   (hint: k = x + y + 1)
+claim odd_add: all a b in Z: odd a => odd b => even (a + b)
+  todo
+qed
+#
+# ── Exercise 2: the square of an even number is even ──────────────────────
+# Given n = k + k. Then n² = 4k² = 2k² + 2k². So pick 2·k².
+claim even_square: all n in Z: even n => even (n^2)
+  todo
+qed
+#
+# ── Exercise 3: the square of an odd number is odd ────────────────────────
+# Given n = 2k + 1. Then n² = 4k² + 4k + 1 = 2(2k² + 2k) + 1. So pick 2k² + 2k.
+claim odd_square: all n in Z: odd n => odd (n^2)
+  todo
+qed
+#
+# ── Worked example 2: divides ────────────────────────────────────────────
+#   a ∣ b means b = a·c. If a ∣ b then a ∣ b·d:  b·d = a·(c·d).
+claim divides_mul: all a b d in Z: a dvd b => a dvd b*d
+  take a b d
+  assume h
+  get c, hc from h      # USE h: hc : b = a·c
+  pick c*d              # READ ∣ = ∃ hidden · MOVE pick c·d
+  rw hc                 # USE hc
+  ring                  # FINISH: a·c·d = a·(c·d)
+qed
+#
+# ── Exercise 4: divides a sum ─────────────────────────────────────────────
+# If a ∣ b and a ∣ d then a ∣ b + d.   (b = a·x, d = a·y, so pick x + y)
+claim divides_sum: all a b d in Z: a dvd b => a dvd d => a dvd (b + d)
+  todo
+qed
+#
+# ── Exercise 5: see the definition ────────────────────────────────────────
+# Add  unfold even at h  as the line after  assume h,  and read the goal pane:
+# h now shows its hidden ∃. Then finish with the usual chain (n = k + k, so
+# 3n = 3k + 3k: pick 3·k).
+claim triple_even: all n in Z: even n => even (3*n)
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer odd_add
+#   take a b
+#   assume ha hb
+#   get x, hx from ha
+#   get y, hy from hb
+#   pick x + y + 1
+#   rw hx, hy
+#   ring
+# @answer even_square
+#   take n
+#   assume h
+#   get k, hk from h
+#   pick 2*k^2
+#   rw hk
+#   ring
+# @answer odd_square
+#   take n
+#   assume h
+#   get k, hk from h
+#   pick 2*k^2 + 2*k
+#   rw hk
+#   ring
+# @answer divides_sum
+#   take a b d
+#   assume hb hd
+#   get x, hx from hb
+#   get y, hy from hd
+#   pick x + y
+#   rw hx, hy
+#   ring
+# @answer triple_even
+#   take n
+#   assume h
+#   unfold even at h
+#   get k, hk from h
+#   pick 3*k
+#   rw hk
+#   ring

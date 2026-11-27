@@ -1,0 +1,101 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 7 · There exists: now YOU choose
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: some pick norm
+#
+# THE IDEA
+#   "There is a natural number n with n·n = 49."   ∃ n ∈ ℕ: n·n = 49
+#   To prove a "there exists", you don't argue about every number. You produce
+#   ONE number that works, and check it. Here: n = 7, and 7·7 = 49.
+#   That number is called a WITNESS.
+#
+#   On paper:
+#       Claim.  There is a natural number n with n·n = 49.
+#       Proof.  Take n = 7. Then 7·7 = 49.  ∎
+#
+# WHO CHOOSES?  This is the most important idea in the tutor:
+#       ∀ x …    the OPPONENT chooses x.   You may not pick it.   → take x
+#       ∃ x …    YOU choose x.             Pick one that works.    → pick 7
+#   Mixing these up is the most common beginner mistake. qed catches it
+#   (try writing  pick 3  in a ∀ proof and read what it says).
+#
+# THE WORDS
+#   some n in N: …       shows as ∃ n ∈ ℕ: …     "there is a natural n with …"
+#   pick 7               ∃ goal: choose your witness. The goal becomes the check.
+#   norm                 FINISH a statement about plain numbers (7·7 = 49)
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.                                              │
+# │ toolbox:   ∀ → take x    → → assume h    ∃ → pick (YOU choose)           │
+# │            a given equation → rw h       small fact first → have         │
+# │ finish:    ring · linarith · use h · norm (plain numbers) · calc         │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1 (solution shown) ────────────────────────────────────
+#   READ  ∃ n ∈ ℕ: n·n = 49     main symbol ∃       MOVE pick 7
+#   READ  7·7 = 49              plain numbers       FINISH norm
+claim forty_nine: some n in N: n*n == 49
+  pick 7                # READ ∃ · MOVE pick 7     "Take n = 7."
+  norm                  # FINISH                   "Then 7·7 = 49."
+qed
+#
+# ── Exercise 1: change the numbers only ───────────────────────────────────
+# Which n makes n + 5 = 12?
+claim find_n: some n in N: n + 5 == 12
+  todo
+qed
+#
+# ── Exercise 2: the witness can be a fraction ─────────────────────────────
+# Which real x makes 2x = 7? (pick 7/2)
+claim half: some x in R: 2*x == 7
+  todo
+qed
+#
+# ── Worked example 2: ∀ then ∃ — the answer may depend on the opponent ───
+#   "Every integer has a bigger one."   ∀ n ∈ ℤ: ∃ m ∈ ℤ: m > n
+#   The opponent picks n FIRST. Then you answer, and your m may use n: m = n + 1.
+#   READ ∀ → take n.   READ ∃ → pick n + 1.   READ n + 1 > n → FINISH linarith.
+#   On paper: Let n be any integer. Take m = n + 1. Then m > n.  ∎
+claim no_largest: all n in Z: some m in Z: m > n
+  take n                # READ ∀ · MOVE take n      "Let n be any integer."
+  pick n + 1            # READ ∃ · MOVE pick n + 1  "Take m = n + 1."
+  linarith              # FINISH                    "Then n + 1 > n."
+qed
+#
+# ── Exercise 3: same shape, a different answer ────────────────────────────
+# Every integer n has an m with m + n = 0. Which m? (it depends on n)
+claim opposite: all n in Z: some m in Z: m + n == 0
+  todo
+qed
+#
+# ── Exercise 4: same shape again ──────────────────────────────────────────
+# For every real x there is a y bigger than 2x.  (one choice: 2x + 1)
+claim bigger: all x in R: some y in R: y > 2*x
+  todo
+qed
+#
+# ── Exercise 5: who chooses? ──────────────────────────────────────────────
+# This proof mixes up who chooses, so Lean reports ✘ on  pick 3. Read the
+# message on the right, then fix that one line.
+claim who_picks: all x in R: x + 1 > x
+  # ✎ EXERCISE 5: the opponent chooses x. Change this line to  take x
+  pick 3
+  linarith
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer find_n
+#   pick 7
+#   norm
+# @answer half
+#   pick 7/2
+#   norm
+# @answer opposite
+#   take n
+#   pick -n
+#   ring
+# @answer bigger
+#   take x
+#   pick 2*x + 1
+#   linarith
+# @fix take x

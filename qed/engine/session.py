@@ -357,8 +357,8 @@ class Session:
             if not m:
                 continue
             name = m.group(1) or m.group(2)
-            for step, _ in tactics:
-                if name in step.args.get("names", []) or step.args.get("name") == name:
+            for step, _ in tactics:  # only givens you introduced; an unneeded `have` is no mistake
+                if step.verb in ("take", "assume") and name in step.args.get("names", []):
                     res = rep.results.get(step.lineno)
                     if res and res.status == "ok":
                         res.status = "warn"

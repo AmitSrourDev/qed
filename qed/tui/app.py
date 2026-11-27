@@ -24,6 +24,7 @@ from ..engine.repl import LeanRepl, ReplError
 from ..engine.session import LineResult, Report, Session
 from ..lang import ast as A
 from ..lang.parser import parse_document
+from ..lang.symbols import finish_word, live, to_ascii, to_unicode
 from . import panes
 
 WELCOME = """\
@@ -36,10 +37,12 @@ WELCOME = """\
 class QedApp:
     def __init__(self, path: Path, repl: LeanRepl | None = None, start_lean: bool = True):
         self.path = path
-        text = path.read_text() if path.exists() else WELCOME
+        self.ascii = False  # False: paper notation (∀ ∈ ℝ x² ∑ᵢ₌₀ⁿ) as you type; Space u switches
+        text = self.render(path.read_text() if path.exists() else WELCOME)
         self.saved_text = text if path.exists() else ""
         self.buffer = Buffer(document=Document(text, 0), multiline=True,
                              on_text_changed=lambda _: self.schedule_check(),
+                             on_text_insert=lambda buf: self.on_insert(buf),
                              on_cursor_position_changed=lambda _: self.on_cursor_moved())
         self.cmd_buffer = Buffer(multiline=False, accept_handler=self._accept_command)
         self.session = Session(repl or LeanRepl())
@@ -50,7 +53,6 @@ class QedApp:
         self.lean_error = ""
         self.message = ""
         self.message_is_error = False
-        self.ascii = False
         self.show_lean = False
         self.show_raw = False
         self.relative_numbers = False
@@ -149,15 +151,29 @@ class QedApp:
             self.lean_state = "ready"
             self._invalidate()
 
+    def todo_count(self) -> int:
+        return sum(1 for line in self.buffer.document.lines if line.strip() == "todo")
+
     def _publish(self, report: Report, text: str, version: int) -> None:
         if version != self._version and report.cancelled:
             return
+        was_done = self._chapter_done()
         self.report = report
         self.checked_lines = text.splitlines()
         self.checked_items = parse_document(text)
         widths = [len(l) for l in self.checked_lines if l.strip()]
         self.result_column = min(max(widths, default=20) + 3, 60)
+        if not report.cancelled and not was_done and self._chapter_done() and version == self._version:
+            self.say("🎉 chapter complete: everything checks, nothing left to fix.   :next for the next chapter")
         self._invalidate()
+
+    def _chapter_done(self) -> bool:
+        """A tutor chapter is done when nothing is false, ✘, ⚠ or unsettled, and no todo is left."""
+        if not self.report or self.path.parent.name != "tutor":
+            return False
+        statuses = {r.status for r in self.report.results.values()}
+        unfinished = {"error", "false", "warn", "info", "pending", "blocked"}
+        return bool(statuses) and not statuses & unfinished and self.todo_count() == 0
 
     def _invalidate(self) -> None:
         try:
@@ -231,6 +247,43 @@ class QedApp:
                 lean = "\n".join("  " + l for l in res.lean.splitlines())
                 out.append((lean, row in step.lines))
         return out
+
+    # ── paper notation ───────────────────────────────────────────────────────
+
+    def render(self, text: str) -> str:
+        return to_ascii(text) if self.ascii else to_unicode(text)
+
+    def on_insert(self, buf: Buffer) -> None:
+        """Turn what was just typed into paper notation: `all ` → `∀ `, `>=` → `≥`, `^2` → `²`."""
+        if self.ascii or self.app.vi_state.input_mode != InputMode.INSERT:
+            return
+        change = live(buf.document.current_line_before_cursor)
+        if change:
+            buf.delete_before_cursor(change[0])
+            buf.insert_text(change[1], fire_event=False)
+
+    def finish_word(self, buf: Buffer) -> None:
+        if self.ascii:
+            return
+        change = finish_word(buf.document.current_line_before_cursor)
+        if change:
+            buf.delete_before_cursor(change[0])
+            buf.insert_text(change[1], fire_event=False)
+
+    def toggle_symbols(self, ascii: bool | None = None) -> None:
+        """Switch the whole buffer between paper notation and typed ASCII (Space u)."""
+        self.ascii = (not self.ascii) if ascii is None else ascii
+        doc = self.buffer.document
+        row, col = doc.cursor_position_row, doc.cursor_position_col
+        was_saved = self.buffer.text == self.saved_text
+        new = self.render(self.buffer.text)
+        lines = new.split("\n")
+        row = min(row, len(lines) - 1)
+        self.buffer.set_document(Document(new, Document(new).translate_row_col_to_index(row, min(col, len(lines[row])))),
+                                 bypass_readonly=True)
+        if was_saved:
+            self.saved_text = new
+        self.say("typed ASCII (Space u for symbols)" if self.ascii else "paper notation: ∀ ∃ ∈ ℝ x² ∑ (Space u for ASCII)")
 
     # ── events ───────────────────────────────────────────────────────────────
 

@@ -1,0 +1,121 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 14 · Boss level: long chains
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: auto show
+#
+# You now know every move. Real proofs are chains of them, and the loop
+# handles any length: READ the main symbol, MOVE, USE the givens, FINISH,
+# repeat. The challenges below come with fewer hints. Before typing, say the
+# proof out loud the way you would write it on paper.
+#
+# TWO LAST WORDS
+#   show P     restate the goal in your own words. Lean checks it matches.
+#              Useful in long proofs: it tells the reader where you are.
+#   auto       try the standard finishers; qed tells you which one worked
+#              (✔ auto → linarith). Handy once you know what the finish is.
+#
+# ┌─ THE WHOLE TOOLBOX ──────────────────────────────────────────────────────┐
+# │ READ the main symbol of the goal, then:                                  │
+# │   ∀ x         take x                ∃ x          pick (YOU choose)        │
+# │   P → Q       assume h              ¬P           assume h, reach False    │
+# │   P ∧ Q, ↔    split                 P ∨ Q        left / right             │
+# │   ⊆           take x, assume hx     A = B sets   ext x                    │
+# │   even/odd/∣  pick (a hidden ∃)     every n ∈ ℕ  induct n as k ih         │
+# │ USE the givens:                                                          │
+# │   h : a = b   rw h                  h : P ∧ Q    get h1, h2 from h        │
+# │   h : P ∨ Q   cases h as h1 | h2    h : ∃ / even get k, hk from h         │
+# │   h : {x | …} simp at h             definitions  unfold f at h           │
+# │ FINISH:                                                                  │
+# │   algebra ring · numbers norm · from givens linarith (· nlinarith)       │
+# │   shape positivity · a given use h · a fact use fact(…) · whole numbers  │
+# │   omega · don't know? auto · stuck? ? and Space s                        │
+# │ Not sure the claim is true? Lean's counterexample check tells you.       │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example: a perfect square is never negative ───────────────────
+#   On paper: x² − 2x + 1 = (x − 1)², and a square is ≥ 0.  ∎
+claim square_trick: all x in R: x^2 - 2*x + 1 >= 0
+  take x
+  have h: x^2 - 2*x + 1 == (x - 1)^2 by ring   # stepping stone: spot the square
+  rw h                                          # USE h
+  show (x - 1)^2 >= 0                           # where we are, said out loud
+  auto                                          # FINISH (it finds positivity)
+qed
+#
+# ── Boss 1: divisibility is transitive ────────────────────────────────────
+# If a ∣ b and b ∣ c, then a ∣ c.  (b = a·x, c = b·y, so c = a·(x·y))
+claim divides_trans: all a b c in Z: a dvd b => b dvd c => a dvd c
+  todo
+qed
+#
+# ── Boss 2: an even number beyond any n ───────────────────────────────────
+# For every n there is an m with m > n and m even. Which m? (try 2n + 2)
+claim even_beyond: all n in N: some m in N: m > n and even m
+  todo
+qed
+#
+# ── Boss 3: a subset intersection ─────────────────────────────────────────
+# If A ⊆ B then A ∩ B = A.  You will need  use h(hx) : h applied to hx turns
+# x ∈ A into x ∈ B.
+claim inter_of_sub: all A B in Set(Z): A sub B => A cap B == A
+  todo
+qed
+#
+# ── Boss 4: a sum of squares ──────────────────────────────────────────────
+# a² + b² ≥ 2(a + b) − 2.   hint: (a − 1)² + (b − 1)² ≥ 0 expands to exactly this.
+claim squares_bound: all a b in R: a^2 + b^2 >= 2*(a + b) - 2
+  todo
+qed
+#
+# ── Boss 5: every integer is even or odd ──────────────────────────────────
+# Proving this from scratch needs division with remainder. The library already
+# has it. Put the cursor on todo (after take n) and press Space s.
+claim even_or_odd: all n in Z: even n or odd n
+  todo
+qed
+#
+# ══ YOU MADE IT ═════════════════════════════════════════════════════════════
+#   You can now read a statement, find its main symbol, choose the move, use
+#   your givens, and finish, with Lean checking every step. That loop is how
+#   mathematicians work too; on paper, each qed line is one sentence.
+#
+#   Where to go next:
+#     :e myproofs.qed        start your own file
+#     Space t                see the Lean 4 behind your proofs
+#     :export                save that Lean as a .lean file
+#     qed check FILE         check a file from the shell
+#
+# ════ Answers (only when stuck) ════
+# @answer divides_trans
+#   take a b c
+#   assume h1 h2
+#   get x, hx from h1
+#   get y, hy from h2
+#   pick x*y
+#   rw hy, hx
+#   ring
+# @answer even_beyond
+#   take n
+#   pick 2*n + 2
+#   split
+#   linarith
+#   pick n + 1
+#   ring
+# @answer inter_of_sub
+#   take A B
+#   assume h
+#   ext x
+#   split
+#   assume hx
+#   get h1, h2 from hx
+#   use h1
+#   assume hx
+#   split
+#   use hx
+#   use h(hx)
+# @answer squares_bound
+#   take a b
+#   nlinarith with sq_nonneg(a - 1), sq_nonneg(b - 1)
+# @answer even_or_odd
+#   take n
+#   use Int.even_or_odd(n)

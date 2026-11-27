@@ -1,0 +1,139 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 8 · And, or, if and only if
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: <=> split left right cases get
+#
+# THE IDEA
+#   You met  and / or  in chapter 2. Now: how to PROVE them, and how to USE
+#   them when they are given to you.
+#
+#   PROVE  P ∧ Q    prove P, then prove Q.            "We show both parts."
+#   PROVE  P ∨ Q    prove just one of them.           "We show the first."
+#   PROVE  P ↔ Q    "P if and only if Q" = two directions: P → Q and Q → P.
+#
+#   USE a given  h : P ∧ Q    you may use P and Q separately.
+#   USE a given  h : P ∨ Q    you don't know which one holds, so handle BOTH
+#                             cases: "Case 1: P … Case 2: Q …"
+#
+# THE WORDS
+#   split                ∧ or ↔ goal: becomes two goals, proved one after another
+#   left  /  right       ∨ goal: choose which side you will prove
+#   get h1, h2 from h    unpack a given  h : P ∧ Q  into  h1 : P  and  h2 : Q
+#   cases h as h1 | h2   a given  h : P ∨ Q : first prove the goal using h1 : P,
+#                        then again using h2 : Q
+#   P <=> Q              shows as P ↔ Q
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.                                              │
+# │ goals:   ∀ take · → assume · ∃ pick · ∧ split · ↔ split · ∨ left/right   │
+# │ givens:  equation → rw h · P ∧ Q → get h1, h2 from h · P ∨ Q → cases h   │
+# │ finish:  ring · linarith · use h · norm · calc · have                    │
+# │ After split there are TWO goals: finish the first, then the second       │
+# │ appears. The goal pane says "(+1 more goal)".                            │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: prove an 'and' ─────────────────────────────────────
+#   On paper: Let x be real, suppose x > 2. Then x > 0, and also x > 1.  ∎
+claim both_parts: all x in R: x > 2 => x > 0 and x > 1
+  take x                # READ ∀ · MOVE take x
+  assume h              # READ → · MOVE assume h
+  split                 # READ ∧ · MOVE split          "We show both parts."
+  linarith              # first part:  x > 0
+  linarith              # second part: x > 1
+qed
+#
+# ── Exercise 1: change the numbers only ───────────────────────────────────
+claim both_parts2: all x in R: x > 4 => x > 1 and x > 3
+  todo
+qed
+#
+# ── Worked example 2: prove an 'or' ──────────────────────────────────────
+#   On paper: Suppose x > 5. Then in particular x > 3 (so the first part holds).  ∎
+claim one_side: all x in R: x > 5 => x > 3 or x < 0
+  take x
+  assume h
+  left                  # READ ∨ · MOVE left: the first part is the one we can prove
+  linarith
+qed
+#
+# ── Exercise 2: this time the RIGHT side is the true one ──────────────────
+claim other_side: all x in R: x < -1 => x > 10 or x < 0
+  todo
+qed
+#
+# ── Worked example 3: USE an 'and' ───────────────────────────────────────
+#   On paper: Suppose x > 1 and y > 1. Adding them, x + y > 2.  ∎
+claim use_and: all x y in R: (x > 1 and y > 1) => x + y > 2
+  take x y
+  assume h              # h : x > 1 ∧ y > 1
+  get h1, h2 from h     # USE h: unpack into h1 : x > 1 and h2 : y > 1
+  linarith
+qed
+#
+# ── Exercise 3: unpack, then finish ───────────────────────────────────────
+claim use_and2: all x y in R: (x > 2 and y > 3) => x + y > 5
+  todo
+qed
+#
+# ── Worked example 4: USE an 'or' — two cases ────────────────────────────
+#   On paper: Suppose x = 1 or x = 2.  Case x = 1: then x > 0.
+#                                       Case x = 2: then x > 0.  ∎
+claim two_cases: all x in R: (x == 1 or x == 2) => x > 0
+  take x
+  assume h              # h : x = 1 ∨ x = 2
+  cases h as h1 | h2    # USE h: two cases. First goal has h1 : x = 1
+  linarith              # case 1
+  linarith              # case 2 (now h2 : x = 2)
+qed
+#
+# ── Exercise 4: two cases again ───────────────────────────────────────────
+claim two_cases2: all x in R: (x == 3 or x == 5) => x > 2
+  todo
+qed
+#
+# ── Worked example 5: 'if and only if' — two directions ──────────────────
+#   On paper: (→) If x + 1 > 3 then x > 2.   (←) If x > 2 then x + 1 > 3.  ∎
+claim iff_example: all x in R: x + 1 > 3 <=> x > 2
+  take x
+  split                 # READ ↔ · MOVE split: two directions
+  assume h              # direction →: suppose x + 1 > 3 …
+  linarith              # … then x > 2
+  assume h              # direction ←: suppose x > 2 …
+  linarith              # … then x + 1 > 3
+qed
+#
+# ── Exercise 5: two directions ────────────────────────────────────────────
+claim iff_example2: all x in R: 2*x > 6 <=> x > 3
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer both_parts2
+#   take x
+#   assume h
+#   split
+#   linarith
+#   linarith
+# @answer other_side
+#   take x
+#   assume h
+#   right
+#   linarith
+# @answer use_and2
+#   take x y
+#   assume h
+#   get h1, h2 from h
+#   linarith
+# @answer two_cases2
+#   take x
+#   assume h
+#   cases h as h1 | h2
+#   linarith
+#   linarith
+# @answer iff_example2
+#   take x
+#   split
+#   assume h
+#   linarith
+#   assume h
+#   linarith

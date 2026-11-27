@@ -20,7 +20,7 @@ def test_pretty_printing():
     assert pretty_expr("!![1, 2; 3, 4] *ᵥ ![1, 1]") == "[[1, 2], [3, 4]] *ᵥ [1, 1]"
     assert pretty_expr("∀ (x : ℝ), x ≥ 0", ascii=True) == "all x in R, x >= 0"
     hyps, target = pretty_goal("case h\nn k : ℤ\nhk : n = k + k\n⊢ n ^ 2 = 2 * k ^ 2")
-    assert hyps == ["n k : ℤ", "hk : n = k + k"] and target == "n² = 2 * k²"
+    assert hyps == ["n k : ℤ", "hk : n = k + k"] and target == "n² = 2 · k²"
 
 
 def test_friendly_errors():

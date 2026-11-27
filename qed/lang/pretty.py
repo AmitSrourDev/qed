@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from .symbols import sigma
+
 SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 LEAN_NAMES = [
@@ -32,7 +34,24 @@ def _vectors(s: str) -> str:
     return s.replace("![", "[")
 
 
+def _sums(s: str, ascii: bool) -> str:
+    """∑ i ∈ Finset.range (n + 1), f  →  ∑ᵢ₌₀ⁿ f   (or `sum i in 0..n:` in ASCII)."""
+    def inclusive(m: re.Match) -> str:
+        var, hi = m.group(1), m.group(2)
+        if ascii:
+            return f"sum {var} in 0..{hi}: "
+        return (sigma(var, "0", hi.replace(" ", "")) or f"∑ {var} ∈ 0..{hi},") + " "
+
+    def exclusive(m: re.Match) -> str:
+        var, hi = m.group(1), m.group(2).strip("()")
+        return f"sum {var} in 0..<{hi}: " if ascii else f"∑ {var} ∈ 0..<{hi}, "
+
+    s = re.sub(r"∑ (\w+) ∈ Finset\.range \(([^()]+) \+ 1\), ", inclusive, s)
+    return re.sub(r"∑ (\w+) ∈ Finset\.range (\w+|\([^()]+\)), ", exclusive, s)
+
+
 def pretty_expr(s: str, ascii: bool = False) -> str:
+    s = _sums(s, ascii)
     s = re.sub(r"∀ \(([^()]*?) : ([^()]*?)\),", r"∀ \1 ∈ \2,", s)
     s = re.sub(r"∃ \(([^()]*?) : ([^()]*?)\),", r"∃ \1 ∈ \2,", s)
     for lean, qed in LEAN_NAMES:
@@ -42,8 +61,9 @@ def pretty_expr(s: str, ascii: bool = False) -> str:
     if ascii:
         for uni, asc in ASCII:
             s = s.replace(uni, asc)
-        s = re.sub(r"  +", " ", s)
-        return s
+        s = re.sub(r"(?<![:<>!=])=(?!=)", "==", s)
+        return re.sub(r"  +", " ", s)
+    s = s.replace(" * ", " · ")
     return re.sub(r" \^ (\d+)\b", lambda m: m.group(1).translate(SUPERSCRIPT), s)
 
 

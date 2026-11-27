@@ -12,6 +12,7 @@ from prompt_toolkit.key_binding.vi_state import InputMode
 from ..engine.insights import hint_rung, rank, tactic_to_qed
 from ..help import verb_help
 from ..lang.pretty import pretty_expr, pretty_goal
+from ..lang.symbols import BACK, SIGMA_BLOCK
 from ..lang.translate import BUILTINS
 
 if TYPE_CHECKING:
@@ -46,13 +47,35 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
 
     @kb.add("enter", filter=insert)
     def _(event):
+        ui.finish_word(event.current_buffer)  # `… in R⏎` → `… ∈ ℝ`
         smart_newline(event.current_buffer)
 
+    @kb.add("escape", filter=insert)
+    def _(event):  # leave insert mode like vim, finishing a symbol word first
+        buf = event.current_buffer
+        ui.finish_word(buf)
+        event.app.vi_state.input_mode = InputMode.NAVIGATION
+        buf.cursor_position += buf.document.get_cursor_left_position()
+
+    @kb.add("backspace", filter=insert)
+    def _(event):  # ∑ᵢ₌₀ⁿ is one symbol: one backspace removes it
+        buf = event.current_buffer
+        m = SIGMA_BLOCK.search(buf.document.current_line_before_cursor)
+        if m and m.end() == len(buf.document.current_line_before_cursor):
+            buf.delete_before_cursor(m.end() - m.start())
+        else:
+            buf.delete_before_cursor(1)
+
     @kb.add("G", filter=normal)
-    def _(event):  # 42G jumps to line 42, G alone to the end
+    def _(event):  # 42G jumps to line 42, G alone to the end; lands on the first word like vim
         doc = ui.buffer.document
-        row = event.arg - 1 if event.arg_present else doc.line_count - 1
-        ui.buffer.cursor_position = doc.translate_row_col_to_index(max(0, min(row, doc.line_count - 1)), 0)
+        row = max(0, min(event.arg - 1 if event.arg_present else doc.line_count - 1, doc.line_count - 1))
+        line = doc.lines[row]
+        ui.buffer.cursor_position = doc.translate_row_col_to_index(row, len(line) - len(line.lstrip()))
+
+    @kb.add("space", "u", filter=normal)
+    def _(event):
+        ui.toggle_symbols()
 
     @kb.add("K", filter=normal)
     def _(event):
@@ -123,18 +146,29 @@ def smart_newline(buf) -> None:
 
 
 def word_at_cursor(ui: "QedApp") -> str:
+    """The word (or math symbol) under the cursor; else the next one on the line; else the first."""
     doc = ui.buffer.document
     line, col = doc.current_line, doc.cursor_position_col
-    for m in re.finditer(r"[\w.']+", line):
+    if col < len(line) and line[col] in BACK:
+        return line[col]
+    words = list(re.finditer(r"[\w.']+|[" + re.escape("".join(BACK)) + "]", line))
+    for m in words:
         if m.start() <= col <= m.end():
             return m.group().strip(".")
-    return ""
+    after = [m for m in words if m.start() > col]
+    pick = after[0] if after else (words[0] if words else None)
+    return pick.group().strip(".") if pick else ""
 
 
 def hover(ui: "QedApp") -> None:
     word = word_at_cursor(ui)
     if not word:
+        ui.say("K explains the word under the cursor — this line is empty")
         return
+    if word in BACK:
+        word = BACK[word]
+    if word.endswith("ᵀ") or word in ("²", "³"):
+        word = "^"
     text = verb_help(word)
     if text:
         ui.say(text)

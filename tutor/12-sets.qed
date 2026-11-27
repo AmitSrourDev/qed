@@ -1,0 +1,159 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 12 · Sets and functions
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: Set sub cap cup ext simp injective
+#
+# THE IDEA
+#   A SET is a collection of things, its MEMBERS. x ∈ A means x is a member of A.
+#   Every set word is defined by the logic you already know:
+#
+#       A ⊆ B      ∀ x, x ∈ A → x ∈ B        every member of A is in B
+#       x ∈ A ∩ B  x ∈ A ∧ x ∈ B             in both
+#       x ∈ A ∪ B  x ∈ A ∨ x ∈ B             in at least one
+#       A = B      ∀ x, x ∈ A ↔ x ∈ B        same members
+#       {n ∈ ℤ | n > 2}                      the integers n with n > 2
+#
+#   So set proofs need no new moves. ⊆ is a ∀ and a →: take x, assume hx.
+#
+#   A FUNCTION f is INJECTIVE when different inputs give different outputs:
+#       ∀ a b, f(a) = f(b) → a = b
+#
+# THE WORDS
+#   Set(Z)           the type "set of integers"
+#   sub  cap  cup    ⊆  ∩  ∪
+#   ext x            set equality: show x ∈ A ↔ x ∈ B for an arbitrary x
+#   simp             simplify: rewrites x ∈ {n | n > 2} into x > 2, and more
+#   simp at h        the same, inside a given
+#   injective f      f is injective
+#
+# ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
+# │ READ → MOVE → USE → FINISH.                                              │
+# │ goals:  ⊆  take x, assume hx · ∩ (membership) split · ∪ left/right       │
+# │         A = B (sets)  ext x, then ↔ split · injective f  take a b, assume │
+# │ givens: x ∈ A ∩ B  get h1, h2 · x ∈ A ∪ B  cases · {… | …}  simp at hx    │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# ── Worked example 1: A ∩ B ⊆ A ──────────────────────────────────────────
+#   On paper: Let x ∈ A ∩ B. Then x ∈ A and x ∈ B; in particular x ∈ A.  ∎
+claim inter_left: all A B in Set(Z): A cap B sub A
+  take A B
+  take x                # READ ⊆ (a hidden ∀) · MOVE take x
+  assume hx             # … and a hidden →     · hx : x ∈ A ∩ B
+  get h1, h2 from hx    # USE hx: ∩ is ∧        · h1 : x ∈ A, h2 : x ∈ B
+  use h1                # FINISH: h1 is the goal
+qed
+#
+# ── Exercise 1: the other half ────────────────────────────────────────────
+claim inter_right: all A B in Set(Z): A cap B sub B
+  todo
+qed
+#
+# ── Worked example 2: A ⊆ A ∪ B ──────────────────────────────────────────
+claim in_union: all A B in Set(Z): A sub A cup B
+  take A B
+  take x
+  assume hx
+  left                  # READ ∪ (an ∨) · MOVE left: x ∈ A
+  use hx
+qed
+#
+# ── Exercise 2: B ⊆ A ∪ B ─────────────────────────────────────────────────
+claim in_union2: all A B in Set(Z): B sub A cup B
+  todo
+qed
+#
+# ── Worked example 3: sets described by a property ───────────────────────
+claim bigger_set: {n in Z | n > 2} sub {n in Z | n > 0}
+  take x
+  assume hx             # hx : x ∈ {n | n > 2}
+  simp at hx            # USE: hx becomes 2 < x
+  simp                  # the goal becomes 0 < x
+  linarith
+qed
+#
+# ── Exercise 3: same shape ────────────────────────────────────────────────
+claim bigger_set2: {x in R | x > 5} sub {x in R | x > 1}
+  todo
+qed
+#
+# ── Worked example 4: two sets are equal ─────────────────────────────────
+#   On paper: x ∈ A ∩ B ⟺ (x ∈ A ∧ x ∈ B) ⟺ (x ∈ B ∧ x ∈ A) ⟺ x ∈ B ∩ A.  ∎
+claim inter_swap: all A B in Set(Z): A cap B == B cap A
+  take A B
+  ext x                 # READ = (of sets) · MOVE ext x: goal x ∈ A ∩ B ↔ x ∈ B ∩ A
+  split                 # READ ↔ · MOVE split
+  assume h              # → direction
+  get h1, h2 from h
+  split
+  use h2
+  use h1
+  assume h              # ← direction
+  get h1, h2 from h
+  split
+  use h2
+  use h1
+qed
+#
+# ── Exercise 4: ∪ in either order (a longer chain — same loop) ────────────
+# hint: ext x, split; each direction: assume h, cases h as h1 | h2, then
+#       right/left and use.
+claim union_swap: all A B in Set(Z): A cup B == B cup A
+  todo
+qed
+#
+# ── Worked example 5: an injective function ──────────────────────────────
+#   On paper: Suppose f(a) = f(b), i.e. 2a + 3 = 2b + 3. Then a = b.  ∎
+f(x in R) := 2*x + 3
+claim f_injective: injective f
+  take a b              # READ injective (a hidden ∀ a b) · MOVE take a b
+  assume h              # h : f a = f b
+  unfold f at h         # USE: h becomes 2a + 3 = 2b + 3
+  linarith
+qed
+#
+# ── Exercise 5: another injective function ────────────────────────────────
+g(x in R) := 5*x - 1
+claim g_injective: injective g
+  todo
+qed
+#
+# ════ Answers (only when stuck) ════
+# @answer inter_right
+#   take A B
+#   take x
+#   assume hx
+#   get h1, h2 from hx
+#   use h2
+# @answer in_union2
+#   take A B
+#   take x
+#   assume hx
+#   right
+#   use hx
+# @answer bigger_set2
+#   take x
+#   assume hx
+#   simp at hx
+#   simp
+#   linarith
+# @answer union_swap
+#   take A B
+#   ext x
+#   split
+#   assume h
+#   cases h as h1 | h2
+#   right
+#   use h1
+#   left
+#   use h2
+#   assume h
+#   cases h as h1 | h2
+#   right
+#   use h1
+#   left
+#   use h2
+# @answer g_injective
+#   take a b
+#   assume h
+#   unfold g at h
+#   linarith

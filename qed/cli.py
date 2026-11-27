@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 from pathlib import Path
 
@@ -12,7 +11,6 @@ from .lang.pretty import pretty_goal
 from .lang.translate import translate_document
 
 ROOT = Path(__file__).resolve().parents[1]
-TUTOR = ROOT / "tutor" / "tutor.qed"
 
 C = {"ok": "32", "done": "1;32", "error": "31", "warn": "33", "false": "35", "info": "36",
      "pending": "33", "blocked": "2", "dim": "2", "bold": "1"}
@@ -105,12 +103,9 @@ def cmd_tui(args: argparse.Namespace) -> int:
 
 def cmd_tutor(args: argparse.Namespace) -> int:
     from .tui.app import run
+    from .tui.commands import tutor_chapter
 
-    target = Path.home() / ".qed" / "tutor.qed"
-    target.parent.mkdir(exist_ok=True)
-    if args.reset or not target.exists():
-        shutil.copy(TUTOR, target)
-    return run(target)
+    return run(tutor_chapter(args.chapter, reset=args.reset))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -139,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--raw", action="store_true")
     v.set_defaults(fn=cmd_eval)
     tu = sub.add_parser("tutor", help="interactive lessons (like vimtutor)")
+    tu.add_argument("chapter", nargs="?", type=int, help="chapter number (default: first unfinished)")
     tu.add_argument("--reset", action="store_true", help="start the lessons over")
     tu.set_defaults(fn=cmd_tutor)
     args = p.parse_args(argv)

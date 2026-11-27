@@ -1,0 +1,53 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 3 · Variables and "for all"
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: all in N Z R
+#
+# THE IDEA
+#   A letter like x is a VARIABLE: it stands for a number we have not fixed.
+#   "x + 0 = x" is a statement about x. Is it true? It is true for EVERY x,
+#   so mathematicians write
+#
+#       for all x in ℝ,  x + 0 = x          ∀ x ∈ ℝ: x + 0 = x
+#
+#   The ∈ ℝ part says which numbers x may be:
+#       ℕ   0, 1, 2, 3, …                 (natural numbers)
+#       ℤ   …, −2, −1, 0, 1, 2, …          (integers)
+#       ℝ   every number on the line       (real numbers: 1/2, −3, √2, π, …)
+#
+#   A "for all" statement is FALSE as soon as ONE value breaks it.
+#   That value is called a COUNTEREXAMPLE. When a ∀ is false, Lean hunts for
+#   one and shows it on the right.
+#
+# THE WORDS (type → what you see)
+#   all x in R: …        ∀ x ∈ ℝ: …          for every real x, …
+#   all m n in N: …      ∀ m n ∈ ℕ: …         two variables at once
+#   N  Z  R              ℕ  ℤ  ℝ
+#
+# ── Try it ───────────────────────────────────────────────────────────────
+all x in R: x + 0 == x
+all n in N: n >= 0
+all n in N: n + 1 > n
+all m n in N: m + n == n + m
+#
+# ✎ EXERCISE 1. False: read the counterexample on the right (n = 0, or n = 1:
+#   1·1 > 1 fails). Change > to >= and it becomes true for every n.
+all n in N: n*n > n
+#
+# ✎ EXERCISE 2. False over ℤ (negative numbers exist!), true over ℕ.
+#   Change Z to N.
+all n in Z: n >= 0
+#
+# ✎ EXERCISE 3. False: try x = 0. Change the 1 on the right to a 0.
+all x in R: x^2 + 1 > 1
+#
+# WHY THIS MATTERS
+#   Lean settled these statements on its own. Many true statements are too hard
+#   for that: then someone has to explain WHY they hold for every x. That
+#   explanation is a PROOF, and writing proofs is what the rest of this tutor
+#   teaches. Next chapter: your first one.
+#
+# ════ Answers (only when stuck) ════
+# @fix all n in N: n*n >= n
+# @fix all n in N: n >= 0
+# @fix all x in R: x^2 + 1 > 0

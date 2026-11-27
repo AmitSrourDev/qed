@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,7 +19,8 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[2]
 FACTS = ROOT / "facts" / "starter.json"
-TUTOR = ROOT / "tutor" / "tutor.qed"
+TUTOR = ROOT / "tutor"
+TUTOR_HOME = Path.home() / ".qed" / "tutor"
 
 
 def run_command(ui: "QedApp", text: str) -> None:
@@ -59,11 +61,9 @@ def run_command(ui: "QedApp", text: str) -> None:
     elif cmd == "facts":
         ui.say(facts_text(arg))
     elif cmd == "tutor":
-        target = Path.home() / ".qed" / "tutor.qed"
-        target.parent.mkdir(exist_ok=True)
-        if not target.exists() or force:
-            shutil.copy(TUTOR, target)
-        open_file(ui, target)
+        open_file(ui, tutor_chapter(int(arg) if arg.isdigit() else None, reset=force))
+    elif cmd in ("next", "n", "prev", "previous", "N"):
+        step(ui, -1 if cmd in ("prev", "previous", "N") else +1)
     elif cmd == "check":
         ui.schedule_check()
     elif cmd == "lean":
@@ -80,21 +80,53 @@ def run_command(ui: "QedApp", text: str) -> None:
 
 def open_file(ui: "QedApp", path: Path) -> None:
     ui.path = path
-    text = path.read_text() if path.exists() else ""
+    text = ui.render(path.read_text()) if path.exists() else ""
     ui.saved_text = text
     ui.buffer.set_document(Document(text, 0), bypass_readonly=True)
-    ui.say(f"opened {path}")
+    ui.say(f"opened {path.name}" + ("   — :next for the next chapter" if path.parent == TUTOR_HOME else ""))
+
+
+def step(ui: "QedApp", direction: int) -> None:
+    """:next / :prev — neighbouring .qed file in the same folder (tutor chapters). Saves first."""
+    files = sorted(ui.path.parent.glob("*.qed"))
+    if ui.path not in files:
+        ui.say("not in a folder of .qed files", error=True)
+        return
+    i = files.index(ui.path) + direction
+    if not 0 <= i < len(files):
+        ui.say("that was the last chapter 🎓" if direction > 0 else "this is the first file")
+        return
+    if ui.modified:
+        ui.save()
+    open_file(ui, files[i])
+
+
+def tutor_chapter(number: int | None = None, reset: bool = False) -> Path:
+    """Copy the lessons to ~/.qed/tutor (keeping your work) and pick a chapter:
+    the one asked for, else the first that still has a `todo`."""
+    TUTOR_HOME.mkdir(parents=True, exist_ok=True)
+    for src in sorted(TUTOR.glob("*.qed")):
+        dst = TUTOR_HOME / src.name
+        if reset or not dst.exists():
+            shutil.copy(src, dst)
+    chapters = sorted(TUTOR_HOME.glob("*.qed"))
+    if number is not None:
+        match = [c for c in chapters if c.name.startswith(f"{number:02d}")]
+        return match[0] if match else chapters[0]
+    return next((c for c in chapters if re.search(r"^\s+todo\b", c.read_text(), re.M)), chapters[0])
 
 
 def set_option(ui: "QedApp", arg: str) -> None:
+    if arg in ("ascii", "unicode", "noascii", "symbols"):
+        ui.toggle_symbols(ascii=arg == "ascii")
+        return
     options = {
-        "ascii": ("ascii", True), "unicode": ("ascii", False), "noascii": ("ascii", False),
         "rnu": ("relative_numbers", True), "relativenumber": ("relative_numbers", True),
         "nornu": ("relative_numbers", False), "norelativenumber": ("relative_numbers", False),
         "raw": ("show_raw", True), "noraw": ("show_raw", False),
     }
     if arg not in options:
-        ui.say("options: ascii unicode rnu nornu raw noraw", error=True)
+        ui.say("options: ascii symbols rnu nornu raw noraw", error=True)
         return
     attr, value = options[arg]
     setattr(ui, attr, value)

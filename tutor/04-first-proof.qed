@@ -1,0 +1,94 @@
+# ══════════════════════════════════════════════════════════════════════════
+#   qed tutor · Chapter 4 · Your first proof
+# ══════════════════════════════════════════════════════════════════════════
+# @teaches: claim qed take ring todo
+#
+# THE IDEA: what is a proof?
+#   Is  2·x = x + x  true for every real x? Checking x = 1, 2, 3, … proves
+#   nothing: there are infinitely many numbers and we can't check them all.
+#   A proof argues about an ARBITRARY x: a number we know nothing about.
+#   Whatever we can show for it is shown for every x at once.
+#
+#   On paper:
+#       Claim.  For all real x,  2·x = x + x.
+#       Proof.  Let x be any real number.        ← we assume nothing about x
+#               Then 2·x = x + x  by algebra.  ∎
+#
+#   In qed, one line per sentence:
+#       claim double: ∀ x ∈ ℝ: 2·x = x + x
+#         take x          "Let x be any real number."
+#         ring            "by algebra"
+#       qed               ∎
+#
+# WHO CHOOSES?
+#   In "∀ x", someone else (call them the opponent) chooses x. You don't get a
+#   convenient value: you just give their number a name, x, and argue for it.
+#   That is all  take x  does.
+#
+# ┌─ THE PROOF LOOP ── you will use it for every proof from now on ────────┐
+# │ 1. READ    the goal: the bottom pane, after ⊢. Find its MAIN symbol,     │
+# │            the outermost one.                                            │
+# │ 2. MOVE    the main symbol tells you the move.                           │
+# │ 3. USE     what you are given (lines above ⊢). Nothing yet — later.      │
+# │ 4. FINISH  no logic symbol left, just a calculation? pick the finisher.  │
+# │ Then READ the new goal and go round again. "no goals" → write qed.       │
+# │                                                                          │
+# │ toolbox so far:   ∀ → take x          = (algebra) → ring                 │
+# └──────────────────────────────────────────────────────────────────────────┘
+#
+# THE WORDS
+#   claim name: statement      start a proof. The name is yours to choose.
+#   take x                     ∀ goal: name the opponent's choice
+#   ring                       finish an equation that is true by algebra
+#   qed                        end of proof (Lean replies ∎ when it agrees)
+#   todo                       "not done yet": a placeholder Lean marks ⚠
+#
+# ── Worked example (solution shown) ──────────────────────────────────────
+# Put the cursor on each line below (j) and watch the goal pane change.
+claim double: all x in R: 2*x == x + x
+  take x                # READ ∀ · MOVE take x     "Let x be any real number."
+  ring                  # READ = · FINISH ring     "Then 2·x = x + x by algebra."
+qed
+#
+# ── Exercise 1: change nothing but the numbers ────────────────────────────
+# Same two moves. Replace  todo  with them:   take x   then   ring
+claim triple: all x in R: 3*x == x + x + x
+  todo
+qed
+#
+# ── Exercise 2: two variables ─────────────────────────────────────────────
+# READ: ∀ a b  → one move names both:  take a b.  Then FINISH.
+claim swap_sum: all a b in R: a + b == b + a
+  todo
+qed
+#
+# ── Exercise 3: a famous identity ─────────────────────────────────────────
+# (a + b)² = a² + 2ab + b². The same loop; ring does the expanding.
+claim square_sum: all a b in R: (a + b)^2 == a^2 + 2*a*b + b^2
+  todo
+qed
+#
+# ── Exercise 4: when the CLAIM is wrong ───────────────────────────────────
+# ✎ The moves below are right, but ring reports ✘: the statement is false
+#   (try x = 1: 2² = 4, but 1² + 1 = 2). Fix the CLAIM, not the proof:
+#   (x + 1)² really equals x² + 2x + 1.
+claim plus_one_sq: all x in R: (x + 1)^2 == x^2 + 1
+  take x
+  ring
+qed
+#
+# WHAT YOU LEARNED
+#   A proof handles an arbitrary value. The loop: READ the main symbol, MOVE,
+#   FINISH. When Lean says ✘, ask first: is the claim even true?
+#
+# ════ Answers (only when stuck) ════
+# @answer triple
+#   take x
+#   ring
+# @answer swap_sum
+#   take a b
+#   ring
+# @answer square_sum
+#   take a b
+#   ring
+# @fix claim plus_one_sq: all x in R: (x + 1)^2 == x^2 + 2*x + 1

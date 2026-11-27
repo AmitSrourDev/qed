@@ -108,7 +108,7 @@ class Translator:
         env: dict[str, Kind] = {}
         params_lean, params = [], []
         for p in item.params:
-            name, _, dom = p.partition(" in ")
+            name, _, dom = re.sub(r"\s*∈\s*", " in ", p).partition(" in ")  # x in R  or  x ∈ ℝ
             name = name.strip()
             ty_src = dom.strip() or "Q"
             ty_expr = parse_expr(ty_src)

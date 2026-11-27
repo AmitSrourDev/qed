@@ -31,7 +31,7 @@ cd lean && lake exe cache get && lake build && cd ..
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 # 3. go
-.venv/bin/qed tutor            # interactive lessons, like vimtutor
+.venv/bin/qed tutor            # 15 chapters: from 1 + 1 to induction, no proof experience needed
 .venv/bin/qed myproofs.qed     # the editor
 .venv/bin/qed check examples/03-numbers.qed --goals
 .venv/bin/qed translate examples/03-numbers.qed   # see the Lean underneath
@@ -69,27 +69,59 @@ Also `have h: P by …`, `use fact`, `cases h`, `contra h`, `unfold f`, `induct 
 `ext x`, `show P`, `norm`, `simp`, `decide`, `omega`, `auto` (says which finisher worked),
 `todo` (skip; marked ⚠). Anything unsupported: write Lean between backticks.
 
-Typing is ASCII; Unicode (`∀ ∃ → ≤ ℝ`) is accepted too. Literal-only lines are exact:
-integers by default, fractions when you divide, naturals for primes and factorials.
+Literal-only lines are exact: integers by default, fractions when you divide, naturals
+for primes and factorials.
+
+### Paper notation
+
+You type plain keys; the editor draws what you'd write on paper as soon as a word is
+complete: `all` → `∀`, `some` → `∃`, `in` → `∈`, `=>` → `→`, `>=` → `≥`, `x^2` → `x²`,
+`*` → `·`, `R` → `ℝ`, and `sum i in 0..n:` → `∑ᵢ₌₀ⁿ` (index and bounds on the sigma).
+One backspace deletes a symbol, sigma included. Comments and raw Lean are never touched.
+`Space u` switches the whole file between symbols and plain ASCII; both spellings are
+the same qed (the lexer reads either, and they translate to identical Lean).
+
+## The tutor
+
+`qed tutor` assumes you have never written a proof. Fifteen chapters, each built only on
+the ones before (a test enforces this):
+
+| | Chapter | You learn |
+|---|---|---|
+| 0–3 | Start, numbers, true/false, "for all" | the editor; statements; variables; counterexamples |
+| 4 | Your first proof | what a proof is; **the proof loop**: READ the main symbol → MOVE → USE the givens → FINISH |
+| 5–8 | If-then, rewriting, there-exists, and/or/iff | `assume` `linarith` `use` · `rw` `calc` `have` · `pick` `norm` · `split` `left` `right` `cases` `get` |
+| 9–10 | Definitions, contradiction | even/odd/divides as hidden ∃ (the first long chains) · `contra` `omega` |
+| 11–13 | Inequalities, sets, induction | `nlinarith with` facts, the hint ladder and search · ⊆ ∩ ∪ `ext` injective · ∑ and `induct` |
+| 14 | Boss level | long chains with few hints, `auto`, `show` |
+
+Every chapter teaches the idea on paper first, then the qed word, then a worked example
+with the solution shown line by line (each line annotated with its step of the loop and
+the sentence you'd write on paper), then exercises that change one small thing at a time.
+Answers sit at the bottom of each chapter. When nothing is left to fix, qed says so;
+`:next` opens the next chapter. `scripts/check_tutor.py` verifies every worked example and
+every answer with Lean.
 
 ## Editor keys
 
-All the usual vi editing (`hjkl w b gg G 0 $ dd yy p u Ctrl-r`, counts, visual mode). Plus:
+All the usual vi editing (`hjkl w b gg 42G 0 $ r dd yy p u Ctrl-r`, counts, visual mode). Plus:
 
 | Key | Does |
 |---|---|
-| `K` | what is this? (verb, word, your definition, or the Mathlib fact) |
+| `K` | what is this? (verb, word, symbol, your definition, or the Mathlib fact; on a blank spot, the line's first word) |
 | `gd` | jump to a definition |
 | `?` | hint ladder: question → moves that fit → a finisher Lean confirms |
 | `Space s` | search Mathlib for a fact that closes the goal (`exact?`) |
 | `Space i` | insert the last suggestion as the next step |
 | `Space t` | toggle the Lean pane |
 | `Space f` | fact list by topic |
+| `Space u` | paper notation ⇄ plain ASCII, whole file |
 | `]e` `[e` | next / previous problem |
 | `:w :q :wq :e file` | as in vim |
 | `:export [file]` | write the Lean 4 that Lean accepted |
-| `:set ascii` / `:set rnu` | goals in typed spelling / relative numbers |
-| `:help [verb]`, `:tutor` | help, lessons |
+| `:next` `:prev` | next / previous chapter (any folder of .qed files) |
+| `:set rnu` | relative line numbers |
+| `:help [verb]`, `:tutor [N]` | help, lessons (chapter N) |
 
 ## How it works
 
