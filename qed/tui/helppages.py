@@ -44,6 +44,7 @@ WRITING MATH
   |symbols|      paper notation as you type, and Space u
   |matrices|     vectors and matrices
   |subscripts|   u₁ … uₙ, sequences, {u₁, …, uₙ}
+  |chains|       a = b = c, 0 < x ≤ 1, a ≡ b ≡ c (mod n), U ⊆ W ⊆ V
   |reserved|     letters with a fixed meaning (ℕ ℤ ℚ ℝ ℂ)
   |aliases|      your own typing shortcuts
 
@@ -264,6 +265,32 @@ Example: if every uᵢ ≠ 0 (i in 1..n), every v in {u₁, …, uₙ} is nonzer
 (tutor chapter 15).
 
 See also: |matrices| · |notation|""",
+    "chains": """Chains: a = b = c
+══════════════════
+On paper, a chain says every neighbouring pair holds. qed reads it the same way
+(Python does too):
+  1 + 1 = 2 = 2·1           1 + 1 = 2  and  2 = 2·1      (type: 1+1 == 2 == 2*1)
+  0 < x ≤ 1                 0 < x  and  x ≤ 1            (type: 0 < x <= 1)
+  x ∈ A ⊆ B                 x ∈ A  and  A ⊆ B            (∈ only at the start)
+  A ∩ B ⊆ A ⊆ A ∪ B         two inclusions
+  2 ∣ 4 ∣ 12                2 ∣ 4  and  4 ∣ 12
+  17 ≡ 5 ≡ 2 (mod 3)        congruences share one modulus  (type: 17 equiv 5 equiv 2 (mod 3))
+  P ↔ Q ↔ R                 the statements are all equivalent
+  span{u} ⊆ span{u, v}      subspaces nested by inclusion (Lean writes ≤)
+
+Refused, with an explanation:
+  a ≠ b ≠ c     it doesn't say all three differ (a could equal c): write the pairs
+  a < b > c     a chain goes in one direction
+  a < b ∣ c     relations from different families: write the parts with and
+
+Proving a chain: it is an "and", so  split  gives one goal per link.
+A chain claims every link; calc is different: it proves a = c THROUGH the links.
+
+In number theory and group theory, a ≡ b (mod n) means n ∣ a − b: a and b lie in the
+same class (coset) of nℤ. Prove one with  rw Int.modEq_iff_dvd , then a divisibility
+proof (pick …). Subgroup chains H ≤ K ≤ G follow the same rule (groups aren't in qed yet).
+
+See also: |notation:Chains| · |split| · |calc|""",
     "reserved": """Reserved letters
 ════════════════
   N Z Q R C     always mean ℕ ℤ ℚ ℝ ℂ        pi → π        empty → ∅
@@ -306,6 +333,7 @@ ALIASES = {  # what people type after :help → page
     "gT": ":prev", "]e": "moving", "[e": "moving", "back": ":prev", "previous": ":prev", "next chapter": ":next",
     "previous chapter": ":prev", "chapter": "chapters", "toc": "chapters", "sigma": "notation:Sums",
     "sum": "notation:Sums", "greek": "notation:Greek letters", "vim": "moving", "f1": "index",
+    "chain": "chains", "congruence": "chains", "mod": "chains", "equiv": "chains", "transitive": "chains",
 }
 
 
@@ -321,6 +349,10 @@ def resolve(query: str) -> str | list[str]:
         return ALIASES[low]
     if low in STATIC or low in {"index", "commands", "keys", "verbs", "notation", "chapters"}:
         return low  # pages first: "chapters" is the list, ":chapters" the command
+    if low.startswith("notation:"):
+        cat = next((c for c in CATEGORIES if c.lower() == low.split(":", 1)[1]), None)
+        if cat:
+            return f"notation:{cat}"
     name = q.lstrip(":")
     if name.rstrip("!") in BY_NAME:
         return f":{BY_NAME[name.rstrip('!')].name}"

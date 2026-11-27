@@ -79,6 +79,28 @@ claim in_span3: [0, 1] in span {[1, 1], [1, 2]}
   todo
 qed
 #
+# ── Worked example: a chain of subspaces ─────────────────────────────────
+#   span{u} ⊆ span{u, v} ⊆ span{u, v, w}: more vectors can only make the span bigger.
+#   It's a chain, so split. Each link: spans are nested when the spanning sets are
+#   (the library fact Submodule.span_mono), and {u, v} ⊆ {u, v, w} is a set proof.
+claim span_chain: all u v w in R^3: span {u} sub span {u, v} sub span {u, v, w}
+  take u v w
+  split                         # READ the chain (an ∧) · MOVE split
+  use Submodule.span_mono       # link 1: it's enough that {u} ⊆ {u, v}
+  simp                          # FINISH: u is in {u, v}
+  use Submodule.span_mono       # link 2: it's enough that {u, v} ⊆ {u, v, w}
+  take x                        # READ ⊆ · MOVE take x, assume hx
+  assume hx
+  simp at hx                    # hx : x = u ∨ x = v
+  simp                          # goal : x = u ∨ x = v ∨ x = w
+  cases hx as h1 | h2
+  left
+  use h1
+  right
+  left
+  use h2
+qed
+#
 # ── Worked example 3: terms of a sequence ────────────────────────────────
 #   On paper: every term is ≥ 0, so u₁ ≥ 0 and u₂ ≥ 0, so u₁ + u₂ ≥ 0.  ∎
 claim terms: all u in N -> R: (all i in N: u_i >= 0) => u_1 + u_2 >= 0

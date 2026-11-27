@@ -208,7 +208,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--mute
     <span><b>~30</b> words for a first proofs course</span>
     <span><b>1</b> Lean step per line</span>
     <span><b>16</b>-chapter tutor</span>
-    <span><b>195</b> tests, real Lean included</span>
+    <span><b>219</b> tests, real Lean included</span>
     <span>Mathlib <b>v4.35.0</b></span>
   </div>
   <figure class="board" style="margin:0">
@@ -331,6 +331,10 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <tr><td><code>A cap B sub A</code></td><td>A ∩ B ⊆ A</td><td><code>A ∩ B ⊆ A</code></td></tr>
       <tr><td><code>A * v</code> · <code>3 * v</code></td><td>matrix times vector, scalar times vector</td><td><code>Matrix.mulVec A v</code> · <code>3 • v</code></td></tr>
       <tr><td><code>sum i in 0..n: i</code></td><td>0 + 1 + … + n</td><td><code>∑ i ∈ Finset.range (n + 1), i</code></td></tr>
+      <tr><td><code>1+1 == 2 == 2*1</code></td><td>a chain: every neighbouring pair holds</td><td><code>1 + 1 = 2 ∧ 2 = 2 * 1</code></td></tr>
+      <tr><td><code>0 &lt; x &lt;= 1</code> · <code>x in A sub B</code></td><td>chains of order and of sets</td><td><code>0 &lt; x ∧ x ≤ 1</code> · <code>x ∈ A ∧ A ⊆ B</code></td></tr>
+      <tr><td><code>17 equiv 5 equiv 2 (mod 3)</code></td><td>congruences, one modulus per chain</td><td><code>17 ≡ 5 [ZMOD 3] ∧ 5 ≡ 2 [ZMOD 3]</code></td></tr>
+      <tr><td><code>span {u} sub span {u, v}</code></td><td>subspaces nested by inclusion</td><td><code>Submodule.span ℝ {u} ≤ Submodule.span ℝ {u, v}</code></td></tr>
     </tbody>
   </table>
   </div>
@@ -409,6 +413,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
   <table>
     <thead><tr><th>Topic</th><th>How it works</th></tr></thead>
     <tbody>
+      <tr><td class="lvl">Chains</td><td>As on paper and in Python, <code>a = b = c</code> means every neighbouring pair holds: equalities, <code>0 &lt; x ≤ 1</code>, <code>x ∈ A ⊆ B</code>, <code>a ∣ b ∣ c</code>, <code>a ≡ b ≡ c (mod n)</code>, <code>P ↔ Q ↔ R</code>, subspace chains. Misleading chains are explained instead of translated: <code>a ≠ b ≠ c</code> (a could equal c), <code>a &lt; b &gt; c</code> (one direction), mixed families. Goals fold chains back, and <code>split</code> proves one link at a time.</td></tr>
       <tr><td class="lvl">Reserved letters</td><td><code>N Z Q R C</code> always mean ℕ ℤ ℚ ℝ ℂ, and <code>pi</code>, <code>empty</code> mean π, ∅. Using one as a variable gets an explanation and a suggestion instead of silently changing the math: “<code>R</code> always means ℝ (real numbers) in qed … Try r or R_1 (shows as R₁).”</td></tr>
       <tr><td class="lvl">Greek letters</td><td><code>alpha</code> … <code>omega</code>, <code>Gamma</code> … <code>Omega</code> are ordinary variable names, drawn as α … Ω (Lean receives the spelled-out name, since λ is a Lean keyword). A proof step <code>omega</code> stays the finisher.</td></tr>
       <tr><td class="lvl">Subscripts</td><td><code>u_1</code> → u₁, <code>x_n</code> → xₙ, <code>alpha_2</code> → α₂. Only one-letter and Greek names get subscripts, so <code>find_n</code> and <code>sq_nonneg</code> stay as typed.</td></tr>
@@ -567,7 +572,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
   <table>
     <thead><tr><th>Chapters</th><th>The mathematics</th><th>The words</th></tr></thead>
     <tbody>
-      <tr><td class="lvl">0 · 1 · 2 · 3</td><td>the editor; numbers and exact arithmetic; statements are true or false; variables, “for all”, counterexamples</td><td><code>==</code> <code>let</code> <code>&lt; ≤ ≠</code> <code>and or not</code> <code>all in</code></td></tr>
+      <tr><td class="lvl">0 · 1 · 2 · 3</td><td>the editor; numbers and exact arithmetic; statements are true or false, and chains a = b = c; variables, “for all”, counterexamples</td><td><code>==</code> <code>let</code> <code>&lt; ≤ ≠</code> <code>and or not</code> <code>all in</code></td></tr>
       <tr><td class="lvl">4</td><td>what a proof is; an arbitrary value; the proof loop</td><td><code>claim</code> <code>take</code> <code>ring</code> <code>qed</code> <code>todo</code></td></tr>
       <tr><td class="lvl">5 · 6</td><td>if-then and givens; substitution, chains of equalities, stepping stones</td><td><code>assume</code> <code>linarith</code> <code>use</code> · <code>rw</code> <code>calc</code> <code>have</code></td></tr>
       <tr><td class="lvl">7 · 8</td><td>there exists, and who chooses; and, or, iff, case analysis</td><td><code>some</code> <code>pick</code> <code>norm</code> · <code>split</code> <code>left</code> <code>right</code> <code>cases</code> <code>get</code></td></tr>
@@ -624,7 +629,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <div class="stack">
       <h3>How this was verified</h3>
       <ul class="list">
-        <li><b>195 tests pass</b>, including end-to-end runs against real Lean: parser, golden translations, paper notation, the notation catalog, matrices, sequences, reserved letters, aliases, goal shapes, editor keys and palette, every example, every broken example, a full play-through of the tutor, and a check that every help link leads somewhere.</li>
+        <li><b>219 tests pass</b>, including end-to-end runs against real Lean: parser, golden translations, paper notation, the notation catalog, matrices, sequences, reserved letters, aliases, goal shapes, editor keys and palette, every example, every broken example, a full play-through of the tutor, and a check that every help link leads somewhere.</li>
         <li><b>Six example files</b> check with no errors: 20 proofs verified by Lean, plus calculator lines and decided statements.</li>
         <li><b>The exported Lean compiles on its own.</b> Each file's accepted Lean was compiled with plain <code>lake env lean</code>, with zero errors.</li>
         <li><b>Facts can't drift.</b> All 92 fact statements were read from Lean itself.</li>

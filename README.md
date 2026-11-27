@@ -115,6 +115,16 @@ claim all_nonzero: all n in N, u in N -> R^3: (all i in 1..n: u_i != 0) => all v
 qed
 ```
 
+**Chains.** As on paper (and in Python), a chain means every neighbouring pair holds:
+`1+1 == 2 == 2*1` is `1 + 1 = 2 ∧ 2 = 2·1`. It works for `0 < x <= 1`, `x in A sub B`,
+`A sub B sub C`, `a dvd b dvd c`, congruences `17 equiv 5 equiv 2 (mod 3)` (≡, one
+modulus per chain), equivalences `P <=> Q <=> R`, and subspaces
+`span {u} sub span {u, v}` (Lean orders subspaces with ≤; qed translates). Chains that
+don't say what they seem to are refused with an explanation: `a != b != c` (a could
+equal c), `a < b > c` (one direction only), mixed families like `a < b dvd c`. Goals
+show chains folded back (`0 < x ≤ 1`). A chain is an "and", so `split` proves it link
+by link; `calc` is different: it proves `a = c` through the links.
+
 **Reserved letters.** `N Z Q R C` always mean ℕ ℤ ℚ ℝ ℂ (and `pi`, `empty` mean π, ∅), so
 qed refuses them as variable names and suggests another (`r`, `R_1` → `R₁`). Greek letters
 (`alpha` … `omega`, `Gamma` … `Omega`) are ordinary variable names drawn as α … Ω.
@@ -139,7 +149,7 @@ the ones before (a test enforces this):
 
 | | Chapter | You learn |
 |---|---|---|
-| 0–3 | Start, numbers, true/false, "for all" | the editor; statements; variables; counterexamples |
+| 0–3 | Start, numbers, true/false, "for all" | the editor; statements and chains (a = b = c); variables; counterexamples |
 | 4 | Your first proof | what a proof is; **the proof loop**: READ the main symbol → MOVE → USE the givens → FINISH |
 | 5–8 | If-then, rewriting, there-exists, and/or/iff | `assume` `linarith` `use` · `rw` `calc` `have` · `pick` `norm` · `split` `left` `right` `cases` `get` |
 | 9–10 | Definitions, contradiction | even/odd/divides as hidden ∃ (the first long chains) · `contra` `omega` |

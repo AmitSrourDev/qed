@@ -47,6 +47,23 @@ claim both_parts2: all x in R: x > 4 => x > 1 and x > 3
   todo
 qed
 #
+# ── A chain is an 'and' ──────────────────────────────────────────────────
+#   0 < x ≤ 2x  says  0 < x  AND  x ≤ 2x. So the move is split: one goal per link.
+claim between: all x in R: x >= 5 => 0 < x <= 2*x
+  take x
+  assume h
+  split                 # READ the chain (an ∧) · MOVE split: 0 < x, then x ≤ 2·x
+  linarith              # link 1
+  linarith              # link 2
+qed
+#
+# ── Exercise 1b: a chain with three links ─────────────────────────────────
+# 0 < x < x + 1 ≤ x + 2 has three links. Each split peels off the first link:
+# split, finish it, then split what is left.
+claim three_links: all x in R: x > 0 => 0 < x < x + 1 <= x + 2
+  todo
+qed
+#
 # ── Worked example 2: prove an 'or' ──────────────────────────────────────
 #   On paper: Suppose x > 5. Then in particular x > 3 (so the first part holds).  ∎
 claim one_side: all x in R: x > 5 => x > 3 or x < 0
@@ -136,4 +153,12 @@ qed
 #   assume h
 #   linarith
 #   assume h
+#   linarith
+# @answer three_links
+#   take x
+#   assume h
+#   split
+#   linarith
+#   split
+#   linarith
 #   linarith

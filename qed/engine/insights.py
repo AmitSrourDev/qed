@@ -40,7 +40,11 @@ SHAPES = {
                  "An 'if and only if' is two implications. What are the two directions?"),
     "and": Shape("and", "two parts → split",
                  ("split",),
-                 "Two things must be true at once. Can you prove each one separately?"),
+                 "Two things must be true at once (a chain like 0 < x ≤ 1 is two: 0 < x and x ≤ 1). "
+                 "Can you prove each one separately?"),
+    "subspace": Shape("subspace", "subspace inclusion → use Submodule.span_mono",
+                      ("use Submodule.span_mono", "simp"),
+                      "Is every vector of the smaller spanning set in the bigger one? Then the spans are nested."),
     "or": Shape("or", "choose a side → left / right",
                 ("left", "right", "cases"),
                 "Only one side needs to be true. Which side can you actually prove from the givens?"),
@@ -102,6 +106,8 @@ def classify(goal: str) -> Shape:
         return SHAPES["hidden_exists"]
     if _top_level(t, "=") and not _top_level(t, "≠"):
         return SHAPES["eq"]
+    if _top_level(t, "≤") and ("Submodule.span" in t or " ∙ " in t):
+        return SHAPES["subspace"]
     if any(_top_level(t, s) for s in ("≤", "<", "≥", ">")):
         return SHAPES["ineq"]
     return SHAPES["other"]

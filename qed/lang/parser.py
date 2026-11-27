@@ -24,7 +24,7 @@ INFIX = {
     "or": 30, "||": 30,
     "and": 40, "&&": 40,
     "==": 50, "=": 50, "!=": 50, "<": 50, "<=": 50, ">": 50, ">=": 50,
-    "in": 50, "notin": 50, "sub": 50, "dvd": 50,
+    "in": 50, "notin": 50, "sub": 50, "ssub": 50, "dvd": 50, "equiv": 50,
     "+": 60, "-": 60, "cup": 60,
     "*": 70, "/": 70, "mod": 70, "cap": 70,
     "^": 85,
@@ -39,8 +39,33 @@ PREFIX_FUNS = {
     "injective", "surjective", "bijective", "span", "independent", "floor", "ceil", "fib",
 }
 
-KEYWORDS = {"all", "some", "sum", "in", "notin", "and", "or", "not", "sub", "cap", "cup",
-            "dvd", "mod", "by", "claim", "let", "qed"}
+KEYWORDS = {"all", "some", "sum", "in", "notin", "and", "or", "not", "sub", "ssub", "cap", "cup",
+            "dvd", "equiv", "mod", "by", "claim", "let", "qed"}
+# Relations that chain: a = b = c means a = b ∧ b = c (as on paper, and as in Python).
+CHAINABLE = {"==", "!=", "<", "<=", ">", ">=", "in", "notin", "sub", "ssub", "dvd", "equiv", "<=>"}
+FAMILIES = [  # a chain stays inside one family (= fits everywhere except ↔ and ≡)
+    ("order", {"<", "<=", ">", ">=", "==", "!="}),
+    ("sets", {"in", "notin", "sub", "ssub", "=="}),
+    ("divides", {"dvd", "=="}),
+    ("congruence", {"equiv"}),
+    ("iff", {"<=>"}),
+]
+SHOWN = {"==": "=", "!=": "≠", "<=": "≤", ">=": "≥", "in": "∈", "notin": "∉", "sub": "⊆", "ssub": "⊂",
+         "dvd": "∣", "equiv": "≡", "<=>": "↔"}
+
+
+def check_chain(ops: list[str], col: int) -> None:
+    """Refuse chains that don't say what they seem to say."""
+    shown = " ".join(SHOWN.get(o, o) for o in ops)
+    if len(ops) > 1 and "!=" in ops:
+        raise QedSyntaxError("a ≠ b ≠ c doesn't say all three differ (a could equal c). "
+                             "Write the pairs you mean: a != b and b != c and a != c", col)
+    if any(o in ("in", "notin") for o in ops[1:]):
+        raise QedSyntaxError(f"∈ can only start a chain, as in x ∈ A ⊆ B (here: {shown})", col)
+    if {"<", "<="} & set(ops) and {">", ">="} & set(ops):
+        raise QedSyntaxError(f"this chain goes up and down ({shown}). Keep one direction: a < b ≤ c, or c ≥ b > a", col)
+    if not any(set(ops) <= members for _, members in FAMILIES):
+        raise QedSyntaxError(f"these relations don't chain together ({shown}). Write the parts with and", col)
 # Letters with a fixed meaning. Using one as a variable name would silently change the math.
 RESERVED = {"N": "ℕ (natural numbers)", "Z": "ℤ (integers)", "Q": "ℚ (fractions)",
             "R": "ℝ (real numbers)", "C": "ℂ (complex numbers)", "pi": "π (3.14159…)",
@@ -99,6 +124,7 @@ class ExprParser:
 
     def expr(self, min_bp: int) -> A.Expr:
         left = self.prefix()
+        chain: A.Chain | None = None  # relations at one level collect into a chain
         while True:
             t = self.peek()
             if t.kind not in ("op", "name"):
@@ -115,9 +141,31 @@ class ExprParser:
             if op == "^":
                 left = self.power(left)
                 continue
+            if op in CHAINABLE:
+                right = self.expr(bp)
+                if chain is not None and INFIX.get(chain.ops[-1], 0) == bp:
+                    chain.terms.append(right)
+                    chain.ops.append(op)
+                else:
+                    chain = A.Chain([left, right], [op])
+                if self.at("(") and self.peek(1).text == "mod":  # a ≡ b (mod n)
+                    self.i += 2
+                    chain.modulus = self.expr(0)
+                    self.expect(")")
+                left = self._finish_chain(chain, t.col)
+                continue
             rbp = bp - 1 if op in RIGHT_ASSOC else bp
             left = A.BinOp(op, left, self.expr(rbp))
         return left
+
+    @staticmethod
+    def _finish_chain(chain: A.Chain, col: int) -> A.Expr:
+        check_chain(chain.ops, col)
+        if "equiv" in chain.ops:
+            return chain  # a congruence needs its modulus, so it stays a Chain
+        if len(chain.ops) == 1:
+            return A.BinOp(chain.ops[0], chain.terms[0], chain.terms[1])
+        return chain
 
     def power(self, base: A.Expr) -> A.Expr:
         if self.at("T"):
@@ -154,7 +202,7 @@ class ExprParser:
             return self.brace()
         if t.kind == "name" and t.text not in KEYWORDS:
             nxt = self.peek()
-            if nxt.text == "(" and nxt.col == t.col + len(t.text):  # f(x, y): no space
+            if nxt.text == "(" and nxt.col == t.col + len(t.text) and self.peek(1).text != "mod":  # f(x, y)
                 self.next()
                 return A.Call(t.text, self.args(")"))
             if t.text in PREFIX_FUNS and self.starts_operand():

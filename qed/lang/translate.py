@@ -23,13 +23,13 @@ OPS = {
     "<=>": ("↔", 20, "n"), "=>": ("→", 25, "r"), "or": ("∨", 30, "r"), "and": ("∧", 35, "r"),
     "==": ("=", 50, "n"), "!=": ("≠", 50, "n"), "<": ("<", 50, "n"), "<=": ("≤", 50, "n"),
     ">": (">", 50, "n"), ">=": ("≥", 50, "n"), "in": ("∈", 50, "n"), "notin": ("∉", 50, "n"),
-    "sub": ("⊆", 50, "n"), "dvd": ("∣", 50, "n"),
+    "sub": ("⊆", 50, "n"), "ssub": ("⊂", 50, "n"), "dvd": ("∣", 50, "n"),
     "+": ("+", 65, "l"), "-": ("-", 65, "l"), "cup": ("∪", 65, "l"),
     "*": ("*", 70, "l"), "/": ("/", 70, "l"), "mod": ("%", 70, "l"), "cap": ("∩", 70, "l"),
     "•": ("•", 73, "r"), "^": ("^", 75, "r"),
 }
 LOGIC = {"<=>", "=>", "or", "and"}
-COMPARE = {"==", "!=", "<", "<=", ">", ">=", "in", "notin", "sub", "dvd"}
+COMPARE = {"==", "!=", "<", "<=", ">", ">=", "in", "notin", "sub", "ssub", "dvd"}
 ATOM = 1024
 
 # qed word → (Lean head, result sort)
@@ -308,6 +308,9 @@ class Translator:
             elif isinstance(x, A.Range):
                 walk(x.lo, bound)
                 walk(x.hi, bound)
+            elif isinstance(x, A.Chain):
+                for y in x.terms + ([x.modulus] if x.modulus else []):
+                    walk(y, bound)
             elif isinstance(x, A.Raw):
                 names.add("`raw`")
 
@@ -347,6 +350,8 @@ class Translator:
             return T(f"{paren(inner, ATOM)}⁻¹", ATOM, inner.kind)
         if isinstance(e, A.BinOp):
             return self._binop(e, env)
+        if isinstance(e, A.Chain):
+            return self._chain(e, env)
         if isinstance(e, A.Call):
             return self._call(e, env)
         if isinstance(e, A.Binder):
@@ -439,9 +444,34 @@ class Translator:
             return T(lean_name(n), ATOM, self.defs[n].kind)
         return T(lean_name(n), ATOM, UNKNOWN)
 
+    def _chain(self, e: A.Chain, env: dict) -> T:
+        """a R b S c  →  a R b ∧ b S c  (each neighbouring pair)."""
+        links = []
+        for left, op, right in zip(e.terms, e.ops, e.terms[1:]):
+            if self._default_ty:  # number-only chains: every link gets the number type
+                self._ascribe = self._default_ty
+            if op == "equiv":
+                if e.modulus is None:
+                    raise QedSyntaxError("≡ needs its modulus:  a ≡ b (mod n)   (type: a equiv b (mod n))")
+                l, r, n = self._t(left, env), self._t(right, env), self._t(e.modulus, env)
+                word = "MOD" if "ℕ" in (l.kind.ty, r.kind.ty, n.kind.ty) else "ZMOD"
+                links.append(T(f"{paren(l, 51)} ≡ {paren(r, 51)} [{word} {n.text}]", 50, PROP))
+            else:
+                links.append(self._binop(A.BinOp(op, left, right), env))
+        if len(links) == 1:
+            return links[0]
+        joined = " ∧ ".join(paren(t, 36) for t in links)
+        return T(joined, 35, PROP)
+
     def _binop(self, e: A.BinOp, env: dict) -> T:
         l, r = self._t(e.left, env), self._t(e.right, env)
         op = e.op
+        if op in ("sub", "cap") and "subspace" in (l.kind.sort, r.kind.sort):
+            # subspaces are ordered by ≤ in Lean (U ⊆ W is written U ≤ W), and meet with ⊓
+            sym = "≤" if op == "sub" else "⊓"
+            prec = 50 if op == "sub" else 69
+            kind = PROP if op == "sub" else l.kind
+            return T(f"{paren(l, prec + 1)} {sym} {paren(r, prec + 1)}", prec, kind)
         if op == "=>" and l.kind.sort == "type" and r.kind.sort == "type":
             return T(f"{paren(l, 26)} → {paren(r, 25)}", 25, Kind("type", "fun"))
         if op == "^" and l.kind.sort == "type" and isinstance(e.right, A.Num):
@@ -492,7 +522,7 @@ class Translator:
             return T(f"{l}{ts[0].text}{r}", ATOM, Kind("num", "ℤ"))
         if f == "span":
             ty = self._field_of(args[0], ts[0], env) if ts else "ℝ"
-            return T(f"Submodule.span {ty} {paren(ts[0], ATOM)}", ATOM, Kind("set", ty))
+            return T(f"Submodule.span {ty} {paren(ts[0], ATOM)}", ATOM, Kind("subspace", ty))
         if f == "independent":
             ty = self._field_of(args[0], ts[0], env) if ts else "ℝ"
             fam = ts[0].text if isinstance(args[0], A.VecLit) else paren(ts[0], ATOM)

@@ -90,6 +90,14 @@ class SetLit(Expr):
 
 
 @dataclass
+class Chain(Expr):
+    """a = b = c, 0 < x ≤ 1, x ∈ A ⊆ B, a ≡ b ≡ c (mod n): every neighbouring pair holds."""
+    terms: list[Expr]
+    ops: list[str]
+    modulus: Expr | None = None
+
+
+@dataclass
 class Dots(Expr):
     """The … in {u₁, …, uₙ}."""
 

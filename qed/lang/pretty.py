@@ -24,7 +24,7 @@ LEAN_NAMES = [
 ASCII = [
     ("∀", "all "), ("∃", "some "), ("↔", "<=>"), ("→", "=>"), ("∧", "and"), ("∨", "or"),
     ("¬", "not "), ("≤", "<="), ("≥", ">="), ("≠", "!="), ("∉", "notin"), ("∈", "in"),
-    ("⊆", "sub"), ("∩", "cap"), ("∪", "cup"), ("∣", "dvd"), ("ℕ", "N"), ("ℤ", "Z"),
+    ("⊆", "sub"), ("⊂", "ssub"), ("≡", "equiv"), ("∩", "cap"), ("∪", "cup"), ("∣", "dvd"), ("ℕ", "N"), ("ℤ", "Z"),
     ("ℚ", "Q"), ("ℝ", "R"), ("ℂ", "C"), ("⊢", "|-"), ("•", "*"), ("√", "sqrt "),
 ]
 
@@ -59,6 +59,91 @@ def _ranges(s: str, ascii: bool) -> str:
     s = re.sub(r"(\w+) '' Set\.Icc (\w+) (\w+)", image, s)
     s = re.sub(r"Set\.Icc (\w+) (\w+)", r"\1..\2", s)
     return re.sub(r"Set\.Ico (\w+) (\w+)", r"\1..<\2", s)
+
+
+_RELATIONS = [" = ", " ≠ ", " ≤ ", " ≥ ", " < ", " > ", " ⊆ ", " ⊂ ", " ∣ ", " ∈ ", " ≡ ", " ↔ ", " ≤ "]
+_OPEN, _CLOSE = "([{⟨", ")]}⟩"
+
+
+def _top_split(s: str, sep: str) -> list[str]:
+    parts, depth, start, i = [], 0, 0, 0
+    while i < len(s):
+        ch = s[i]
+        if ch in _OPEN:
+            depth += 1
+        elif ch in _CLOSE:
+            depth -= 1
+        elif depth == 0 and s.startswith(sep, i):
+            parts.append(s[start:i])
+            start = i + len(sep)
+            i += len(sep)
+            continue
+        i += 1
+    return parts + [s[start:]]
+
+
+def _relation(part: str) -> tuple[str, str, str, str] | None:
+    """`a ≤ b` → (a, ≤, b, modulus suffix); the relation must be at the top level."""
+    mod = ""
+    m = re.search(r" \[Z?MOD ([^\]]+)\]$", part)
+    if m:
+        mod, part = f" (mod {m.group(1)})", part[: m.start()]
+    for rel in _RELATIONS:
+        pieces = _top_split(part, rel)
+        if len(pieces) == 2:
+            return pieces[0].strip(), rel.strip(), pieces[1].strip(), mod
+    return None
+
+
+def fold_chains(s: str) -> str:
+    """a = b ∧ b = c → a = b = c  (also 0 < x ∧ x ≤ 1 → 0 < x ≤ 1, congruences, ⊆ …),
+    anywhere in a goal: inside binders, implications and brackets."""
+    s = s.strip()
+    if s[:1] in "∀∃" and ", " in s:  # ∀ x ∈ ℝ, BODY
+        head, *rest = _top_split(s, ", ")
+        if rest:
+            return head + ", " + fold_chains(", ".join(rest))
+    for sep in (" → ", " ↔ ", " ∨ "):
+        parts = _top_split(s, sep)
+        if len(parts) > 1:
+            return sep.join(fold_chains(p) for p in parts)
+    parts = _top_split(s, " ∧ ")
+    if len(parts) > 1:
+        groups: list[list[tuple[str, tuple | None]]] = []  # runs of links that share a middle term
+        for part in parts:
+            rel = _relation(_unwrap(part))
+            prev = groups[-1][-1][1] if groups else None
+            if rel and prev and prev[2] == rel[0] and prev[3] == rel[3]:
+                groups[-1].append((part, rel))
+            else:
+                groups.append([(part, rel)])
+        out = []
+        for g in groups:
+            if len(g) > 1:
+                rels = [r for _, r in g]
+                out.append(rels[0][0] + "".join(f" {r[1]} {r[2]}" for r in rels) + rels[0][3])
+            else:
+                out.append(fold_chains(g[0][0]))
+        return " ∧ ".join(out)
+    if s.startswith("(") and s.endswith(")") and len(_top_split(s[1:-1], " ∧ ")) >= 1 and _balanced(s[1:-1]):
+        return "(" + fold_chains(s[1:-1]) + ")"
+    m = re.search(r" \[Z?MOD ([^\]]+)\]$", s)
+    return s[: m.start()] + f" (mod {m.group(1)})" if m else s
+
+
+def _unwrap(part: str) -> str:
+    part = part.strip()
+    return part[1:-1] if part.startswith("(") and part.endswith(")") and _balanced(part[1:-1]) else part
+
+
+def _balanced(s: str) -> bool:
+    depth = 0
+    for ch in s:
+        depth += ch in _OPEN
+        depth -= ch in _CLOSE
+        if depth < 0:
+            return False
+    return depth == 0
 
 
 def render_matrix(rows: list[list[str]]) -> list[str]:
@@ -147,6 +232,7 @@ def pretty_expr(s: str, ascii: bool = False) -> str:
     s = re.sub(r"Matrix \(Fin (\w+)\) \(Fin (\w+)\) ([ℕℤℚℝℂ])", r"Mat(\1, \2, \3)", s)
     s = re.sub(r"Fin (\d+) → ([ℕℤℚℝℂ])", lambda m: f"{m.group(2)}^{m.group(1)}" if ascii
                else m.group(2) + "".join("⁰¹²³⁴⁵⁶⁷⁸⁹"[int(d)] for d in m.group(1)), s)  # ℝ³
+    s = fold_chains(s)
     s = _sums(s, ascii)
     s = _ranges(s, ascii)
     s = _names(s, ascii)
@@ -156,6 +242,9 @@ def pretty_expr(s: str, ascii: bool = False) -> str:
         s = re.sub(rf"(?<![\w.]){re.escape(lean)}(?![\w.])", qed, s)
     s = _vectors(s)
     s = s.replace("Finset.range", "range")
+    s = re.sub(r"[ℕℤℚℝℂ] ∙ (\w+)", r"span {\1}", s)  # Lean writes the span of one vector as ℝ ∙ u
+    s = re.sub(r"\bspan [ℕℤℚℝℂ] ", "span ", s)
+    s = re.sub(r"(span \{[^{}]*\}) ≤ ", r"\1 ⊆ " if not ascii else r"\1 sub ", s)  # as typed: span {u} ⊆ span {u, v}
     if ascii:
         for uni, asc in ASCII:
             s = s.replace(uni, asc)

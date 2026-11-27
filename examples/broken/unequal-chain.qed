@@ -1,0 +1,2 @@
+# expect: doesn't say all three differ
+1 != 2 != 1

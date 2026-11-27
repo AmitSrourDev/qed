@@ -1,7 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed tutor · Chapter 9 · Definitions: even, odd, divides
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: even odd dvd unfold
+# @teaches: even odd dvd unfold equiv
 #
 # THE IDEA
 #   Mathematics runs on DEFINITIONS. To prove something about "even", you must
@@ -87,6 +87,29 @@ claim divides_sum: all a b d in Z: a dvd b => a dvd d => a dvd (b + d)
   todo
 qed
 #
+# ── Congruence: a ≡ b (mod n) ────────────────────────────────────────────
+# a ≡ b (mod n), "a is congruent to b modulo n", means n divides a − b: a and b
+# leave the same remainder when divided by n.  17 ≡ 2 (mod 5).
+# (In group theory: a and b lie in the same class of ℤ modulo nℤ.)
+# Type:  a equiv b (mod n).   Chains work too, and so do chains of ∣.
+17 equiv 2 (mod 5)
+17 equiv 5 equiv 2 (mod 3)
+2 dvd 4 dvd 12
+#
+# To PROVE a congruence, turn it into divisibility with a library fact, and it's
+# the chain you know: pick the witness, finish with ring.
+claim cong_one: all k in Z: 3*k + 1 equiv 1 (mod 3)
+  take k
+  rw Int.modEq_iff_dvd      # USE the definition: 3 ∣ 1 − (3k + 1)
+  pick -k                   # READ ∣ (a hidden ∃) · MOVE pick: 1 − (3k + 1) = 3·(−k)
+  ring
+qed
+#
+# ── Exercise 4b: the same proof, modulo 5 ─────────────────────────────────
+claim cong_two: all k in Z: 5*k + 2 equiv 2 (mod 5)
+  todo
+qed
+#
 # ── Exercise 5: see the definition ────────────────────────────────────────
 # Add  unfold even at h  as the line after  assume h,  and read the goal pane:
 # h now shows its hidden ∃. Then finish with the usual chain (n = k + k, so
@@ -133,4 +156,9 @@ qed
 #   get k, hk from h
 #   pick 3*k
 #   rw hk
+#   ring
+# @answer cong_two
+#   take k
+#   rw Int.modEq_iff_dvd
+#   pick -k
 #   ring

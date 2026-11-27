@@ -1,0 +1,51 @@
+# Chains: a = b = c means every neighbouring pair holds.
+1+1 == 2 == 2*1
+0 < 1 <= 1 < 2
+2 dvd 4 dvd 12
+17 equiv 5 equiv 2 (mod 3)
+
+# a chain is an 'and': split gives one goal per link
+claim between: all x in R: x >= 5 => 0 < x <= 2*x
+  take x
+  assume h
+  split
+  linarith
+  linarith
+qed
+
+# a congruence is a divisibility in disguise
+claim cong_one: all k in Z: 3*k + 1 equiv 1 (mod 3)
+  take k
+  rw Int.modEq_iff_dvd
+  pick -k
+  ring
+qed
+
+claim sandwich: all A B in Set(Z): A cap B sub A sub A cup B
+  take A B
+  split
+  take x hx
+  get h1, h2 from hx
+  use h1
+  take x hx
+  left
+  use hx
+qed
+
+# subspaces nested by inclusion
+claim span_chain: all u v w in R^3: span {u} sub span {u, v} sub span {u, v, w}
+  take u v w
+  split
+  use Submodule.span_mono
+  simp
+  use Submodule.span_mono
+  take x hx
+  simp at hx
+  simp
+  cases hx as h1 | h2
+  left
+  use h1
+  right
+  left
+  use h2
+qed

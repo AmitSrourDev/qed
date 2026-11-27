@@ -101,6 +101,12 @@ claim union_swap: all A B in Set(Z): A cup B == B cup A
   todo
 qed
 #
+# ── Exercise 4b: a chain of inclusions ────────────────────────────────────
+# A ∩ B ⊆ A ⊆ A ∪ B is two inclusions (a chain), so: split, then each one as before.
+claim sandwich: all A B in Set(Z): A cap B sub A sub A cup B
+  todo
+qed
+#
 # ── Worked example 5: an injective function ──────────────────────────────
 #   On paper: Suppose f(a) = f(b), i.e. 2a + 3 = 2b + 3. Then a = b.  ∎
 f(x in R) := 2*x + 3
@@ -157,3 +163,14 @@ qed
 #   assume h
 #   unfold g at h
 #   linarith
+# @answer sandwich
+#   take A B
+#   split
+#   take x
+#   assume hx
+#   get h1, h2 from hx
+#   use h1
+#   take x
+#   assume hx
+#   left
+#   use hx
