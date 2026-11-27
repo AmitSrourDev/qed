@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: groups-and-linear-maps
+expected_outcome: |
+  algebra.qed proves left cancellation in an arbitrary group and u − v ∈ ker T from T(u) = T(v) for a linear map between arbitrary real vector spaces; qed check shows ∎ for every claim.

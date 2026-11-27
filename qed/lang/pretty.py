@@ -204,8 +204,11 @@ def _algebra_names(s: str) -> str:
     s = re.sub(r"Submodule ([ℕℤℚℝℂ]) (\w+)", r"Subspace(\2)", s)
     s = re.sub(r"Subgroup (\w+)", r"Subgroup(\1)", s)
     s = re.sub(r"(\w+) →ₗ\[[ℕℤℚℝℂ]\] (\w+)", r"Lin(\1, \2)", s)
-    s = re.sub(r"(?:LinearMap\.ker |(\w+)\.ker\b)(\w+)?", lambda m: f"ker {m.group(1) or m.group(2)}", s)
-    s = re.sub(r"(?:LinearMap\.range |(\w+)\.range\b)(\w+)?", lambda m: f"im {m.group(1) or m.group(2)}", s)
+    # T.ker / LinearMap.ker T → ker T (but never Finset.range, Set.range, … which are not images)
+    s = re.sub(r"LinearMap\.ker (\w+)|(?<![\w.])(?!Finset\b|Set\b|List\b)(\w+)\.ker\b",
+               lambda m: f"ker {m.group(1) or m.group(2)}", s)
+    s = re.sub(r"LinearMap\.range (\w+)|(?<![\w.])(?!Finset\b|Set\b|List\b)(\w+)\.range\b",
+               lambda m: f"im {m.group(1) or m.group(2)}", s)
     s = re.sub(r"Subgroup\.closure", "closure", s)
     s = re.sub(r"Subgroup\.Normal (\w+)|(\w+)\.Normal\b", lambda m: f"normal {m.group(1) or m.group(2)}", s)
     return re.sub(r"\borderOf\b", "order", s)

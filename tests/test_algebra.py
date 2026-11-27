@@ -57,6 +57,9 @@ def test_goals_read_like_what_was_typed():
         == "∀ V ∈ VectorSpace(ℝ), U ∈ Subspace(V), ⊥ ≤ U"
     assert pretty_expr("u ∈ T.ker → T u ∈ LinearMap.range T") == "u ∈ ker T → T u ∈ im T"
     assert pretty_expr("(T : V →ₗ[ℝ] W)") == "(T : Lin(V, W))"
+    # a sum's range is not a linear map's image
+    assert pretty_expr("∀ (n : ℕ), ∑ i ∈ Finset.range (n + 1), (2 * i + 1) = (n + 1) ^ 2") == \
+        "∀ n ∈ ℕ, ∑ᵢ₌₀ⁿ (2 · i + 1) = (n + 1)²"
 
 
 def test_goal_shapes_for_algebra():

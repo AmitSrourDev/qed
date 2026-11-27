@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: sets-and-induction
+expected_outcome: |
+  sets_induction.qed proves A ⊆ B ⇒ A ∩ C ⊆ B ∩ C for arbitrary integer sets and the odd-number sum formula (sum of 2i+1 for i = 0..n equals (n+1)²) by induction; qed check shows ∎ for every claim.

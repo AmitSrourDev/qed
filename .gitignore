@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 *.olean
 tutor/.progress.json
+.claude/skills/qed-workspace/

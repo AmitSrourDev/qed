@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: parity-and-inequality
+expected_outcome: |
+  parity.qed proves both statements as stated (n² − n even for all integers; x > 3 ⇒ x² − 2x > 3 for reals) and qed check shows ∎ for every claim, with no todo, ✘ or ⚠.
