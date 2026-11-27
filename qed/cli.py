@@ -35,6 +35,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         print(f"qed: {e}", file=sys.stderr)
         return 2
     report = Session(repl).check(text)
+    if args.lean:
+        Path(args.lean).write_text(report.lean_file + "\n")
     lines = text.splitlines()
     width = min(max((len(l) for l in lines), default=20) + 2, 64)
     print(color(f"qed check {args.file}   (Lean ready in {repl.startup_seconds:.1f}s)", "dim", tty))
@@ -90,7 +92,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
     with tempfile.NamedTemporaryFile("w", suffix=".qed", delete=False) as f:
         f.write(" ".join(args.expr) + "\n")
-    ns = argparse.Namespace(file=f.name, raw=args.raw, goals=False, ascii=False, no_color=False)
+    ns = argparse.Namespace(file=f.name, raw=args.raw, goals=False, ascii=False, no_color=False, lean=None)
     return cmd_check(ns)
 
 
@@ -127,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--raw", action="store_true", help="also show Lean's own error text")
     c.add_argument("--ascii", action="store_true", help="show goals in ASCII qed spelling")
     c.add_argument("--no-color", action="store_true")
+    c.add_argument("--lean", metavar="OUT", help="write the Lean 4 that Lean accepted to OUT")
     c.set_defaults(fn=cmd_check)
     t = sub.add_parser("translate", help="print the Lean 4 that a .qed file becomes")
     t.add_argument("file")

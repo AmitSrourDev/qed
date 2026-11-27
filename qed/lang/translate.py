@@ -86,17 +86,23 @@ class Translator:
 
     def __init__(self) -> None:
         self.defs: dict[str, Definition] = {}
-        self._ascribe: str | None = None
+        self._ascribe: str | None = None  # consumed by the first number literal
+        self._default_ty: str | None = None  # literal type for the whole expression
 
     # ── public entry points ──────────────────────────────────────────────────
 
-    def expr(self, e: A.Expr, env: dict[str, Kind] | None = None) -> T:
+    def expr(self, e: A.Expr, env: dict[str, Kind] | None = None, ascribe: bool = True) -> T:
+        """Translate an expression. Top-level lines get a literal type (`ascribe`); proof steps
+        don't, because there the goal already fixes every type."""
         env = dict(env or {})
-        self._ascribe = self._literal_type(e, env)
+        self._ascribe = self._default_ty = self._literal_type(e, env) if ascribe else None
         try:
             return self._t(e, env)
         finally:
-            self._ascribe = None
+            self._ascribe = self._default_ty = None
+
+    def term(self, e: A.Expr, env: dict[str, Kind]) -> str:
+        return self.expr(e, env, ascribe=False).text
 
     def let(self, item: A.Let) -> str:
         env: dict[str, Kind] = {}
@@ -120,6 +126,11 @@ class Translator:
             or "Real." in body.text
         head = "noncomputable def" if noncomp else "def"
         sig = " ".join([item.name, *params_lean])
+        k = body.kind
+        if not params and k.sort == "vec" and k.dims and k.ty:
+            sig += f" : Fin {k.dims[0]} → {k.ty}"
+        elif not params and k.sort == "mat" and len(k.dims) == 2 and k.ty:
+            sig += f" : Matrix (Fin {k.dims[0]}) (Fin {k.dims[1]}) {k.ty}"
         return f"{head} {sig} := {body.text}"
 
     def claim_statement(self, claim: A.Claim) -> tuple[str, dict[str, Kind]]:
@@ -139,10 +150,11 @@ class Translator:
             return "intro " + " ".join(a["names"])
         if v == "assume":
             if a["prop"] is not None:
-                return f"intro ({a['names'][0]} : {self.expr(a['prop'], env).text})"
+                return f"intro ({a['names'][0]} : {self.term(a['prop'], env)})"
             return "intro " + " ".join(a["names"])
         if v == "pick":
-            return "use " + ", ".join(self.expr(x, env).text for x in a["exprs"])
+            # no discharger: Lean must not finish the goal behind the learner's back
+            return "use (discharger := skip) " + ", ".join(self.term(x, env) for x in a["exprs"])
         if v == "get":
             return f"obtain ⟨{', '.join(a['names'])}⟩ := {a['source']}"
         if v == "cases":
@@ -150,16 +162,16 @@ class Translator:
         if v == "contra":
             return f"by_contra {a['name']}"
         if v == "have":
-            head = f"have {a['name']} : {self.expr(a['prop'], env).text}"
+            head = f"have {a['name']} : {self.term(a['prop'], env)}"
             return head + (f" := by {self.step(a['by'], env)}" if a["by"] else "")
         if v == "use":
-            return "apply " + self.expr(a["expr"], env).text
+            return "apply " + self.term(a["expr"], env)
         if v == "rw":
             rules = []
             for r in a["rules"]:
                 back = r.startswith("<-") or r.startswith("←")
                 r = r.lstrip("<-←").strip()
-                rules.append(("← " if back else "") + self.expr(parse_expr(r), env).text)
+                rules.append(("← " if back else "") + self.term(parse_expr(r), env))
             return f"rw [{', '.join(rules)}]" + (f" at {a['at']}" if a["at"] else "")
         if v == "unfold":
             names = [UNFOLD_NAMES.get(n, n) for n in a["names"]]
@@ -170,7 +182,7 @@ class Translator:
             k, ih = (a["names"] + ["ih"])[:2]
             return f"induction' {a['var']} with {k} {ih}"
         if v == "show":
-            return "show " + self.expr(a["prop"], env).text
+            return "show " + self.term(a["prop"], env)
         if v == "ext":
             return "ext " + " ".join(a["names"]) if a["names"] else "ext"
         if v == "raw":
@@ -182,7 +194,7 @@ class Translator:
         # automation: simp, ring, linarith, ...  [with facts] [at h]
         tac = v
         if a.get("with"):
-            tac += " [" + ", ".join(self.expr(x, env).text for x in a["with"]) + "]"
+            tac += " [" + ", ".join(self.term(x, env) for x in a["with"]) + "]"
         if a.get("at"):
             tac += f" at {a['at']}"
         return tac
@@ -199,13 +211,13 @@ class Translator:
     def _calc(self, a: dict, env: dict[str, Kind]) -> str:
         if not a["links"]:
             raise QedSyntaxError("calc needs at least one line like:  == b  by ring")
-        start = self.expr(a["start"], env).text
+        start = self.term(a["start"], env)
         lines = []
         for i, (rel, rhs, by) in enumerate(a["links"]):
             op = OPS[rel][0]
             proof = self.step(by, env) if by else AUTO_TACTIC
             lhs = start if i == 0 else "_"
-            lines.append(f"{lhs} {op} {self.expr(rhs, env).text} := by {proof}")
+            lines.append(f"{lhs} {op} {self.term(rhs, env)} := by {proof}")
         return "calc " + "\n    ".join(lines)
 
     def _binder_env(self, e: A.Expr) -> dict[str, Kind]:
@@ -341,6 +353,9 @@ class Translator:
             inner = "{" + ", ".join(i.text for i in items) + "}"
             if ty and all(i.kind.sort == "num" for i in items):
                 return T(f"({inner} : Set {ty})", ATOM, Kind("set", ty))
+            if items and all(i.kind.sort == "vec" and i.kind.dims for i in items):
+                vty = ty or self._default_ty or "ℝ"
+                return T(f"({inner} : Set (Fin {items[0].kind.dims[0]} → {vty}))", ATOM, Kind("set", vty))
             return T(inner, ATOM, Kind("set", ty))
         if isinstance(e, A.SetBuilder):
             if self._is_type(e.domain):
@@ -407,6 +422,8 @@ class Translator:
         if f == "Set" and len(args) == 1:
             ty = self._t(args[0], env)
             return T(f"Set {paren(ty, ATOM)}", ATOM, Kind("type", ty.kind.ty, ("set",)))
+        if f in ("independent", "span") and args and isinstance(args[0], A.MatLit):
+            args = [A.VecLit([A.VecLit(r) for r in args[0].rows])]  # a list of vectors
         ts = [self._t(x, env) for x in args]
         if f == "abs":
             return T(f"|{ts[0].text}|", ATOM, ts[0].kind)
@@ -440,7 +457,7 @@ class Translator:
             k = self._t(it, env).kind
             if k.ty:
                 return k.ty
-        return t.kind.ty or "ℝ"
+        return t.kind.ty or self._default_ty or "ℝ"
 
     def _binder(self, e: A.Binder, env: dict) -> T:
         env = dict(env)

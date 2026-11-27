@@ -1,0 +1,34 @@
+# Level 3 — parity and divisibility. even/odd/divides hide a 'there exists'.
+
+claim even_sq: all n in Z: even n => even (n^2)
+  take n
+  assume h
+  get k, hk from h             # h says n = k + k for some k
+  pick 2*k^2
+  rw hk
+  ring
+qed
+
+claim odd_sq: all n in Z: odd n => odd (n^2)
+  take n
+  assume h
+  get k, hk from h             # n = 2*k + 1
+  pick 2*k^2 + 2*k
+  rw hk
+  ring
+qed
+
+claim seven_divides: 7 dvd 21
+  pick 3
+  norm
+qed
+
+claim dvd_sum: all a b c in Z: a dvd b => a dvd c => a dvd (b + c)
+  take a b c
+  assume hb hc
+  get x, hx from hb
+  get y, hy from hc
+  pick x + y
+  rw hx, hy
+  ring
+qed

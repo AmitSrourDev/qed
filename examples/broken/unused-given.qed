@@ -1,0 +1,6 @@
+# expect: is never used
+claim silly: all x y in R: x > 0 => y^2 >= 0
+  take x y
+  assume h                     # h : x > 0 — not needed for y^2 >= 0
+  positivity
+qed

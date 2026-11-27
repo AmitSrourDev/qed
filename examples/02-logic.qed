@@ -1,0 +1,45 @@
+# Level 1–2 — identities, quantifiers, and who chooses what.
+
+# an identity: ring checks algebra
+claim square_of_sum: all a b in R: (a + b)^2 == a^2 + 2*a*b + b^2
+  take a b                     # ∀: the opponent hands us a and b
+  ring
+qed
+
+# ∃: WE choose the value
+claim exists_square: some n in N: n * n == 49
+  pick 7
+  norm
+qed
+
+# ∀ then ∃: opponent picks n, we answer with n + 1
+claim no_largest: all n in Z: some m in Z: m > n
+  take n
+  pick n + 1
+  linarith
+qed
+
+# if … then …: assume the 'if' part
+claim square_gt: all x in R: x > 2 => x^2 > 4
+  take x
+  assume h                     # h : x > 2
+  nlinarith
+qed
+
+# and / or
+claim both: all x in R: x > 1 => (x > 0 and x^2 > 1)
+  take x
+  assume h
+  split
+  linarith
+  nlinarith
+qed
+
+claim one_side: all n in N: n == 0 or n >= 1
+  take n
+  omega
+qed
+
+# a statement checked on the spot (no proof needed)
+all n in N: n^2 >= n
+all n in N: n^2 >= n + 1       # false — Lean finds a counterexample

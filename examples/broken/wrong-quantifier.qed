@@ -1,0 +1,6 @@
+# expect: the value is GIVEN to you
+# Picking a value for a 'for all' goal: the classic mix-up.
+claim all_squares: all x in R: x^2 >= 0
+  pick 3
+  positivity
+qed

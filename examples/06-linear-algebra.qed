@@ -1,0 +1,32 @@
+# Level 6 — vectors and matrices (exact arithmetic over Q).
+let A := [[2, 1], [1, 3]]
+let v := [1, 2]
+det A
+A * v
+A * A
+transpose A
+det (A * A) == det A * det A
+3 * v + [1, 1]
+
+claim std_independent: independent [[1, 0], [0, 1]]
+  rw LinearIndependent.pair_iff
+  take s t
+  assume h
+  have h0: s == 0 by `simpa using congrFun h 0`
+  have h1: t == 0 by `simpa using congrFun h 1`
+  split
+  use h0
+  use h1
+qed
+
+claim in_span: [3, 5] in span {[1, 1], [1, 2]}
+  rw Submodule.mem_span_pair
+  pick 1, 2
+  ext i
+  `fin_cases i <;> simp <;> norm_num`
+qed
+
+claim det_product: all A B in Mat(2, 2, R): det (A * B) == det A * det B
+  take A B
+  use Matrix.det_mul
+qed

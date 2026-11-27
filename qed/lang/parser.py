@@ -344,6 +344,8 @@ def _names(src: str) -> list[str]:
 
 def parse_step(lineno: int, body: str, prev: A.Step | None) -> A.Step | None:
     body = re.sub(r"^[-·*]\s+", "", body)  # optional bullets
+    if len(body) > 1 and body.startswith("`") and body.endswith("`"):  # a raw Lean tactic
+        return A.Step(lineno, body, "raw", {"lean": body[1:-1]}, [lineno])
     rel = next((r for r in RELATIONS if body.startswith(r) and not body.startswith(r + "=")), None)
     if body.startswith("_"):
         rel = "_"
@@ -412,13 +414,14 @@ def parse_step(lineno: int, body: str, prev: A.Step | None) -> A.Step | None:
     elif verb == "todo":
         pass
     elif verb in AUTOMATION:
-        head, _, at = rest.partition(" at ")
-        head = head.strip()
+        m = re.search(r"(?:^|\s)at\s+(\S+)\s*$", rest)
+        at = m.group(1) if m else ""
+        head = rest[: m.start()].strip() if m else rest
         if head.startswith("with "):
             a["with"] = _expr_list(head[5:])
         elif head:
             raise QedSyntaxError(f"write extra facts as:  {verb} with fact1, fact2")
-        a["at"] = at.strip() or None
+        a["at"] = at or None
     else:
         step.verb = "raw"
         a["lean"] = body

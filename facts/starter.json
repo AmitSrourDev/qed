@@ -1,0 +1,462 @@
+[
+ {
+  "name": "add_comm",
+  "topic": "arithmetic",
+  "statement": "(a b : G) : a + b = b + a"
+ },
+ {
+  "name": "add_assoc",
+  "topic": "arithmetic",
+  "statement": "(a b c : G) : a + b + c = a + (b + c)"
+ },
+ {
+  "name": "mul_comm",
+  "topic": "arithmetic",
+  "statement": "(a b : G) : a * b = b * a"
+ },
+ {
+  "name": "mul_assoc",
+  "topic": "arithmetic",
+  "statement": "(a b c : G) : a * b * c = a * (b * c)"
+ },
+ {
+  "name": "mul_add",
+  "topic": "arithmetic",
+  "statement": "(a b c : R) : a * (b + c) = a * b + a * c"
+ },
+ {
+  "name": "add_mul",
+  "topic": "arithmetic",
+  "statement": "(a b c : R) : (a + b) * c = a * c + b * c"
+ },
+ {
+  "name": "two_mul",
+  "topic": "arithmetic",
+  "statement": "(n : α) : 2 * n = n + n"
+ },
+ {
+  "name": "add_zero",
+  "topic": "arithmetic",
+  "statement": "(a : M) : a + 0 = a"
+ },
+ {
+  "name": "zero_add",
+  "topic": "arithmetic",
+  "statement": "(a : M) : 0 + a = a"
+ },
+ {
+  "name": "mul_one",
+  "topic": "arithmetic",
+  "statement": "(a : M) : a * 1 = a"
+ },
+ {
+  "name": "one_mul",
+  "topic": "arithmetic",
+  "statement": "(a : M) : 1 * a = a"
+ },
+ {
+  "name": "mul_zero",
+  "topic": "arithmetic",
+  "statement": "(a : M₀) : a * 0 = 0"
+ },
+ {
+  "name": "sub_self",
+  "topic": "arithmetic",
+  "statement": "(a : G) : a - a = 0"
+ },
+ {
+  "name": "neg_neg",
+  "topic": "arithmetic",
+  "statement": "(a : G) : - -a = a"
+ },
+ {
+  "name": "sub_eq_add_neg",
+  "topic": "arithmetic",
+  "statement": "(a b : G) : a - b = a + -b"
+ },
+ {
+  "name": "add_sq",
+  "topic": "arithmetic",
+  "statement": "(a b : α) : (a + b)² = a² + 2 * a * b + b²"
+ },
+ {
+  "name": "sub_sq",
+  "topic": "arithmetic",
+  "statement": "(a b : R) : (a - b)² = a² - 2 * a * b + b²"
+ },
+ {
+  "name": "add_pow_two",
+  "topic": "arithmetic",
+  "statement": "(a b : α) : (a + b)² = a² + 2 * a * b + b²"
+ },
+ {
+  "name": "mul_self_eq_zero",
+  "topic": "arithmetic",
+  "statement": "a * a = 0 ↔ a = 0"
+ },
+ {
+  "name": "pow_two",
+  "topic": "arithmetic",
+  "statement": "(a : M) : a² = a * a"
+ },
+ {
+  "name": "sq_eq_zero_iff",
+  "topic": "arithmetic",
+  "statement": "a² = 0 ↔ a = 0"
+ },
+ {
+  "name": "sq_nonneg",
+  "topic": "inequalities",
+  "statement": "(a : R) : 0 ≤ a²"
+ },
+ {
+  "name": "abs_nonneg",
+  "topic": "inequalities",
+  "statement": "(a : α) : 0 ≤ |a|"
+ },
+ {
+  "name": "add_pos",
+  "topic": "inequalities",
+  "statement": "(hbc : b < c) (ha : 0 < a) : b < c + a"
+ },
+ {
+  "name": "mul_pos",
+  "topic": "inequalities",
+  "statement": "(ha : 0 < a) (hb : 0 < b) : 0 < a * b"
+ },
+ {
+  "name": "pow_pos",
+  "topic": "inequalities",
+  "statement": "(ha : 0 < a) (n : ℕ) : 0 < a ^ n"
+ },
+ {
+  "name": "le_refl",
+  "topic": "inequalities",
+  "statement": "(a : α) : a ≤ a"
+ },
+ {
+  "name": "le_trans",
+  "topic": "inequalities",
+  "statement": "a ≤ b → b ≤ c → a ≤ c"
+ },
+ {
+  "name": "lt_of_le_of_lt",
+  "topic": "inequalities",
+  "statement": "(hab : a ≤ b) (hbc : b < c) : a < c"
+ },
+ {
+  "name": "le_antisymm",
+  "topic": "inequalities",
+  "statement": "a ≤ b → b ≤ a → a = b"
+ },
+ {
+  "name": "lt_irrefl",
+  "topic": "inequalities",
+  "statement": "(a : α) : ¬a < a"
+ },
+ {
+  "name": "add_le_add",
+  "topic": "inequalities",
+  "statement": "(h₁ : a ≤ b) (h₂ : c ≤ d) : a + c ≤ b + d"
+ },
+ {
+  "name": "mul_le_mul_of_nonneg_left",
+  "topic": "inequalities",
+  "statement": "(hbc : b ≤ c) (ha : 0 ≤ a) : a * b ≤ a * c"
+ },
+ {
+  "name": "abs_add_le",
+  "topic": "inequalities",
+  "statement": "(a b : α) : |a + b| ≤ |a| + |b|"
+ },
+ {
+  "name": "abs_mul",
+  "topic": "inequalities",
+  "statement": "(a b : α) : |a * b| = |a| * |b|"
+ },
+ {
+  "name": "sq_abs",
+  "topic": "inequalities",
+  "statement": "(a : α) : |a|² = a²"
+ },
+ {
+  "name": "two_mul_le_add_sq",
+  "topic": "inequalities",
+  "statement": "(a b : R) : 2 * a * b ≤ a² + b²"
+ },
+ {
+  "name": "abs_sub_comm",
+  "topic": "inequalities",
+  "statement": "(a b : α) : |a - b| = |b - a|"
+ },
+ {
+  "name": "dvd_refl",
+  "topic": "numbers",
+  "statement": "(a : α) : a ∣ a"
+ },
+ {
+  "name": "dvd_trans",
+  "topic": "numbers",
+  "statement": "a ∣ b → b ∣ c → a ∣ c"
+ },
+ {
+  "name": "dvd_mul_right",
+  "topic": "numbers",
+  "statement": "(a b : α) : a ∣ a * b"
+ },
+ {
+  "name": "dvd_mul_left",
+  "topic": "numbers",
+  "statement": "(a b : α) : a ∣ b * a"
+ },
+ {
+  "name": "dvd_add",
+  "topic": "numbers",
+  "statement": "(h₁ : a ∣ b) (h₂ : a ∣ c) : a ∣ b + c"
+ },
+ {
+  "name": "Int.even_or_odd",
+  "topic": "numbers",
+  "statement": "(n : ℤ) : even n ∨ odd n"
+ },
+ {
+  "name": "Int.even_add",
+  "topic": "numbers",
+  "statement": "even (m + n) ↔ (even m ↔ even n)"
+ },
+ {
+  "name": "Int.even_mul",
+  "topic": "numbers",
+  "statement": "even (m * n) ↔ even m ∨ even n"
+ },
+ {
+  "name": "Int.odd_mul",
+  "topic": "numbers",
+  "statement": "odd (m * n) ↔ odd m ∧ odd n"
+ },
+ {
+  "name": "Nat.Prime.two_le",
+  "topic": "numbers",
+  "statement": "prime p → 2 ≤ p"
+ },
+ {
+  "name": "Nat.prime_two",
+  "topic": "numbers",
+  "statement": "prime 2"
+ },
+ {
+  "name": "Nat.gcd_comm",
+  "topic": "numbers",
+  "statement": "(m n : ℕ) : m.gcd n = n.gcd m"
+ },
+ {
+  "name": "Nat.factorial_pos",
+  "topic": "numbers",
+  "statement": "(n : ℕ) : 0 < n.factorial"
+ },
+ {
+  "name": "Int.emod_two_eq_zero_or_one",
+  "topic": "numbers",
+  "statement": "(n : ℤ) : n % 2 = 0 ∨ n % 2 = 1"
+ },
+ {
+  "name": "Nat.even_add_one",
+  "topic": "numbers",
+  "statement": "even (n + 1) ↔ ¬even n"
+ },
+ {
+  "name": "not_not",
+  "topic": "logic",
+  "statement": "¬¬a ↔ a"
+ },
+ {
+  "name": "not_and_or",
+  "topic": "logic",
+  "statement": "¬(a ∧ b) ↔ ¬a ∨ ¬b"
+ },
+ {
+  "name": "not_or",
+  "topic": "logic",
+  "statement": "¬(p ∨ q) ↔ ¬p ∧ ¬q"
+ },
+ {
+  "name": "not_forall",
+  "topic": "logic",
+  "statement": "(¬∀ x ∈ α, p x) ↔ ∃ x, ¬p x"
+ },
+ {
+  "name": "not_exists",
+  "topic": "logic",
+  "statement": "(¬∃ x, p x) ↔ ∀ x ∈ α, ¬p x"
+ },
+ {
+  "name": "and_comm",
+  "topic": "logic",
+  "statement": "a ∧ b ↔ b ∧ a"
+ },
+ {
+  "name": "or_comm",
+  "topic": "logic",
+  "statement": "a ∨ b ↔ b ∨ a"
+ },
+ {
+  "name": "imp_iff_not_or",
+  "topic": "logic",
+  "statement": "a → b ↔ ¬a ∨ b"
+ },
+ {
+  "name": "Classical.em",
+  "topic": "logic",
+  "statement": "(p : Prop) : p ∨ ¬p"
+ },
+ {
+  "name": "Set.mem_inter_iff",
+  "topic": "sets",
+  "statement": "(x : α) (a b : Set α) : x ∈ a ∩ b ↔ x ∈ a ∧ x ∈ b"
+ },
+ {
+  "name": "Set.mem_union",
+  "topic": "sets",
+  "statement": "(x : α) (a b : Set α) : x ∈ a ∪ b ↔ x ∈ a ∨ x ∈ b"
+ },
+ {
+  "name": "Set.subset_def",
+  "topic": "sets",
+  "statement": "(s ⊆ t) = ∀ x ∈ s, x ∈ t"
+ },
+ {
+  "name": "Set.inter_subset_left",
+  "topic": "sets",
+  "statement": "s ∩ t ⊆ s"
+ },
+ {
+  "name": "Set.subset_union_left",
+  "topic": "sets",
+  "statement": "s ⊆ s ∪ t"
+ },
+ {
+  "name": "Set.ext",
+  "topic": "sets",
+  "statement": "(h : ∀ x ∈ α, x ∈ a ↔ x ∈ b) : a = b"
+ },
+ {
+  "name": "Set.mem_setOf_eq",
+  "topic": "sets",
+  "statement": "(x ∈ {y | p y}) = p x"
+ },
+ {
+  "name": "Set.inter_comm",
+  "topic": "sets",
+  "statement": "(a b : Set α) : a ∩ b = b ∩ a"
+ },
+ {
+  "name": "Set.union_comm",
+  "topic": "sets",
+  "statement": "(a b : Set α) : a ∪ b = b ∪ a"
+ },
+ {
+  "name": "Function.Injective.comp",
+  "topic": "functions",
+  "statement": "(hg : injective g) (hf : injective f) : injective (g ∘ f)"
+ },
+ {
+  "name": "Function.Surjective.comp",
+  "topic": "functions",
+  "statement": "(hg : surjective g) (hf : surjective f) : surjective (g ∘ f)"
+ },
+ {
+  "name": "Function.LeftInverse.injective",
+  "topic": "functions",
+  "statement": "Function.LeftInverse g f → injective f"
+ },
+ {
+  "name": "Function.bijective_iff_has_inverse",
+  "topic": "functions",
+  "statement": "bijective f ↔ ∃ g, Function.LeftInverse g f ∧ Function.RightInverse g f"
+ },
+ {
+  "name": "Finset.sum_range_succ",
+  "topic": "sums",
+  "statement": "(f : ℕ → M) (n : ℕ) : ∑ x ∈ range (n + 1), f x = ∑ x ∈ range n, f x + f n"
+ },
+ {
+  "name": "Finset.sum_range_zero",
+  "topic": "sums",
+  "statement": "(f : ℕ → M) : ∑ k ∈ range 0, f k = 0"
+ },
+ {
+  "name": "Finset.sum_range_id_mul_two",
+  "topic": "sums",
+  "statement": "(n : ℕ) : (∑ i ∈ range n, i) * 2 = n * (n - 1)"
+ },
+ {
+  "name": "Finset.sum_add_distrib",
+  "topic": "sums",
+  "statement": "∑ x ∈ s, (f x + g x) = ∑ x ∈ s, f x + ∑ x ∈ s, g x"
+ },
+ {
+  "name": "Finset.mul_sum",
+  "topic": "sums",
+  "statement": "(s : Finset ι) (f : ι → R) (a : R) : a * ∑ i ∈ s, f i = ∑ i ∈ s, a * f i"
+ },
+ {
+  "name": "Matrix.det_mul",
+  "topic": "linear-algebra",
+  "statement": "(M N : Matrix n n R) : (M * N).det = M.det * N.det"
+ },
+ {
+  "name": "Matrix.det_transpose",
+  "topic": "linear-algebra",
+  "statement": "(M : Matrix n n R) : M.transpose.det = M.det"
+ },
+ {
+  "name": "Matrix.det_fin_two",
+  "topic": "linear-algebra",
+  "statement": "(A : Matrix (Fin 2) (Fin 2) R) : A.det = A 0 0 * A 1 1 - A 0 1 * A 1 0"
+ },
+ {
+  "name": "Matrix.mul_assoc",
+  "topic": "linear-algebra",
+  "statement": "(L : Matrix l m α) (M : Matrix m n α) (N : Matrix n o α) : L * M * N = L * (M * N)"
+ },
+ {
+  "name": "Matrix.transpose_mul",
+  "topic": "linear-algebra",
+  "statement": "(M : Matrix m n α) (N : Matrix n l α) : (M * N).transpose = N.transpose * M.transpose"
+ },
+ {
+  "name": "Matrix.mulVec_add",
+  "topic": "linear-algebra",
+  "statement": "(A : Matrix m n α) (x y : n → α) : A.mulVec (x + y) = A.mulVec x + A.mulVec y"
+ },
+ {
+  "name": "Matrix.mulVec_smul",
+  "topic": "linear-algebra",
+  "statement": "(M : Matrix m n α) (b : R) (v : n → α) : M.mulVec (b • v) = b • M.mulVec v"
+ },
+ {
+  "name": "Matrix.det_smul",
+  "topic": "linear-algebra",
+  "statement": "(A : Matrix n n R) (c : R) : (c • A).det = c ^ Fintype.card n * A.det"
+ },
+ {
+  "name": "Matrix.transpose_transpose",
+  "topic": "linear-algebra",
+  "statement": "(M : Matrix m n α) : M.transpose.transpose = M"
+ },
+ {
+  "name": "LinearIndependent.pair_iff",
+  "topic": "linear-algebra",
+  "statement": "independent R [x, y] ↔ ∀ s t ∈ R, s • x + t • y = 0 → s = 0 ∧ t = 0"
+ },
+ {
+  "name": "Submodule.mem_span_pair",
+  "topic": "linear-algebra",
+  "statement": "z ∈ span R {x, y} ↔ ∃ a b, a • x + b • y = z"
+ },
+ {
+  "name": "Submodule.subset_span",
+  "topic": "linear-algebra",
+  "statement": "s ⊆ ↑(span R s)"
+ }
+]

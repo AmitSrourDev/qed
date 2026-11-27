@@ -1,0 +1,5 @@
+# expect: isn't known here
+claim typo: all x in R: x * 1 == x
+  take x
+  use mul_one_eq(x)
+qed

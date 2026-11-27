@@ -1,0 +1,7 @@
+# expect: goal left to prove
+claim half_done: all x in R: x > 1 => (x > 0 and x^2 > 1)
+  take x
+  assume h
+  split
+  linarith
+qed

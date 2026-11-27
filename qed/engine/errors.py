@@ -30,7 +30,7 @@ def friendly(raw: str, verb: str | None = None, goal: str | None = None) -> str:
         (r"norm_num failed|simp made no progress", "Automatic simplification didn't make progress here."),
         (r"decide failed|failed to reduce to true|failed to synthesize\s+Decidable",
          "`decide` only works on concrete, finite checks (numbers, not variables)."),
-        (r"unknown (identifier|constant) '([^']+)'",
+        (r"[Uu]nknown (identifier|constant) [`']([^`']+)[`']",
          "`{2}` isn't known here. Did you `take` it first, define it with `let`, or misspell it?"),
         (r"did not find instance of the pattern|motive is not type correct",
          "`rw` needs the left side of the equation to appear in the goal exactly as written."),

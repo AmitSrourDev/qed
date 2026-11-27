@@ -1,0 +1,5 @@
+# expect: looks false
+claim too_strong: all n in N: n^2 > n
+  take n
+  todo
+qed

@@ -1,0 +1,73 @@
+"""Editor behaviour: keys and commands, driven without a terminal (no Lean needed)."""
+from pathlib import Path
+
+from prompt_toolkit.document import Document
+
+from qed.engine.session import LineResult, Report
+from qed.tui import keys
+from qed.tui.app import QedApp
+from qed.tui.commands import run_command
+
+
+def make_ui(tmp_path: Path, text: str) -> QedApp:
+    path = tmp_path / "t.qed"
+    path.write_text(text)
+    ui = QedApp(path, start_lean=False)
+    return ui
+
+
+def fake_report(ui: QedApp, results: dict) -> None:
+    rep = Report(results=results, defs={"c": 0})
+    ui._publish(rep, ui.buffer.text, ui._version)
+
+
+def test_smart_newline_indents_proofs(tmp_path):
+    ui = make_ui(tmp_path, "")
+    buf = ui.buffer
+    buf.insert_text("claim c: all x in R: x == x")
+    keys.smart_newline(buf)
+    buf.insert_text("take x")
+    keys.smart_newline(buf)
+    buf.insert_text("qed")
+    keys.smart_newline(buf)
+    assert buf.text == "claim c: all x in R: x == x\n  take x\nqed\n"
+
+
+def test_hint_ladder_climbs(tmp_path):
+    ui = make_ui(tmp_path, "claim c: all x in R: x^2 >= 0\n  take x\n")
+    fake_report(ui, {1: LineResult("ok", "✔", goals=["x : ℝ\n⊢ x ^ 2 ≥ 0"], proof_state=None)})
+    ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(1, 0)
+    keys.hint(ui)
+    assert ui.message.startswith("💭")
+    keys.hint(ui)
+    assert "linarith" in ui.message  # rung 2: the moves for an inequality
+
+
+def test_goto_definition_and_problems(tmp_path):
+    ui = make_ui(tmp_path, "claim c: 1 == 1 by norm\nuse c\n2 +\n")
+    fake_report(ui, {0: LineResult("done", "∎"), 2: LineResult("error", "✘ oops", "oops")})
+    ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(1, 4)
+    keys.goto_definition(ui)
+    assert ui.buffer.document.cursor_position_row == 0
+    keys.jump_problem(ui, +1)
+    assert ui.buffer.document.cursor_position_row == 2
+
+
+def test_hover_on_verb(tmp_path):
+    ui = make_ui(tmp_path, "  take x\n")
+    ui.buffer.cursor_position = 3
+    keys.hover(ui)
+    assert ui.message.startswith("take —")
+
+
+def test_commands_write_and_refuse_dirty_quit(tmp_path):
+    ui = make_ui(tmp_path, "1 + 1\n")
+    ui.buffer.set_document(Document("2 + 2\n", 0))
+    run_command(ui, "q")
+    assert ui.message_is_error and "No write" in ui.message
+    run_command(ui, "w")
+    assert (tmp_path / "t.qed").read_text() == "2 + 2\n" and not ui.modified
+    run_command(ui, "set ascii")
+    assert ui.ascii
+    run_command(ui, "help take")
+    assert "intro" in ui.message

@@ -1,0 +1,25 @@
+# Level 4 — sets and functions.
+
+claim inter_sub: all A B in Set(Z): A cap B sub A
+  take A B x hx                # x ∈ A ∩ B
+  use hx.1
+qed
+
+claim sub_union: all A B in Set(Z): A sub A cup B
+  take A B x hx
+  left
+  use hx
+qed
+
+claim double_injective: injective(`fun (x : ℝ) => 2 * x`)
+  take a b
+  assume h
+  simp at h
+  use h
+qed
+
+claim one_or_two: {n in Z | n > 0 and n < 3} == {1, 2}
+  ext x                        # equal sets: same members
+  simp
+  omega
+qed

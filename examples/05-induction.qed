@@ -1,0 +1,21 @@
+# Level 5 — calc chains and induction.
+
+claim diff_squares: all a b in R: (a - b) * (a + b) == a^2 - b^2
+  take a b
+  calc (a - b) * (a + b)
+     == a*a + a*b - b*a - b*b   by ring
+     == a^2 - b^2               by ring
+qed
+
+claim gauss: all n in N: (sum i in 0..n: i) * 2 == n * (n + 1)
+  take n
+  induct n as k ih
+  simp                         # base case: n = 0
+  rw Finset.sum_range_succ, add_mul, ih
+  ring                         # step: from k to k + 1
+qed
+
+claim am_gm: all a b in R: a * b <= (a^2 + b^2) / 2
+  take a b
+  nlinarith with sq_nonneg(a - b)
+qed

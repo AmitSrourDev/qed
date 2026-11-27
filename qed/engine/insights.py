@@ -127,6 +127,35 @@ def parse_try_this(messages: list[str]) -> list[str]:
     return found
 
 
+def parse_hint(messages: list[str]) -> list[tuple[str, bool, str]]:
+    """`hint` output → [(tactic, closes_goal, remaining goal)]. 🎉 marks tactics that finish."""
+    out: list[tuple[str, bool, str]] = []
+    for msg in messages:
+        lines = msg.splitlines()
+        for i, line in enumerate(lines):
+            m = re.search(r"\[apply\]\s*(🎉️?)?\s*(.+)$", line)
+            if not m:
+                continue
+            remaining = ""
+            if i + 2 < len(lines) and "Remaining subgoals" in lines[i + 1]:
+                remaining = lines[i + 2].strip().removeprefix("⊢").strip()
+            if (m.group(2).strip(), bool(m.group(1)), remaining) not in out:
+                out.append((m.group(2).strip(), bool(m.group(1)), remaining))
+    return out
+
+
+# Simple, instructive finishers first; heavyweight automation last.
+PREFERENCE = ["rfl", "norm_num", "ring", "linarith", "positivity", "simp", "decide", "omega",
+              "nlinarith", "tauto", "exact", "aesop", "grind"]
+
+
+def rank(suggestions: list[str]) -> list[str]:
+    def key(t: str) -> int:
+        head = t.split()[0] if t.split() else t
+        return PREFERENCE.index(head) if head in PREFERENCE else len(PREFERENCE) - 2
+    return sorted(dict.fromkeys(suggestions), key=key)
+
+
 def tactic_to_qed(tactic: str) -> str:
     """Show a Lean suggestion in qed spelling where it's a simple shape."""
     m = re.fullmatch(r"exact ([\w.']+)((?:\s+[\w.']+)*)", tactic)

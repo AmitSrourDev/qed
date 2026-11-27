@@ -17,9 +17,10 @@ from ..lang.parser import parse_document
 from ..lang.pretty import pretty_expr
 from ..lang.translate import AUTO_CHAIN, Translator, indent
 from .errors import friendly
-from .insights import parse_try_this
+from .insights import parse_hint, parse_try_this
 from .repl import LeanRepl, ReplError, errors_of, infos_of, warnings_of
 
+LINT = "set_option linter.unusedVariables.analyzeTactics true in\n"  # report unused `assume h` too
 DECIDE_TACTICS = ["decide", "norm_num", "simp", "linarith", "positivity", "omega", "tauto", "nlinarith"]
 REFUTE_TACTICS = ["decide", "norm_num", "simp"]
 
@@ -34,6 +35,14 @@ class LineResult:
     lean: str = ""  # the Lean this line became
     proof_state: int | None = None
     verb: str | None = None
+    goals_before: list[str] | None = None  # the goal this step worked on
+    ps_before: int | None = None
+
+    def open_goal(self) -> tuple[list[str] | None, int | None]:
+        """The goal worth showing/hinting here: a `todo` is about the goal it skipped."""
+        if self.verb == "todo" or self.status == "error":
+            return self.goals_before or self.goals, self.ps_before if self.ps_before is not None else self.proof_state
+        return self.goals, self.proof_state
 
 
 @dataclass
@@ -150,14 +159,14 @@ class Session:
     def _evaluate(self, item: A.Evaluate, tr: Translator, env: int, rep: Report, lean: list[str]) -> None:
         t = tr.expr(item.expr)
         if t.kind.sort == "prop":
-            rep.results[item.lineno] = self._decide(t.text, env, lean)
+            rep.results[item.lineno] = self._decide(t.text, env, lean, tr)
             return
         code = f"#eval {t.text}"
         r = self._cmd(code, env)
         errs = errors_of(r)
         if errs:
             if "Prop" in errs[0] or "Decidable" in errs[0]:  # a statement the kinds didn't spot
-                rep.results[item.lineno] = self._decide(t.text, env, lean)
+                rep.results[item.lineno] = self._decide(t.text, env, lean, tr)
                 return
             msg = friendly(errs[0])
             if "noncomputable" in errs[0]:
@@ -178,9 +187,9 @@ class Session:
                                                   "computed by Lean (#eval); the equality itself was not proof-checked",
                                                   lean=code)
 
-    def _decide(self, prop: str, env: int, lean: list[str]) -> LineResult:
+    def _decide(self, prop: str, env: int, lean: list[str], tr: Translator | None = None) -> LineResult:
         head = f"example : {prop} := by "
-        for tac in DECIDE_TACTICS:
+        for tac in _decide_tactics(prop, tr):
             r = self._cmd(head + tac, env)
             errs = errors_of(r)
             if not errs and not _uses_sorry(r):
@@ -265,16 +274,30 @@ class Session:
                 raw = errs[0] if errs else str(resp)
                 msg = friendly(raw, step.verb, goal_before)
                 rep.results[target_line] = LineResult("error", "✘ " + msg, msg, raw, goals=[goal_before],
-                                                      lean=tac, proof_state=ps, verb=step.verb)
+                                                      lean=tac, proof_state=ps, verb=step.verb,
+                                                      goals_before=[goal_before], ps_before=ps)
                 failed = True
                 continue
-            ps, goals = resp["proofState"], resp.get("goals", [])
+            new_goals = resp.get("goals", [])
+            before_goals, before_ps = goals, ps
+            if step.verb == "ring" and len(new_goals) >= len(goals):  # ring fell back to ring_nf
+                msg = friendly("ring failed", "ring", goal_before)
+                rep.results[target_line] = LineResult("error", "✘ " + msg, msg, "ring_nf left: " + new_goals[0],
+                                                      goals=new_goals, lean=tac, proof_state=ps, verb="ring",
+                                                      goals_before=goals, ps_before=ps)
+                failed = True
+                continue
+            ps, goals = resp["proofState"], new_goals
             inline = "✔" if step.verb != "auto" else f"✔ auto → {tac}"
             if not goals:
                 inline += "  ∎" if step is steps[-1] else ""
+            status = "ok"
+            if step.verb == "todo":
+                status, inline = "warn", "⚠ todo — skipped, not proved"
             if target_line != item.lineno:
-                rep.results[target_line] = LineResult("ok", inline, "", goals=goals, lean=tac,
-                                                      proof_state=ps, verb=step.verb)
+                rep.results[target_line] = LineResult(status, inline, "", goals=goals, lean=tac,
+                                                      proof_state=ps, verb=step.verb,
+                                                      goals_before=before_goals, ps_before=before_ps)
             for extra in step.lines[1:]:
                 rep.results[extra] = LineResult("ok", "", "", goals=goals, lean=tac, proof_state=ps)
             tactics.append((step, tac))
@@ -306,7 +329,7 @@ class Session:
                       lean: list[str], head_res: LineResult, fallback_env: int) -> int:
         body = "\n".join(indent(tac, 2) for _, tac in tactics)
         full = f"theorem {item.name} : {stmt} := by\n{body}"
-        r = self._cmd(full, env)
+        r = self._cmd(LINT + full, env)
         errs = errors_of(r)
         if errs:
             head_res.status, head_res.inline = "error", "✘ final Lean check failed"
@@ -315,8 +338,9 @@ class Session:
         lean.append(full)
         warns = warnings_of(r)
         if any("sorry" in w for w in warns):
-            head_res.status, head_res.inline = "warn", "⚠ proved, except the `todo` steps"
-            head_res.detail = "Lean accepted the proof, but `todo` steps are unproven placeholders."
+            if not head_res.inline.startswith("⚠ looks false"):
+                head_res.status, head_res.inline = "warn", "⚠ proved, except the `todo` steps"
+                head_res.detail = "Lean accepted the proof, but `todo` steps are unproven placeholders."
         else:
             head_res.status, head_res.inline = "done", "∎ verified by Lean"
             head_res.detail = f"Lean's kernel checked the whole proof of {item.name}."
@@ -343,12 +367,13 @@ class Session:
 
     # ── on-demand insight (TUI keys) ─────────────────────────────────────────
 
-    def hint(self, ps: int) -> list[str]:
+    def hint(self, ps: int) -> list[tuple[str, bool, str]]:
+        """Mathlib `hint`: [(tactic, closes the goal?, what remains)]."""
         try:
             r = self._tac("hint", ps)
         except ReplError:
             return []
-        return parse_try_this(infos_of(r) + [r.get("message", "")])
+        return parse_hint(infos_of(r) + [r.get("message", "")])
 
     def search(self, ps: int) -> list[str]:
         try:
@@ -366,9 +391,23 @@ class Session:
         return infos[0] if infos and not errors_of(r) else None
 
 
+def _defs_in(term: str, tr: Translator | None) -> list[str]:
+    if tr is None:
+        return []
+    return [n for n in tr.defs if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.'])", term)]
+
+
+def _decide_tactics(prop: str, tr: Translator | None) -> list[str]:
+    defs = _defs_in(prop, tr)
+    tactics = ([f"norm_num [{', '.join(defs)}]", f"simp [{', '.join(defs)}]"] if defs else []) + DECIDE_TACTICS
+    if prop.startswith("∀"):
+        tactics += [f"intros; {t}" for t in ("nlinarith", "linarith", "positivity", "omega", "simp")]
+    return tactics
+
+
 def _verify_tactic(term: str, tr: Translator) -> str:
     """Tactic proving `term = value`; unfolds any `let` definitions the term mentions."""
-    defs = [n for n in tr.defs if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.'])", term)]
+    defs = _defs_in(term, tr)
     lemmas = ", ".join(defs + ["Matrix.det_fin_two", "Matrix.det_fin_three", "Matrix.mulVec",
                                "dotProduct", "Fin.sum_univ_succ"])
     alts = ["rfl", "decide", f"norm_num [{lemmas}]", f"simp [{lemmas}]",
