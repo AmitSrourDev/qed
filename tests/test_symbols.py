@@ -12,7 +12,7 @@ FILES = sorted((ROOT / "examples").rglob("*.qed")) + sorted((ROOT / "tutor").glo
 
 
 def lean(text: str) -> str:
-    return "\n".join(l for l in translate_document(parse_document(text)).splitlines() if not l.startswith("-- line"))
+    return "\n".join(l for l in translate_document(parse_document(text)).splitlines() if not l.lstrip().startswith("--"))  # comments echo the source
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)

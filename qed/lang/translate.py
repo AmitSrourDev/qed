@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from . import ast as A
 from .lexer import QedSyntaxError, canonical_name
-from .parser import parse_expr
+from .parser import CUSTOM_OPS, parse_expr
 from .symbols import GREEK_WORDS, SUB_NAME_CHARS, UNSUB
 
 TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ"}
@@ -120,6 +120,7 @@ class Translator:
 
     def __init__(self) -> None:
         self.defs: dict[str, Definition] = {}
+        self.operators: dict[str, str] = {}  # ⊕ → the Lean name of its definition
         self._ascribe: str | None = None  # consumed by the first number literal
         self._default_ty: str | None = None  # literal type for the whole expression
         self._vec_depth = 0
@@ -169,6 +170,14 @@ class Translator:
         elif not params and k.sort == "mat" and len(k.dims) == 2 and k.ty:
             sig += f" : Matrix (Fin {k.dims[0]}) (Fin {k.dims[1]}) {k.ty}"
         return f"{head} {sig} := {body.text}"
+
+    def define(self, item: A.Define) -> str:
+        """define a ⊕ b = |a + b| for a, b ∈ ℝ   |   define f(x) = x² + 1   (parameters are real by default)."""
+        dom = item.domain_src or "R"
+        code = self.let(A.Let(item.lineno, item.text, item.name, [f"{p} in {dom}" for p in item.params], item.value))
+        if item.symbol:
+            self.operators[item.symbol] = item.name
+        return code
 
     def claim_statement(self, claim: A.Claim) -> tuple[str, dict[str, Kind]]:
         env = self._binder_env(claim.statement)
@@ -274,7 +283,10 @@ class Translator:
         env: dict = {"__binders__": []}
         while isinstance(e, A.Binder) and e.quant == "all":
             for g in e.groups:
-                k = self._kind_of_type(g.domain, env) if self._is_type(g.domain, env) else UNKNOWN
+                if g.domain is None:
+                    k = self._pred_kind(g, env)
+                else:
+                    k = self._kind_of_type(g.domain, env) if self._is_type(g.domain, env) else UNKNOWN
                 for n in g.names:
                     env[n] = k
                     env["__binders__"].append((n, k))
@@ -317,7 +329,10 @@ class Translator:
                     walk(y, bound)
             elif isinstance(x, A.Binder):
                 for g in x.groups:
-                    walk(g.domain, bound)
+                    if g.domain is not None:
+                        walk(g.domain, bound)
+                    if g.pred is not None:
+                        walk(g.pred[1], bound)
                 walk(x.body, bound | {n for g in x.groups for n in g.names})
             elif isinstance(x, A.Sum):
                 walk(x.lo, bound)
@@ -457,6 +472,10 @@ class Translator:
         raise QedSyntaxError("{u₁, …, uₙ} needs a sequence u: declare it as  all u in N -> R  (or N -> R^3)")
 
     def _name(self, n: str, env: dict) -> T:
+        aliases = env.get("__aliases__")
+        if aliases and n in aliases:  # Take s = t + 1: from then on s means t + 1
+            t = self._t(aliases[n], env)
+            return T(t.text if t.prec >= ATOM else f"({t.text})", ATOM, t.kind)
         if n in env:
             return T(lean_name(n), ATOM, env[n])
         parts = split_subscript(n)
@@ -502,6 +521,13 @@ class Translator:
     def _binop(self, e: A.BinOp, env: dict) -> T:
         l, r = self._t(e.left, env), self._t(e.right, env)
         op = e.op
+        if op in CUSTOM_OPS:  # a ⊕ b: your own operation
+            name = self.operators.get(op)
+            if name is None:
+                raise QedSyntaxError(f"{op} isn't defined yet. Define it first, e.g.  define a {op} b = |a + b| for a, b ∈ ℝ")
+            d = self.defs.get(name)
+            return T(f"{lean_name(name)} {paren(l, ATOM)} {paren(r, ATOM)}", 1000,
+                     Kind("num", d.kind.ty if d else None))
         if op in ("<=", "<", ">=", ">", "==", "!=", "sub", "ssub", "cap"):
             l, r = self._lattice_side(e.left, l, r.kind), self._lattice_side(e.right, r, l.kind)
         if op in ("sub", "ssub", "cap") and (l.kind.sort in LATTICES or r.kind.sort in LATTICES):
@@ -514,13 +540,17 @@ class Translator:
             return T(f"{paren(l, 69)} ⊔ {paren(r, 69)}", 68, l.kind)
         if op == "=>" and l.kind.sort == "type" and r.kind.sort == "type":
             return T(f"{paren(l, 26)} → {paren(r, 25)}", 25, Kind("type", "fun"))
-        if op == "^" and l.kind.sort == "type" and isinstance(e.right, A.Num):
-            return T(f"Fin {e.right.text} → {l.text}", 25, Kind("type", l.kind.ty, ("vec", int(e.right.text))))
+        if op == "^" and l.kind.sort == "type" and isinstance(e.right, (A.Num, A.Name)):  # ℝ³, ℝⁿ
+            n = e.right.text if isinstance(e.right, A.Num) else lean_name(e.right.id)
+            return T(f"Fin {n} → {l.text}", 25, Kind("type", l.kind.ty, ("vec", int(n) if n.isdigit() else n)))
         if op == "*":
             if l.kind.sort == "mat" and r.kind.sort == "vec":
                 return T(f"Matrix.mulVec {paren(l, ATOM)} {paren(r, ATOM)}", ATOM, Kind("vec", l.kind.ty or r.kind.ty))
             if l.kind.sort == "num" and r.kind.sort in ("vec", "mat", "velem"):
                 op = "•"
+                lit = e.left.operand if isinstance(e.left, A.UnOp) and e.left.op == "-" else e.left
+                if isinstance(lit, A.Num) and r.kind.ty and ":" not in l.text:  # 0·v: the 0 is a real, not a natural number
+                    l = T(f"({l.text} : {r.kind.ty})", ATOM, Kind("num", r.kind.ty))
         sym, prec, assoc = OPS[op]
         need_l = prec if assoc == "l" else prec + 1
         need_r = prec if assoc == "r" else prec + 1
@@ -638,6 +668,15 @@ class Translator:
         env = dict(env)
         parts = []
         for g in e.groups:
+            if g.domain is None:  # ∀ ε > 0, ∃ n ≥ N
+                op, bound = g.pred
+                b = self._t(bound, env)
+                k = self._pred_kind(g, env)
+                sym, join = ("∀", "→") if e.quant == "all" else ("∃", "∧")
+                for n in g.names:
+                    env[n] = k
+                    parts.append(f"{sym} {lean_name(n)} : {k.ty}, {lean_name(n)} {OPS[op][0]} {paren(b, 51)} {join}")
+                continue
             structure = self._structure(g.domain)
             if structure:  # all G in Group  →  ∀ (G : Type) [Group G],
                 if e.quant != "all":
@@ -672,6 +711,11 @@ class Translator:
         body = self._t(e.body, env)
         return T(" ".join(parts) + " " + body.text, 0, PROP)
 
+    def _pred_kind(self, g: A.BinderGroup, env: dict) -> Kind:
+        """∀ n ≥ N takes N's number type; ∀ ε > 0 is real."""
+        b = self._t(g.pred[1], env)
+        return Kind("num", b.kind.ty if b.kind.sort == "num" and b.kind.ty else "ℝ")
+
     # ── types ────────────────────────────────────────────────────────────────
 
     @staticmethod
@@ -696,7 +740,7 @@ class Translator:
             return e.id in TYPES or e.id in STRUCTURES or (e.id in env and env[e.id].sort in ("group", "vspace"))
         if isinstance(e, A.BinOp):
             if e.op == "^":
-                return self._is_type(e.left, env) and isinstance(e.right, A.Num)
+                return self._is_type(e.left, env) and isinstance(e.right, (A.Num, A.Name))
             if e.op == "=>":
                 return self._is_type(e.left, env) and self._is_type(e.right, env)
         if isinstance(e, A.Call):
@@ -714,7 +758,8 @@ class Translator:
                 return Kind("velem", env[e.id].ty, (e.id,))  # a vector of the space
             return Kind("num", TYPES[e.id])
         if isinstance(e, A.BinOp) and e.op == "^":
-            return Kind("vec", TYPES.get(getattr(e.left, "id", ""), None), (int(e.right.text),))
+            n = e.right.text if isinstance(e.right, A.Num) else e.right.id
+            return Kind("vec", TYPES.get(getattr(e.left, "id", ""), None), (int(n) if n.isdigit() else n,))
         if isinstance(e, A.BinOp) and e.op == "=>":
             return Kind("fun", None, (self._kind_of_type(e.right, env),))
         if isinstance(e, A.Call):
@@ -756,6 +801,10 @@ def translate_document(items: list[A.Line]) -> str:
                     out.append(f"example : {t.text} := by\n  {AUTO_TACTIC}")
                 else:
                     out.append(f"#eval {t.text}")
+            elif isinstance(item, A.Define):
+                out.append(tr.define(item))
+            elif isinstance(item, A.PaperClaim):
+                out.append(_paper_skeleton(tr, item))
             elif isinstance(item, A.RawCommand):
                 out.append(item.lean)
             elif isinstance(item, A.Problem):
@@ -764,3 +813,23 @@ def translate_document(items: list[A.Line]) -> str:
             out.append(f"-- ✘ {e.message}")
         out.append("")
     return "\n".join(out)
+
+
+def _paper_skeleton(tr: Translator, claim: A.PaperClaim) -> str:
+    """A proof written as on paper: its statement, and its sentences as comments. Which standard
+    step proves each sentence is found by Lean, so the exact proof comes from `qed check --lean OUT`."""
+    from ..engine.paper import PaperProver  # the givens become Lean binders the same way there
+
+    env: dict = {"__aliases__": {}}
+    binders = PaperProver(None, tr, None, [])._params(claim.params, env, {}, {})
+    stmt = tr.expr(claim.statement, env).text
+    lines = [f"theorem {lean_name(claim.name)}{binders} : {stmt} := by"]
+
+    def walk(sentences: list[A.Sentence]) -> None:
+        for s in sentences:
+            lines.append("  -- " + s.text.strip())
+            walk(s.children)
+
+    walk(claim.sentences)
+    lines.append("  sorry  -- the Lean of each sentence: qed check FILE --lean OUT")
+    return "\n".join(lines)

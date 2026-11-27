@@ -70,6 +70,8 @@ KEYS = [  # (keys, what they do, help page)
     ("?", "hint ladder: question → moves → a finisher Lean confirms", "hints"),
     ("Space s", "search the library for a fact that closes the goal", "search"),
     ("Space i", "insert the last suggestion as the next line", "hints"),
+    ("Space o", "outline the claim under the cursor: givens, what to show, … gaps", "paper"),
+    ("Space =", "line up the reasons of every proof in a column", "paper"),
     ("Space t", "show / hide the Lean pane", "lean"),
     ("Space f", "facts by topic", "facts"),
     ("Space u", "paper notation ⇄ plain ASCII, whole file", "symbols"),

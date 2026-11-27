@@ -31,25 +31,28 @@ UNICODE = {
     "∀": "all", "∃": "some", "→": "=>", "↔": "<=>", "∧": "and", "∨": "or", "¬": "not",
     "≤": "<=", "≥": ">=", "≠": "!=", "∈": "in", "∉": "notin", "⊆": "sub", "∩": "cap",
     "∪": "cup", "∣": "dvd", "ℕ": "N", "ℤ": "Z", "ℚ": "Q", "ℝ": "R", "ℂ": "C", "·": "*",
-    "×": "*", "∑": "sum", "√": "sqrt", "π": "pi", "∅": "empty", "…": "...", "≡": "equiv", "⊂": "ssub", "⊤": "top", "⊥": "bot",
+    "×": "*", "∑": "sum", "(+)": "⊕", "⇒": "=>", "⇔": "<=>", "⟹": "=>", "⟺": "<=>", "−": "-", "√": "sqrt", "π": "pi", "∅": "empty", "…": "...", "≡": "equiv", "⊂": "ssub", "⊤": "top", "⊥": "bot",
 }
 
 OPERATORS = sorted(
     [":=", "<=>", "=>", "->", "==", "!=", "<=", ">=", "&&", "||", "..<", "...", "..", "<-",
-     "+", "-", "*", "/", "^", "!", "<", ">", "(", ")", "[", "]", "{", "}", ",", ":", ";", "|", "="],
+     "+", "-", "*", "/", "^", "!", "<", ">", "(", ")", "[", "]", "{", "}", ",", ":", ";", "|", "=",
+     *"⊕⊗⊙⋆∘△"],  # the last ones are free for your own operations: define a ⊕ b = …
     key=len,
     reverse=True,
 )
 
 _GREEK = "\u0391-\u03a9\u03b1-\u03c9"
 _NAME = re.compile(  # x, x', u₁, α, Nat.succ, hx.1   (never superscripts: x² is x ^ 2)
-    rf"[A-Za-z_{_GREEK}][A-Za-z0-9_'{_GREEK}{SUB_NAME_CHARS}]*(?:\.(?:[A-Za-z_][A-Za-z0-9_']*|\d+))*")
+    # a subscript ends a name, so t₁u₁ is t₁ times u₁, as on paper
+    rf"[A-Za-z_{_GREEK}][A-Za-z0-9_'{_GREEK}]*[{SUB_NAME_CHARS}]*'*(?:\.(?:[A-Za-z_][A-Za-z0-9_']*|\d+))*")
 _ASCII_SUB = re.compile(rf"^({SUB_BASE})_({SUB_INDEX})$")
+_DIGIT_SUB = re.compile(r"^([A-Za-z])(\d+)$")  # v1 → v₁, as on paper
 
 
 def canonical_name(text: str) -> str:
     """One spelling per name: u_1 → u₁, alpha → α, alpha_2 → α₂."""
-    m = _ASCII_SUB.match(text)
+    m = _ASCII_SUB.match(text) or _DIGIT_SUB.match(text)
     if m:
         return subscript_name(m.group(1), m.group(2))
     return GREEK_WORDS.get(text, text)

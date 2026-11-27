@@ -23,6 +23,7 @@ from prompt_toolkit.layout.margins import NumberedMargin
 from ..engine.repl import LeanRepl, ReplError
 from ..engine.session import LineResult, Report, Session
 from ..lang import ast as A
+from ..lang.paper import line_context
 from ..lang.parser import _logical_lines, parse_document
 from ..lang.pretty import matrix_rows, matrix_spans, pretty_expr, render_matrix
 from .. import config
@@ -293,13 +294,15 @@ class QedApp:
         In ASCII mode only your aliases convert (to qed's standard words)."""
         if self.app.vi_state.input_mode != InputMode.INSERT:
             return
-        change = live(buf.document.current_line_before_cursor, self.ascii)
+        doc = buf.document
+        change = live(doc.current_line_before_cursor, self.ascii, line_context(doc.lines, doc.cursor_position_row))
         if change:
             buf.delete_before_cursor(change[0])
             buf.insert_text(change[1], fire_event=False)
 
     def finish_word(self, buf: Buffer) -> None:
-        change = finish_word(buf.document.current_line_before_cursor, self.ascii)
+        doc = buf.document
+        change = finish_word(doc.current_line_before_cursor, self.ascii, line_context(doc.lines, doc.cursor_position_row))
         if change:
             buf.delete_before_cursor(change[0])
             buf.insert_text(change[1], fire_event=False)

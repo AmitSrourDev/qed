@@ -1,0 +1,73 @@
+# Proofs written as on paper. Each line is a sentence: it starts with an opener
+# (Let, Suppose, Take, Then, So, There is, Contradiction, …), may end with a label (*)
+# that later lines cite, and may say why: by (*), since |x| ≥ 0. Lean checks every line.
+
+Claim (no largest real). ∀ t ∈ ℝ ∃ s ∈ ℝ: s > t.
+Proof.
+  Let t ∈ ℝ.
+  Take s = t + 1.
+  Then s > t.
+∎
+
+Claim (square of an even number). For every n ∈ ℤ, if n is even then n² is even.
+Proof.
+  Let n ∈ ℤ.
+  Suppose n is even.  (H)
+  There is k ∈ ℤ with n = 2k, by (H).
+  Take m = 2k².
+  Then n² = (2k)² = 2(2k²).
+∎
+
+define a ⊕ b = |a + b| for a, b ∈ ℝ
+
+Claim (no neutral element). There is no e ∈ ℝ with a ⊕ e = a for every a ∈ ℝ.
+Proof.
+  Suppose, for contradiction, there is e ∈ ℝ with a ⊕ e = a for every a ∈ ℝ.  (*)
+  In particular, (−1) ⊕ e = −1.            by (*)
+  But (−1) ⊕ e = |−1 + e| ≥ 0.
+  Contradiction.
+∎
+
+Claim (odd numbers add up to a square). For every n ∈ ℕ, ∑ i in 0..n: (2i + 1) = (n + 1)².
+Proof.
+  Let n ∈ ℕ.
+  By induction on n.
+  Base case (n = 0): ∑ i in 0..0: (2i + 1) = (0 + 1)².
+  Induction step: Let k ∈ ℕ and suppose ∑ i in 0..k: (2i + 1) = (k + 1)².  (IH)
+    Then ∑ i in 0..k+1: (2i + 1) = (k + 1)² + (2(k + 1) + 1) = (k + 2)²,   by (IH)
+∎
+
+Claim (absolute value). For every x ∈ ℝ, |x| ≥ x.
+Proof.
+  Let x ∈ ℝ.
+  Case x ≥ 0:
+    Then |x| = x.
+  Otherwise:
+    Then x < 0 ≤ |x|.
+∎
+
+Claim (intersections keep inclusion). Let A, B, C be sets. If A ⊆ B, then A ∩ C ⊆ B ∩ C.
+Proof.
+  Suppose A ⊆ B.  (H)
+  Let x ∈ A ∩ C.
+  Then x ∈ A and x ∈ C.
+  So x ∈ B, by (H).
+  Hence x ∈ B ∩ C.
+∎
+
+Claim (part of an independent family). Let v1, v2, v3 ∈ ℝ^n. If v1, v2, v3 are independent, then v1, v2 are independent.
+Proof.
+  Suppose v₁, v₂, v₃ are independent.  (H)
+  Let s, t ∈ ℝ with s v₁ + t v₂ = 0.
+  Then s v₁ + t v₂ + 0 v₃ = 0.
+  By (H), s = 0 and t = 0.
+∎
+
+Claim (exchanging a vector). Let V be a vector space. Let u1, u2, u3, w ∈ V and t1, t2, t3 ∈ ℝ. Suppose w = t1 u1 + t2 u2 + t3 u3. (*) If u1, u2, w are independent, then t3 ≠ 0.
+Proof.
+  Suppose u₁, u₂, w are independent.  (H)
+  Suppose, for contradiction, t₃ = 0.
+  Then t₁u₁ + t₂u₂ + (−1)w = 0,             by (*)
+  By (H), −1 = 0.
+  Contradiction.
+∎

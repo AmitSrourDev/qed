@@ -28,10 +28,14 @@ INFIX = {
     "+": 60, "-": 60, "cup": 60,
     "*": 70, "/": 70, "mod": 70, "cap": 70,
     "^": 85,
+    "⊕": 60, "△": 60, "⊗": 70, "⊙": 70, "⋆": 70, "∘": 80,  # your own operations (define a ⊕ b = …)
 }
+CUSTOM_OPS = ("⊕", "△", "⊗", "⊙", "⋆", "∘")
 RIGHT_ASSOC = {"=>", "->", "^", "and", "&&", "or", "||"}
 CANON = {"||": "or", "&&": "and", "->": "=>", "=": "=="}
 NOT_BP, NEG_BP, APP_BP, POSTFIX_BP = 45, 75, 80, 90
+JUXT_BP = 72  # 2k, s v₁, 3(x + 1): multiplication by writing side by side (tighter than *, looser than ^)
+PRED_OPS = ("<", "<=", ">", ">=", "!=")  # ∀ ε > 0
 
 # Words that apply to one operand without parentheses: `even n`, `det A`.
 PREFIX_FUNS = {
@@ -41,7 +45,23 @@ PREFIX_FUNS = {
 }
 
 KEYWORDS = {"all", "some", "sum", "in", "notin", "and", "or", "not", "sub", "ssub", "cap", "cup",
-            "dvd", "equiv", "mod", "by", "claim", "let", "qed"}
+            "dvd", "equiv", "mod", "by", "claim", "let", "qed",
+            # the words of a sentence on paper
+            "if", "then", "is", "are", "iff", "for", "there", "such", "that", "with", "where", "implies",
+            "since", "every", "each", "any", "whenever"}
+
+# Spoken forms → the words the grammar knows:  for every → all,  there is → some,  divides → dvd
+_QUANT_AFTER = {"for": {"all", "every", "each", "any"}, "there": {"exists", "exist", "is", "are"}}
+_SAME = {"iff": ("op", "<=>"), "implies": ("op", "=>"), "divides": ("name", "dvd"), "union": ("name", "cup"),
+         "intersect": ("name", "cap"), "subset": ("name", "sub"), "exists": ("name", "some")}
+# x is ADJ:  word → a predicate (Call) or a comparison with 0
+ADJ_CALL = {"even", "odd", "prime", "injective", "surjective", "bijective"}
+ADJ_ZERO = {"positive": ">", "negative": "<", "nonnegative": ">=", "nonpositive": "<=", "nonzero": "!=",
+            "zero": "=="}
+ADJ_THAN = {("greater", "than"): ">", ("less", "than"): "<", ("at", "least"): ">=", ("at", "most"): "<=",
+            ("equal", "to"): "=="}
+ADJ_WORDS = sorted(ADJ_CALL | set(ADJ_ZERO) | {"divisible by", "a multiple of", "a subset of", "an element of",
+                                              "in", "greater than", "less than", "at least", "at most", "equal to"})
 # Relations that chain: a = b = c means a = b ∧ b = c (as on paper, and as in Python).
 CHAINABLE = {"==", "!=", "<", "<=", ">", ">=", "in", "notin", "sub", "ssub", "dvd", "equiv", "<=>"}
 FAMILIES = [  # a chain stays inside one family (= fits everywhere except ↔ and ≡)
@@ -79,11 +99,115 @@ def reserved_message(name: str) -> str:
             f"Try {name.lower() if len(name) == 1 else name + '0'} or {name}_1 (shows as {name}₁).")
 
 
+def _wordlike(name: str) -> bool:
+    """`Obviously`, `here`: a word of prose, not a variable (variables are short: x, v₁, ε)."""
+    from .symbols import GREEK_WORDS
+
+    return len(name) >= 3 and name.isalpha() and name.isascii() and name not in GREEK_WORDS
+
+
+def _prepare(src: str) -> str:
+    """Text-level spellings: a final full stop, s.t., if and only if."""
+    src = src.rstrip()
+    if src.endswith(".") and not src.endswith(".."):
+        src = src[:-1]
+    src = re.sub(r"(?<![\w.])s\.t\.?(?![\w])", " such that ", src)
+    return re.sub(r"\bif and only if\b", " iff ", src)
+
+
+_SENTENCE_WORDS = {"whenever", "if", "then", "for", "there", "is", "are", "such", "so", "that", "with", "where", "iff",
+                   "implies", "not", "and", "or", "every", "each", "any", "all", "exists", "no"}
+
+
+def _spoken(toks: list[Token]) -> list[Token]:
+    """Merge spoken phrases into grammar tokens, and spread `v₁, v₂ are independent`."""
+    toks = [Token(t.kind, t.text.lower(), t.col) if t.kind == "name" and len(t.text) > 1 and t.text[0].isupper()
+            and t.text.lower() in _SENTENCE_WORDS else t for t in toks]  # If …, There is …, For every …
+    out: list[Token] = []
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        if t.kind == "name" and t.text in _QUANT_AFTER and nxt and nxt.text in _QUANT_AFTER[t.text]:
+            if t.text == "there" and i + 2 < len(toks) and toks[i + 2].text == "no":  # there is no x … = not ∃ x …
+                out += [Token("name", "not", t.col), Token("name", "some", t.col)]
+                i += 3
+                continue
+            out.append(Token("name", "all" if t.text == "for" else "some", t.col))
+            i += 2
+            continue
+        if t.kind == "name" and t.text in ("such", "so") and nxt and nxt.text == "that":
+            out.append(Token("op", ":", t.col))
+            i += 2
+            continue
+        if t.kind == "name" and t.text == "not" and nxt and nxt.text == "in" and out and out[-1].kind != "op":
+            out.append(Token("name", "notin", t.col))
+            i += 2
+            continue
+        if t.kind == "name" and t.text in _SAME:
+            kind, text = _SAME[t.text]
+            out.append(Token(kind, text, t.col))
+            i += 1
+            continue
+        if t.kind == "name" and t.text == "are":
+            i = _are(out, toks, i)
+            continue
+        out.append(t)
+        i += 1
+    return out
+
+
+def _are(out: list[Token], toks: list[Token], i: int) -> int:
+    """`u, v and w are ADJ`: take the names back off `out`, push the spread-out form."""
+    names: list[Token] = []
+    while out and out[-1].kind == "name" and out[-1].text not in KEYWORDS:
+        names.insert(0, out.pop())
+        if out and (out[-1].text == "," or out[-1].text == "and") and len(out) > 1 and out[-2].kind == "name":
+            out.pop()
+            continue
+        break
+    col = toks[i].col
+    if not names:
+        raise QedSyntaxError("`are` needs the names before it, as in: v₁, v₂ are independent", col)
+    j = i + 1
+    neg = j < len(toks) and toks[j].text == "not"
+    j += neg
+    if j < len(toks) and toks[j].text == "linearly":
+        j += 1
+    word = toks[j].text if j < len(toks) else ""
+    T = lambda kind, text: Token(kind, text, col)  # noqa: E731
+    seq: list[Token] = []
+    if word in ("independent", "dependent"):
+        if neg != (word == "dependent"):
+            seq.append(T("name", "not"))
+        seq += [T("name", "independent"), T("op", "[")]
+        for k, n in enumerate(names):
+            seq += ([T("op", ",")] if k else []) + [n]
+        seq.append(T("op", "]"))
+    elif word in ("equal", "distinct", "different"):
+        pairs = [(a, b) for k, a in enumerate(names) for b in names[k + 1:]] if word != "equal" else list(zip(names, names[1:]))
+        seq.append(T("op", "("))
+        for k, (a, b) in enumerate(pairs):
+            seq += ([T("name", "and")] if k else []) + [a, T("op", "==" if word == "equal" else "!="), b]
+        seq.append(T("op", ")"))
+    elif word in ADJ_CALL or word in ADJ_ZERO:
+        seq.append(T("op", "("))
+        for k, n in enumerate(names):
+            seq += ([T("name", "and")] if k else []) + [n, T("name", "is")] + ([T("name", "not")] if neg else []) + [T("name", word)]
+        seq.append(T("op", ")"))
+    else:
+        raise QedSyntaxError(f"I don't know `are {word}`. Try: independent, dependent, distinct, equal, "
+                             "even, odd, positive, nonzero …", col)
+    out += seq
+    return j + 1
+
+
 class ExprParser:
     def __init__(self, src: str):
         self.src = src
-        self.toks = tokenize(src)
+        self.toks = _spoken(tokenize(_prepare(src)))
         self.i = 0
+        self.no_juxt = 0  # inside a binder's domain, `ℝ t` is not a product
 
     # ── token helpers ──
     def peek(self, k: int = 0) -> Token:
@@ -108,9 +232,9 @@ class ExprParser:
     def done(self) -> bool:
         return self.peek().kind == "end"
 
-    def ident(self) -> str:
+    def ident(self, allow_reserved: bool = False) -> str:
         t = self.peek()
-        if t.kind == "name" and t.text in RESERVED:
+        if t.kind == "name" and t.text in RESERVED and not (allow_reserved and len(t.text) == 1):
             raise QedSyntaxError(reserved_message(t.text), t.col)
         if t.kind != "name" or t.text in KEYWORDS:
             raise QedSyntaxError(f"expected a name, found {t.text!r}", t.col)
@@ -118,10 +242,17 @@ class ExprParser:
 
     # ── grammar ──
     def parse(self) -> A.Expr:
-        e = self.expr(0)
+        e = self.postfix_binder(self.expr(0))
         if not self.done():
             t = self.peek()
             raise QedSyntaxError(f"unexpected {t.text!r}", t.col)
+        return e
+
+    def postfix_binder(self, e: A.Expr) -> A.Expr:
+        """`a ⊕ e = a for every a ∈ ℝ`: a quantifier written after its statement."""
+        if self.at("all"):
+            self.next()
+            return A.Binder("all", self.groups(), e)
         return e
 
     def expr(self, min_bp: int) -> A.Expr:
@@ -135,7 +266,22 @@ class ExprParser:
                 self.next()
                 left = A.Postfix("!", left)
                 continue
+            if t.text == "whenever" and INFIX["=>"] > min_bp:  # Q whenever P  =  P ⇒ Q
+                self.next()
+                left = A.BinOp("=>", self.expr(INFIX["=>"] - 1), left)
+                continue
+            if t.text == "is" and 50 > min_bp:  # n is even, x is positive, n is divisible by 3
+                self.next()
+                neg = self.at("not")
+                if neg:
+                    self.next()
+                left = self.adjective(left, t.col)
+                left = A.UnOp("not", left) if neg else left
+                continue
             bp = INFIX.get(t.text)
+            if bp is None and JUXT_BP > min_bp and self.juxtaposed(left):  # 2k, s v₁, 3(x + 1)
+                left = A.BinOp("*", left, self.expr(JUXT_BP))
+                continue
             if bp is None or bp <= min_bp:
                 break
             self.next()
@@ -159,6 +305,54 @@ class ExprParser:
             rbp = bp - 1 if op in RIGHT_ASSOC else bp
             left = A.BinOp(op, left, self.expr(rbp))
         return left
+
+    def juxtaposed(self, left: A.Expr) -> bool:
+        """Does the next token multiply `left` just by standing next to it?"""
+        if self.no_juxt:
+            return False
+        t = self.peek()
+        if isinstance(left, A.Name) and (left.id in RESERVED or left.id in KEYWORDS):
+            return False  # ℝ t is a binder's domain and a statement, not a product
+        if t.kind == "raw":
+            return True
+        if t.kind == "name":
+            if t.text in KEYWORDS or t.text in INFIX or t.text in ("T", "linearly"):
+                return False
+            if _wordlike(t.text) and t.text not in PREFIX_FUNS or isinstance(left, A.Name) and _wordlike(left.id):
+                raise QedSyntaxError(f"`{getattr(left, 'id', '…')} {t.text}` reads as words, not mathematics", t.col)
+            return True
+        if t.text != "(" or self.peek(1).text == "mod":  # a ≡ b (mod n) is not a product
+            return False
+        return not (isinstance(left, A.Name) and t.col == self.toks[self.i - 1].col + len(left.id))
+
+    def adjective(self, left: A.Expr, col: int) -> A.Expr:
+        """What can follow `is`: even, positive, divisible by 3, a subset of B, at least 2 …"""
+        w = self.peek().text
+        w2 = self.peek(1).text
+        if w in ADJ_CALL:
+            self.next()
+            return A.Call(w, [left])
+        if w == "non" and self.peek(1).text == "-" and self.peek(2).text in ("negative", "positive", "zero"):
+            self.i += 3
+            return A.BinOp({"negative": ">=", "positive": "<=", "zero": "!="}[self.toks[self.i - 1].text], left, A.Num("0"))
+        if w in ADJ_ZERO:
+            self.next()
+            return A.BinOp(ADJ_ZERO[w], left, A.Num("0"))
+        if (w, w2) in ADJ_THAN:
+            self.i += 2
+            return A.BinOp(ADJ_THAN[(w, w2)], left, self.expr(50))
+        if w == "divisible" and w2 == "by":
+            self.i += 2
+            return A.BinOp("dvd", self.expr(50), left)
+        if w in ("a", "an") and w2 in ("multiple", "sub", "element") and self.peek(2).text == "of":
+            self.i += 3  # (`subset` already reads as sub)
+            right = self.expr(50)
+            return {"multiple": A.BinOp("dvd", right, left), "sub": A.BinOp("sub", left, right),
+                    "element": A.BinOp("in", left, right)}[w2]
+        if w == "in":
+            self.next()
+            return A.BinOp("in", left, self.expr(50))
+        raise QedSyntaxError(f"I don't know `is {w}`. After `is` you can write: {', '.join(ADJ_WORDS)}", col)
 
     @staticmethod
     def _finish_chain(chain: A.Chain, col: int) -> A.Expr:
@@ -188,6 +382,16 @@ class ExprParser:
             raise QedSyntaxError("expression expected", t.col)
         if t.text in ("all", "some"):
             return self.binder(t.text)
+        if t.text == "if":  # if P then Q
+            cond = self.expr(0)
+            if self.at(","):
+                self.next()
+            self.expect("then")
+            return A.BinOp("=>", cond, self.postfix_binder(self.expr(INFIX["=>"] - 1)))
+        if t.text == "|":  # |x|
+            inner = self.expr(0)
+            self.expect("|")
+            return A.Call("abs", [inner])
         if t.text == "sum":
             return self.sum()
         if t.text in ("not", "!"):
@@ -218,7 +422,7 @@ class ExprParser:
             return True
         if t.kind == "name":
             return t.text not in KEYWORDS or t.text in ("all", "some", "sum")
-        return t.text in ("(", "[", "{", "-")
+        return t.text in ("(", "[", "{", "-", "|")
 
     def args(self, close: str) -> list[A.Expr]:
         items: list[A.Expr] = []
@@ -298,24 +502,63 @@ class ExprParser:
             return A.SetLit(items)
 
     def binder(self, quant: str) -> A.Expr:
+        groups = self.groups()
+        if self.at(":") or self.at(",") or self.peek().text in ("with", "where"):
+            self.next()
+        elif not (self.at("all") or self.at("some") or self.starts_operand() or self.at("if") or self.at("not")):
+            t = self.peek()
+            got = repr(t.text) if t.kind != "end" else "the end of the line"
+            raise QedSyntaxError(f"after the quantifier write : or such that, then the statement (found {got})", t.col)
+        return A.Binder(quant, groups, self.postfix_binder(self.expr(0)))
+
+    def groups(self) -> list[A.BinderGroup]:
+        """x, y ∈ ℝ  |  ε > 0 (first group only)  |  several groups split by commas."""
         groups: list[A.BinderGroup] = []
         while True:
-            names = [self.ident()]
-            while not self.at("in"):
+            names = [self.ident(allow_reserved=True)]  # ∃ N ∈ ℕ: a bound N is a variable
+            while not (self.at("in") or (not groups and self.peek().text in PRED_OPS)):
                 if self.at(","):
                     self.next()
-                names.append(self.ident())
-            self.expect("in")
-            domain = self.expr(INFIX["=>"] - 1)  # allow R -> R as a domain
-            if self.at("..") or self.at("..<"):  # all i in 1..n
-                inclusive = self.next().text == ".."
-                domain = A.Range(domain, self.expr(INFIX["=>"] - 1), inclusive)
-            groups.append(A.BinderGroup(names, domain))
-            if self.at(","):
+                names.append(self.ident(allow_reserved=True))
+            if self.at("in"):
+                self.next()
+                self.no_juxt += 1
+                try:
+                    domain = self.expr(INFIX["=>"] - 1)  # allow R -> R as a domain
+                    if self.at("..") or self.at("..<"):  # all i in 1..n
+                        inclusive = self.next().text == ".."
+                        domain = A.Range(domain, self.expr(INFIX["=>"] - 1), inclusive)
+                finally:
+                    self.no_juxt -= 1
+                groups.append(A.BinderGroup(names, domain))
+            else:  # ∀ ε > 0
+                op = CANON.get(self.next().text, self.toks[self.i - 1].text)
+                self.no_juxt += 1
+                try:
+                    groups.append(A.BinderGroup(names, None, (op, self.expr(50))))
+                finally:
+                    self.no_juxt -= 1
+            if self.at(",") and self.group_ahead():
                 self.next()
                 continue
-            self.expect(":")
-            return A.Binder(quant, groups, self.expr(0))
+            return groups
+
+    def group_ahead(self) -> bool:
+        """After a comma: another `y ∈ S` group (True), or the statement (False)?"""
+        k = self.i + 1
+        seen = False
+        while k < len(self.toks):
+            t = self.toks[k]
+            if t.kind == "name" and t.text not in KEYWORDS:
+                seen = True
+            elif t.text == "," and seen:
+                pass
+            elif t.text == "in" and seen:
+                return True
+            else:
+                return False
+            k += 1
+        return False
 
     def sum(self) -> A.Expr:
         var = self.ident()
@@ -330,7 +573,8 @@ class ExprParser:
         self.next()
         hi = self.expr(INFIX["+"] - 1)
         self.expect(":")
-        return A.Sum(var, lo, hi, inclusive, self.expr(0))
+        # as on paper, ∑ takes the product after it: ∑ᵢ (2i + 1) = (n + 1)² is a sum equal to (n + 1)²
+        return A.Sum(var, lo, hi, inclusive, self.expr(INFIX["+"]))
 
 
 def parse_expr(src: str) -> A.Expr:
@@ -403,12 +647,36 @@ def _logical_lines(text: str) -> list[tuple[int, str, str, list[int]]]:
 
 
 def parse_document(text: str) -> list[A.Line]:
+    from . import paper  # proofs written as on paper: Claim. … Proof. … ∎
+
     items: list[A.Line] = []
     claim: A.Claim | None = None
     broken = False  # a claim whose statement didn't parse: skip its proof quietly
+    building: paper.PaperBuilder | None = None
     for lineno, raw, code, extra in _logical_lines(text):
         indented = code[0].isspace()
         body = code.strip()
+        if building is not None:
+            if not indented and (paper.HEADER.match(body) or body.startswith(("define ", "claim ", "let "))):
+                items += building.finish()  # a new top-level item ends a proof that forgot its ∎
+                building = None
+            elif building.add(lineno, raw, code):
+                continue
+            else:
+                items += building.finish()
+                building = None
+                continue
+        if not indented and claim is None:
+            m = paper.HEADER.match(body)
+            if m:
+                building = paper.PaperBuilder(lineno, raw, m)
+                continue
+            if body.startswith("define "):
+                try:
+                    items.append(paper.parse_define(lineno, raw, body))
+                except QedSyntaxError as e:
+                    items.append(A.Problem(lineno, raw, e.message, e.col))
+                continue
         if broken and (indented or body == "qed"):
             broken = body != "qed"
             continue
@@ -437,6 +705,8 @@ def parse_document(text: str) -> list[A.Line]:
         items.append(item)
         if isinstance(item, A.Claim) and item.inline_by is None:
             claim = item
+    if building is not None:
+        items += building.finish()
     return items
 
 

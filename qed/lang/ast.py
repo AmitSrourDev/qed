@@ -55,7 +55,8 @@ class Call(Expr):
 @dataclass
 class BinderGroup:
     names: list[str]
-    domain: Expr  # a type (R, Z, R^3, R -> R) or a set
+    domain: Expr | None  # a type (R, Z, R^3, R -> R) or a set; None for ∀ ε > 0
+    pred: tuple[str, Expr] | None = None  # ∀ ε > 0  →  (">", 0)
 
 
 @dataclass
@@ -164,3 +165,62 @@ class Problem(Line):
     """A line that failed to parse; carries the message for the UI."""
     message: str
     col: int = 0
+
+
+# ── proofs written as on paper ───────────────────────────────────────────────
+
+@dataclass
+class Define(Line):
+    """define a ⊕ b = |a + b| for a, b ∈ ℝ   |   define f(x) = x² + 1 for x ∈ ℝ"""
+    name: str  # Lean name (oplus for ⊕)
+    symbol: str | None  # the operator, if it is one
+    params: list[str]
+    domain_src: str | None
+    value: Expr
+
+
+@dataclass
+class Reason:
+    """What a sentence says it follows from: by (*), by (1) with a = −1, since |x| ≥ 0, by abs_nonneg(x)."""
+    text: str
+    refs: list[tuple[str, list[tuple[str, Expr]]]] = field(default_factory=list)  # (label, bindings)
+    terms: list[Expr] = field(default_factory=list)  # library facts by name
+    since: list[Expr] = field(default_factory=list)  # formulas Lean proves first, then uses
+    definitions: list[str] = field(default_factory=list)  # by definition (of ⊕)
+
+
+@dataclass
+class Sentence:
+    lineno: int
+    text: str
+    kind: str  # let suppose contra take obtain fact block contradiction show suffices case otherwise
+    #           induction base step done that_is gap raw
+    indent: int = 0
+    args: dict = field(default_factory=dict)
+    label: str | None = None
+    reason: Reason | None = None
+    children: list["Sentence"] = field(default_factory=list)
+    then: "Sentence | None" = None  # Let k ∈ ℕ and suppose …: the second half
+
+
+@dataclass
+class Param:
+    """Before the claim: Let v₁, v₂ ∈ ℝ³.  Let V be a vector space.  Suppose w = … (*)."""
+    kind: str  # var | space | group | hyp
+    names: list[str] = field(default_factory=list)
+    domain: Expr | None = None
+    pred: tuple[str, Expr] | None = None
+    prop: Expr | None = None
+    label: str | None = None
+    field: str = "R"
+
+
+@dataclass
+class PaperClaim(Line):
+    name: str
+    params: list[Param]
+    statement: Expr
+    sentences: list[Sentence] = field(default_factory=list)
+    proof_line: int | None = None
+    end_line: int | None = None
+    header_lines: list[int] = field(default_factory=list)

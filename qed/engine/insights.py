@@ -188,3 +188,31 @@ def tactic_to_qed(tactic: str) -> str:
     if tactic == "norm_num":
         return "norm"
     return tactic
+
+
+# The same shapes, in the words of a proof on paper (Claim. … Proof. … ∎).
+PAPER_MOVES = {
+    "forall": "for every … → Let x ∈ … .",
+    "exists": "there is … → Take x = … .",
+    "hidden_exists": "there is … in disguise → Take k = … .  (even: n = 2k, divides: b = a·c)",
+    "implies": "if … then … → Suppose … .",
+    "not": "not … → Suppose, for contradiction, … .",
+    "iff": "⇔ → First, ⇒ (block). Next, ⇐ (block).",
+    "and": "two parts → state each: Then … . (or First, … / Next, … blocks)",
+    "or": "or → state the side that holds: Then … .",
+    "false": "two lines must clash → Contradiction.",
+    "subset": "⊆ → Let x ∈ … . We must show x ∈ … .",
+    "subspace": "subspaces → Let v ∈ … . We must show v ∈ … .",
+    "eq": "an equation → Then … = … = … .  (a chain, each step by algebra or by (label))",
+    "group_eq": "an equation in a group → Then … = … = … .",
+    "lattice": "subgroups / subspaces → Let x ∈ … . We must show x ∈ … .",
+    "membership": "membership → Then x ∈ … . (say why: by …)",
+    "ineq": "an inequality → Then … ≤ … < … .  (a chain)",
+    "other": "state what follows: Then … .  (Space o writes an outline)",
+}
+
+
+def paper_move(goal: str) -> str:
+    if re.search(r"⊢\s*(?:LinearIndependent|.* are independent$)", goal):
+        return "independent → Let s, t ∈ ℝ with s·u + t·v = 0. We must show s = 0 and t = 0."
+    return PAPER_MOVES.get(classify(goal).key, PAPER_MOVES["other"])

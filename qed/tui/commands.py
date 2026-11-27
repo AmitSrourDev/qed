@@ -115,6 +115,41 @@ def _lean(ui: "QedApp", arg: str, force: bool) -> None:
     ui.show_lean = not ui.show_lean
 
 
+def _outline(ui: "QedApp", arg: str, force: bool) -> None:
+    outline_here(ui)
+
+
+def outline_here(ui: "QedApp") -> None:
+    """Spread the claim under the cursor into its proof outline: what is given, what to show."""
+    from prompt_toolkit.document import Document
+
+    from ..lang.lexer import QedSyntaxError
+    from ..lang.paper import outline_edit
+
+    doc = ui.buffer.document
+    try:
+        new, row = outline_edit(doc.text, doc.cursor_position_row)
+    except QedSyntaxError as e:
+        ui.say(e.message, error=True)
+        return
+    new = ui.render(new)
+    lines = new.split("\n")
+    col = len(lines[row]) - len(lines[row].lstrip()) if row < len(lines) else 0
+    ui.buffer.set_document(Document(new, Document(new).translate_row_col_to_index(row, col)), bypass_readonly=True)
+    ui.say("outline written: Lean checks it now; replace each … with your sentences")
+
+
+def _format(ui: "QedApp", arg: str, force: bool) -> None:
+    from prompt_toolkit.document import Document
+
+    from ..lang.paper import align
+
+    doc = ui.buffer.document
+    new = align(doc.text)
+    ui.buffer.set_document(Document(new, min(doc.cursor_position, len(new))), bypass_readonly=True)
+    ui.say("reasons lined up")
+
+
 def _restart(ui: "QedApp", arg: str, force: bool) -> None:
     ui.lean_state = "starting"
     ui.in_background(lambda: (ui.session.repl.restart(), setattr(ui, "lean_state", "ready"), ui.schedule_check()))
@@ -151,6 +186,13 @@ COMMANDS: list[Command] = [
     Command(("export",), "[file]", "write the Lean 4 that Lean accepted", _export,
             detail="Default file: the same name ending in .lean. Only lines Lean accepted are written."),
     Command(("check",), "", "check the whole file again", _check),
+    Command(("outline", "o"), "", "write the proof outline of the claim under the cursor: givens, what to show, … gaps",
+            _outline, keys="Space o",
+            detail="Reads the claim and its definitions: for all → Let …, if … then → Suppose …, there is → "
+                   "Take … = …, not → Suppose, for contradiction, …, and → First, … / Next, …, independent / "
+                   "even / ⊆ / injective → what they mean. The … lines are yours."),
+    Command(("format", "align"), "", "line up the `by …` reasons of every proof in a column", _format, keys="Space =",
+            detail="Sentences on the left, reasons on the right, like a two-column proof."),
     Command(("lean",), "", "show or hide the Lean pane", _lean, keys="Space t"),
     Command(("restart",), "", "restart Lean (if it got stuck)", _restart),
 ]

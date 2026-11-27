@@ -36,8 +36,8 @@ theorem sandwich : ∀ A B : Set ℤ, A ∩ B ⊆ A ∧ A ⊆ A ∪ B := by
   intro A B
   constructor
   intro x hx
-  obtain ⟨h1, h2⟩ := hx
-  apply h1
+  obtain ⟨h₁, h₂⟩ := hx
+  apply h₁
   intro x hx
   left
   apply hx
@@ -52,10 +52,10 @@ theorem span_chain : ∀ u v w : Fin 3 → ℝ, Submodule.span ℝ ({u} : Set (F
   intro x hx
   simp at hx
   simp
-  rcases hx with h1 | h2
+  rcases hx with h₁ | h₂
   left
-  apply h1
+  apply h₁
   right
   left
-  apply h2
+  apply h₂
 

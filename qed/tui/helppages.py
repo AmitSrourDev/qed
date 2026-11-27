@@ -27,6 +27,7 @@ Move with j / k (Ctrl-d, Ctrl-u for half a page). Put the cursor on a link (betw
 press Enter to open it. Backspace comes back here. q closes help.
 
 START HERE
+  |paper|        proofs written as on paper: Claim. Proof. Let … Then … ∎
   |tutor|        the lessons, and how to move between chapters
   |chapters|     every tutor chapter: open one with Enter
   |results|      what ✔ ∎ ✘ ⚠ false ? mean
@@ -164,6 +165,46 @@ def chapters_page(current: Path | None = None) -> str:
 
 
 STATIC = {
+    "paper": """Proofs written as on paper
+══════════════════════════
+  Claim (name). Let x ∈ ℝ. If x > 2, then x² > 4.     givens first, then the statement
+  Proof.
+    Suppose x > 2.  (H)                                one sentence per line; (H) labels it
+    Then x² > 2·2 = 4.                    by (H)       a reason, lined up on the right
+  ∎                                                    Lean checks every line, then the whole proof
+
+SENTENCES (each opener means one thing; the goal pane says which fits)
+  Let x ∈ ℝ.  Let ε > 0.  Let s, t ∈ ℝ with … .        for all … / ⊆ / independent / injective
+  Suppose P.                                           if P then …
+  Suppose, for contradiction, P.   Suppose not.        not … (or anything)
+  Take s = t + 1.                                      there is s …   (even: n = 2k)
+  There is k ∈ ℤ with n = 2k, by (H).                  use a line that says "there is"
+  Then P.  So P.  Hence P.  In particular, P.          P follows from the line above
+  By (H), P.   P, by (1) with a = 2.   Since Q, P.     … from what you cite
+  Then a = b ≤ c.                                      a chain: each link is checked
+  That is, P.                                          the line above, definition written out
+  Contradiction.   This contradicts (*).              two lines clash
+  We must show P.   It suffices to show P.             restate / reduce what's left
+  First, P.  (indented lines prove it)                 a step with its own proof
+  Case P:  … Case Q: …  Otherwise: …                   cases that cover everything
+  By induction on n.  Base case: …  Induction step: Let k ∈ ℕ and suppose … (IH).
+  Done.                                                it follows
+  …                                                    sentences still to write (⚠)
+
+TYPE AS YOU SAY IT
+  for all x in R ...   → ∀ x ∈ ℝ      there exists / there is (in a claim) → ∃
+  implies, =>  → ⇒      iff, <=> → ⇔   x not in A → x ∉ A    A subset B → A ⊆ B
+  v1 → v₁   2k, s v1 + t v2 (products)   n is even   v1, v2 are independent   |x|
+  a (+) b → a ⊕ b, after  define a ⊕ b = |a + b| for a, b ∈ ℝ
+  Words of the sentence stay words: Let, and, In particular, there is.
+
+KEYS
+  Space o   outline: the givens and what to show, with … gaps      (:outline)
+  Space =   line up the reasons in a column                        (:format)
+
+The full language, with every rule: docs/proof-language.md in the qed folder.
+
+See also: |results| · |hints| · |notation|""",
     "tutor": """Tutor
 ═════
   qed tutor          (in the shell) opens the first unfinished chapter
@@ -366,7 +407,8 @@ See also: |moving| · |symbols|""",
 }
 
 ALIASES = {  # what people type after :help → page
-    "?": "hints", "hint": "hints", "k": "keys", "gd": "keys", "space s": "search", "exact": "search",
+    "claim": "paper", "proof": "paper", "sentences": "paper", "openers": "paper", "outline": ":outline",
+    "space o": ":outline", "space =": ":format", "two columns": ":format", "?": "hints", "hint": "hints", "k": "keys", "gd": "keys", "space s": "search", "exact": "search",
     "space i": "hints", "space t": "lean", "space f": "facts", "space u": "symbols", "space n": "notation",
     "ctrl-k": "notation", "palette": "notation", "space c": "chapters", "gt": ":next", "gt next": ":next",
     "gT": ":prev", "]e": "moving", "[e": "moving", "back": ":prev", "previous": ":prev", "next chapter": ":next",

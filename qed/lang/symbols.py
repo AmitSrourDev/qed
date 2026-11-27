@@ -201,11 +201,49 @@ def _code_to_ascii(code: str) -> str:
 
 
 def to_unicode(text: str) -> str:
-    return _map_code(text, _code_to_unicode)
+    return _by_context(text, _code_to_unicode, _paper_to_unicode)
 
 
 def to_ascii(text: str) -> str:
-    return _map_code(text, _code_to_ascii)
+    return _by_context(text, _code_to_ascii, _paper_to_ascii)
+
+
+def _by_context(text: str, plain, paper) -> str:
+    """Lines of a proof written as on paper convert by its rules (words stay words)."""
+    from .paper import line_context
+
+    lines = text.split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        ctx = line_context(lines, i)
+        if ctx is None:
+            out.append("".join(plain(t) if code else t for t, code in _segments(line)))
+        else:
+            out.append("".join(paper(t, ctx) if code else t for t, code in _segments(line)))
+    return "\n".join(out)
+
+
+def _paper_to_unicode(code: str, context: str) -> str:
+    """Exactly what typing the line would show."""
+    out = ""
+    for ch in code:
+        out += ch
+        change = live(out, False, context)
+        if change:
+            out = out[: len(out) - change[0]] + change[1]
+    change = finish_word(out, False, context)
+    return out[: len(out) - change[0]] + change[1] if change else out
+
+
+_PAPER_BACK = {"∀": "for all", "∃": "there exists", "⇒": "=>", "⇔": "<=>", "⊕": "(+)"}
+
+
+def _paper_to_ascii(code: str, context: str) -> str:
+    code = code.replace("¬∃", "there is no")
+    for sym, word in _PAPER_BACK.items():
+        code = code.replace(sym, word if not word[0].isalpha() else f"{word} ".replace("  ", " "))
+    code = re.sub(r"  +", " ", code) if "for all" in code or "there" in code else code
+    return _code_to_ascii(code)
 
 
 # ── live typing ──────────────────────────────────────────────────────────────
@@ -216,11 +254,57 @@ def _in_code(line: str) -> bool:
     return bool(segs) and segs[-1][1]
 
 
-def live(before: str, ascii: bool = False) -> tuple[int, str] | None:
+# ── proofs written as on paper (Claim. … Proof. … ∎) ─────────────────────────
+# There the words of the sentence stay words (Let, and, there is, In particular); what you
+# say for the mathematics becomes its symbol: for all → ∀, x in R → x ∈ ℝ, implies → ⇒.
+
+PAPER_PHRASES = {"for all": "∀", "for every": "∀", "for each": "∀", "for any": "∀"}
+CLAIM_PHRASES = {"there exists": "∃", "there exist": "∃", "there is": "∃", "there are": "∃"}
+PAPER_WORDS = {"implies": "⇒", "iff": "⇔", "notin": "∉", "oplus": "⊕", "otimes": "⊗", "odot": "⊙",
+               "sqrt": "√", "pi": "π"}
+AFTER_MATH = {"in": "∈", "subset": "⊆", "sub": "⊆", "union": "∪", "cup": "∪", "cap": "∩", "intersect": "∩",
+              "divides": "∣", "dvd": "∣", "equiv": "≡"}
+_MATH_BEFORE = re.compile(rf"(?:(?<![\w'])[A-Za-z{GREEK_CHARS}][{SUB_NAME_CHARS}]*'?|[)\]}}|⁰¹²³⁴⁵⁶⁷⁸⁹\d])\s*$")
+_TYPE_BEFORE = re.compile(r"(?:[∈→×:(]|\bin)\s*$")
+
+
+def _paper_finished(text: str, context: str) -> tuple[int, str] | None:
+    """In a claim or a proof sentence: a finished phrase or word ending `text`."""
+    m = re.search(r"∃ no$", text)
+    if m:  # there is no … = not there is …
+        return 4, "¬∃"
+    phrases = {**PAPER_PHRASES, **(CLAIM_PHRASES if context == "claim" else {})}
+    for phrase, sym in phrases.items():
+        m = re.search(rf"(?<![\w'])({phrase})$", text, re.I)
+        if m and (m.group(1)[0].islower() or context == "claim"):
+            return len(m.group(1)), sym
+    m = re.search(r"(?<![\w'])not in$", text)
+    if m and _MATH_BEFORE.search(text[: m.start()]):
+        return 6, "∉"
+    m = re.search(rf"(?<![\w.'])({SUB_BASE})_({SUB_INDEX})$", text) or re.search(r"(?<![\w.'])([A-Za-z])(\d+)$", text)
+    if m:  # u_1, v1 → u₁, v₁
+        return len(m.group(0)), subscript_name(m.group(1), m.group(2))
+    m = re.search(r"(?<![\w.'])([A-Za-z]+)$", text)
+    if not m:
+        return None
+    word, head = m.group(1), text[: m.start()]
+    if word in PAPER_WORDS or word in GREEK_WORDS:
+        return len(word), PAPER_WORDS.get(word) or GREEK_WORDS[word]
+    if word in AFTER_MATH and _MATH_BEFORE.search(head) and not re.search(r"(?:^|\s)[A-Z][a-z]+,?\s*$", head):
+        return len(word), AFTER_MATH[word]
+    if word in TYPE_LETTERS - {"C"} and _TYPE_BEFORE.search(head):  # C is often a set: type CC for ℂ
+        return len(word), BASE_WORDS[word]
+    if word in ("NN", "ZZ", "QQ", "RR", "CC"):
+        return len(word), BASE_WORDS[word[0]]
+    return None
+
+
+def live(before: str, ascii: bool = False, context: str | None = None) -> tuple[int, str] | None:
     """After a keystroke: (characters to delete before the cursor, text to insert), or None.
 
     `before` is the line up to the cursor, including the character just typed. In ASCII
     mode only your aliases convert, and they become qed's standard spelling (fa → all).
+    `context` is "claim" or "sentence" inside a proof written as on paper (see above).
     """
     if not before or not _in_code(before):
         return None
@@ -228,7 +312,7 @@ def live(before: str, ascii: bool = False) -> tuple[int, str] | None:
     if ascii:
         return _alias_to_canonical(before, last)
     if last == ":":  # ∑ i ∈ 0..n:  →  ∑ᵢ₌₀ⁿ
-        m = re.search(r"∑ ?([a-z]) ?∈ ?([\w+\-]+)\.\.([\w+\-]+) ?:$", before)
+        m = re.search(r"(?:∑|(?<![\w])sum) ?([a-z]) ?(?:∈|in) ?([\w+\-]+)\.\.([\w+\-]+) ?:$", before)
         if m and sigma(*m.groups()):
             return len(m.group(0)), sigma(*m.groups())
     if before.endswith("^-1"):  # powers
@@ -237,10 +321,29 @@ def live(before: str, ascii: bool = False) -> tuple[int, str] | None:
         return 2, SUP[last]
     if last.isdigit() and before[-2:-1] and before[-2] in "⁰¹²³⁴⁵⁶⁷⁸⁹" and before[-3:-1] != "⁻¹":
         return 1, SUP[last]
+    if context in ("claim", "sentence"):
+        if before.endswith("=>") or before.endswith("≥>"):
+            return 2, "⇒"
+        if before.endswith("≤>") or before.endswith("<=>"):
+            return len("≤>") if before.endswith("≤>") else 3, "⇔"
+        if before.endswith("(+)"):
+            return 3, "⊕"
+        if last in DELIMITERS or (last == "." and before[-2:-1].isalnum()):  # `… ∈ R.` ends a word too
+            done = _paper_finished(before[:-1], context)
+            if done:
+                return done[0] + 1, done[1] + ("·" if last == "*" else last)
+            if last == "*" and before[-2:-1] in ("(", "*"):  # a label: (*), (**)
+                return None
+            return (1, "·") if last == "*" else _symbol_sequence(before)
+        return _symbol_sequence(before)
     if last in DELIMITERS:  # a finished word or name: convert it, keep what finished it
         done = _finished(before[:-1])
         if done:
             return done[0] + 1, done[1] + ("·" if last == "*" else last)
+    return _symbol_sequence(before)
+
+
+def _symbol_sequence(before: str) -> tuple[int, str] | None:
     for typed, symbol in SYMBOLS:  # character sequences: >= → ≥ …
         if before.endswith(typed):
             if typed == "<-" and not _is_rw(before):
@@ -271,10 +374,12 @@ def _alias_to_canonical(before: str, last: str) -> tuple[int, str] | None:
     return None
 
 
-def finish_word(before: str, ascii: bool = False) -> tuple[int, str] | None:
+def finish_word(before: str, ascii: bool = False, context: str | None = None) -> tuple[int, str] | None:
     """At Enter / Esc: a word or name at the very end of the line is complete too."""
     if not before or not _in_code(before):
         return None
+    if context in ("claim", "sentence") and not ascii:
+        return _paper_finished(before, context)
     if ascii:
         m = re.search(r"(?<![\w.'])([A-Za-z]+)$", before)
         if m and m.group(1) in ALIASES:

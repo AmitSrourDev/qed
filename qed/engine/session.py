@@ -38,6 +38,7 @@ class LineResult:
     goals_before: list[str] | None = None  # the goal this step worked on
     ps_before: int | None = None
     value: str | None = None  # a computed value, as Lean printed it
+    paper: bool = False  # a sentence of a proof written as on paper (hints use its words)
 
     def open_goal(self) -> tuple[list[str] | None, int | None]:
         """The goal worth showing/hinting here: a `todo` is about the goal it skipped."""
@@ -124,12 +125,18 @@ class Session:
             return env
         if isinstance(item, A.Claim):
             return self._claim(item, tr, env, rep, lean)
+        if isinstance(item, A.Define):
+            return self._let(item, tr, env, rep, lean)
+        if isinstance(item, A.PaperClaim):
+            from .paper import PaperProver
+
+            return PaperProver(self, tr, rep, lean).run(item, env)
         return env
 
     # ── definitions and raw commands ─────────────────────────────────────────
 
-    def _let(self, item: A.Let, tr: Translator, env: int, rep: Report, lean: list[str]) -> int:
-        code = tr.let(item)
+    def _let(self, item: A.Let | A.Define, tr: Translator, env: int, rep: Report, lean: list[str]) -> int:
+        code = tr.define(item) if isinstance(item, A.Define) else tr.let(item)
         r = self._cmd(code, env)
         errs = errors_of(r)
         if errs:
@@ -138,6 +145,9 @@ class Session:
         new_env = r["env"]
         info = infos_of(self._cmd(f"#check {item.name}", new_env))
         sig = pretty_expr(info[0]) if info else item.name
+        if isinstance(item, A.Define) and item.symbol:
+            dom = item.domain_src or "ℝ"
+            sig = f"{item.params[0]} {item.symbol} {item.params[1]} for {item.params[0]}, {item.params[1]} ∈ {dom}"
         rep.results[item.lineno] = LineResult("ok", f"✔ {sig}", f"defined {sig}", lean=code)
         rep.defs[item.name] = item.lineno
         lean.append(code)

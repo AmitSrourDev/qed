@@ -65,7 +65,7 @@ def test_subscripts_and_sequences():
     assert pretty_expr("∀ v ∈ u '' Set.Icc 1 n, v ≠ 0") == "∀ v ∈ {u₁, …, uₙ}, v ≠ 0"
 
 
-@pytest.mark.parametrize("src", ["all R in Set(Z): R sub R", "let N := 5", "claim c: all x in R: x == x\n  take C"])
+@pytest.mark.parametrize("src", ["let R := 2", "let N := 5", "claim c: all x in R: x == x\n  take C"])
 def test_reserved_letters_explain_themselves(src):
     items = parse_document(src)
     problems = [i for i in items if type(i).__name__ == "Problem"]

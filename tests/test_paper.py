@@ -1,0 +1,242 @@
+"""Proofs written as on paper: the grammar (no Lean needed) and the checking (Lean)."""
+from pathlib import Path
+
+import pytest
+
+from qed.lang import ast as A
+from qed.lang.lexer import QedSyntaxError
+from qed.lang.paper import align, line_context, outline, outline_edit, parse_sentence
+from qed.lang.parser import parse_document, parse_expr
+from qed.lang.symbols import finish_word, live
+from qed.lang.translate import Translator
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def lean(src: str) -> str:
+    return Translator().expr(parse_expr(src)).text
+
+
+# ── formulas as you would say them ───────────────────────────────────────────
+
+@pytest.mark.parametrize("said, written", [
+    ("for all t in R there exists s in R such that s > t", "∀ t : ℝ, ∃ s : ℝ, s > t"),
+    ("∀ t ∈ ℝ ∃ s ∈ ℝ: s > t.", "∀ t : ℝ, ∃ s : ℝ, s > t"),
+    ("for every n in Z, if n is even then n^2 is even", "∀ n : ℤ, Even n → Even (n ^ 2)"),
+    ("there is no e in R with e > e", "¬(∃ e : ℝ, e > e)"),
+    ("∀ ε > 0 ∃ N ∈ ℕ ∀ n ≥ N: 1/(n + 1) < ε",  # Lean spells ε as epsilon
+     "∀ epsilon : ℝ, epsilon > 0 → ∃ N : ℕ, ∀ n : ℕ, n ≥ N → 1 / (n + 1) < epsilon"),
+    ("for all x in R, x is positive iff -x is negative", "∀ x : ℝ, x > 0 ↔ -x < 0"),
+    ("for all x in R, x^2 >= 0 whenever x > 1", "∀ x : ℝ, x > 1 → x ^ 2 ≥ 0"),
+    ("for all n in Z, n is divisible by 4 implies n is even", "∀ n : ℤ, 4 ∣ n → Even n"),
+])
+def test_statements_read_like_speech(said, written):
+    assert lean(said) == written
+
+
+def test_are_spreads_over_a_list():
+    e = parse_expr("v1, v2, v3 are independent")
+    assert isinstance(e, A.Call) and e.func == "independent" and [x.id for x in e.args[0].items] == ["v₁", "v₂", "v₃"]
+    assert parse_expr("u, v are distinct") == parse_expr("u != v")
+    assert parse_expr("a, b are positive") == parse_expr("(a is positive and b is positive)")
+
+
+def test_writing_side_by_side_multiplies():
+    assert parse_expr("2k") == parse_expr("2 * k")
+    assert parse_expr("s v₁ + t v₂") == parse_expr("s * v₁ + t * v₂")
+    assert parse_expr("t₁u₁") == parse_expr("t₁ * u₁")  # a subscript ends a name
+    assert parse_expr("3(x + 1)") == parse_expr("3 * (x + 1)")
+    assert parse_expr("2k²") == parse_expr("2 * k^2")
+    assert parse_expr("17 equiv 5 (mod 3)").modulus is not None  # (mod n) is not a product
+
+
+def test_absolute_value_and_own_operations():
+    assert parse_expr("|−1 + e| ≥ 0") == parse_expr("abs(-1 + e) >= 0")
+    with pytest.raises(QedSyntaxError, match="isn't defined yet"):
+        lean("a ⊕ b == b ⊕ a")
+
+
+def test_sum_takes_the_product_after_it():
+    e = parse_expr("∑ i in 0..n: (2i + 1) = (n + 1)^2")
+    assert isinstance(e, A.BinOp) and e.op == "==" and isinstance(e.left, A.Sum)
+
+
+# ── sentences ────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("line, kind, label, reason", [
+    ("Let t ∈ ℝ.", "let", None, None),
+    ("Let ε > 0.", "let", None, None),
+    ("Let s, t ∈ ℝ with s v₁ + t v₂ = 0.  (1)", "let", "1", None),
+    ("Suppose n is even.  (H)", "suppose", "H", None),
+    ("Suppose, for contradiction, t₃ = 0.", "contra", None, None),
+    ("Suppose not.", "contra", None, None),
+    ("Take s = t + 1.", "take", None, None),
+    ("Take m = … .", "gap", None, None),
+    ("There is k ∈ ℤ with n = 2k, by (H).", "obtain", None, "by (H)"),
+    ("Choose N ∈ ℕ with N > 1/ε, by exists_nat_gt(1/ε).", "obtain", None, "by exists_nat_gt(1/ε)"),
+    ("In particular, (−1) ⊕ e = −1.          by (*)", "fact", None, "by (*)"),
+    ("Then x = 2 by (1) with a = 3   (2)", "fact", "2", "by (1) with a = 3"),
+    ("Since |x| ≥ 0, x + 1 > 0.", "fact", None, "since |x| ≥ 0"),
+    ("By (*), s = 0 and t = 0.", "fact", None, "by (*)"),
+    ("n is divisible by 3.", "fact", None, None),  # `by 3` is not a reason
+    ("Contradiction.", "contradiction", None, None),
+    ("This contradicts (*).", "contradiction", None, "by (*)"),
+    ("We must show s = 0 and t = 0.", "show", None, None),
+    ("It suffices to show x > 0.", "suffices", None, None),
+    ("First, t₃ ≠ 0.", "block", None, None),
+    ("Case 1: n is even.", "case", None, None),
+    ("Otherwise:", "otherwise", None, None),
+    ("By induction on n.", "induction", None, None),
+    ("Base case (n = 0): ∑ i in 0..0: (2i + 1) = 1.", "base", None, None),
+    ("Induction step: Let k ∈ ℕ and suppose P(k).  (IH)", "step", None, None),
+    ("That is, ∀ s ∈ ℝ: s > 0.", "that_is", None, None),
+    ("Done.", "done", None, None),
+    ("…", "gap", None, None),
+])
+def test_every_sentence_has_one_reading(line, kind, label, reason):
+    s = parse_sentence(0, "  " + line)
+    assert s.kind == kind and s.label == label and (s.reason.text if s.reason else None) == reason
+
+
+def test_compound_let_and_suppose():
+    s = parse_sentence(0, "  Let k ∈ ℕ and suppose k > 2.  (IH)")
+    assert s.kind == "let" and s.then.kind == "suppose" and s.then.label == "IH"
+
+
+def test_unknown_sentences_say_how_to_start():
+    with pytest.raises(QedSyntaxError, match="starts with one of"):
+        parse_sentence(0, "  Obviously we win here.")
+
+
+def test_claim_givens_become_parameters():
+    [claim] = parse_document("Claim (swap). Let V be a vector space. Let u, w ∈ V and t ∈ ℝ. Suppose w = t u. (*) "
+                             "Then w = t u.\nProof.\n  Done.\n∎\n")
+    kinds = [p.kind for p in claim.params]
+    assert kinds == ["space", "var", "var", "hyp"] and claim.params[-1].label == "*" and claim.name == "swap"
+
+
+def test_indentation_and_sections_make_blocks():
+    [claim] = parse_document("Claim. ∀ x ∈ ℝ: |x| ≥ x.\nProof.\n  Let x ∈ ℝ.\n  Case x ≥ 0:\n    Then |x| = x.\n"
+                             "  Otherwise:\n  Then x < 0 ≤ |x|.\n∎\n")
+    kinds = [(s.kind, [c.kind for c in s.children]) for s in claim.sentences]
+    assert kinds == [("let", []), ("case", ["fact"]), ("otherwise", ["fact"])]
+
+
+# ── the outline (Space o) ────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("claim, lines", [
+    ("Claim. There is no e ∈ ℝ with e + e = e + 1 for every a ∈ ℝ.",
+     ["Suppose, for contradiction, there is e ∈ ℝ with e + e = e + 1 for every a ∈ ℝ.  (*)", "…", "Contradiction."]),
+    ("Claim. Let v1, v2, v3 ∈ ℝ^n. If v1, v2, v3 are independent, then v1, v2 are independent.",
+     ["Suppose v₁, v₂, v₃ are independent.  (H)",
+      "That is, ∀ s, t, r ∈ ℝ: s·v₁ + t·v₂ + r·v₃ = 0 ⇒ s = 0 and t = 0 and r = 0.",
+      "Let s, t ∈ ℝ with s·v₁ + t·v₂ = 0.", "We must show s = 0 and t = 0.", "…"]),
+    ("Claim. For every n ∈ ℤ, if n is even then n² is even.",
+     ["Let n ∈ ℤ.", "Suppose n is even.  (H)", "There is k ∈ ℤ with n = 2k, by (H).", "Take m = … .",
+      "# then show: n² = 2m"]),
+    ("Claim. Let A, B, C be sets. If A ⊆ B then A ∩ C ⊆ B ∩ C.",
+     ["Suppose A ⊆ B.  (H)", "That is, ∀ x ∈ A: x ∈ B.", "Let x ∈ A ∩ C.", "We must show x ∈ B ∩ C.", "…"]),
+])
+def test_outline_spreads_the_claim(claim, lines):
+    [c] = parse_document(claim + "\n")
+    assert outline(c) == lines
+
+
+def test_outline_goes_into_an_empty_proof():
+    text = "Claim. ∀ x ∈ ℝ: x = x.\n"
+    new, row = outline_edit(text, 0)
+    assert new.splitlines() == ["Claim. ∀ x ∈ ℝ: x = x.", "Proof.", "  Let x ∈ ℝ.", "  …", "∎"] and row == 3
+    with pytest.raises(QedSyntaxError, match="already has sentences"):
+        outline_edit("Claim. ∀ x ∈ ℝ: x = x.\nProof.\n  Let x ∈ ℝ.\n∎\n", 0)
+
+
+# ── two columns ──────────────────────────────────────────────────────────────
+
+def test_align_lines_up_reasons():
+    text = ("Claim. P.\nProof.\n  Suppose x > 1.  (*)\n  In particular, x > 0 by (*).\n"
+            "  Then x² > 0, since x > 0.   (1)\n  Contradiction.\n∎\n")
+    out = align(text).splitlines()
+    assert out[3].index("by (*)") == out[4].index("since x > 0")
+    assert out[4].startswith("  Then x² > 0.  (1)")
+
+
+# ── typing as you speak ──────────────────────────────────────────────────────
+
+def typed(text: str, context: str | None) -> str:
+    out = ""
+    for ch in text:
+        out += ch
+        c = live(out, False, context)
+        if c:
+            out = out[: len(out) - c[0]] + c[1]
+    c = finish_word(out, False, context)
+    return out[: len(out) - c[0]] + c[1] if c else out
+
+
+@pytest.mark.parametrize("said, shown, context", [
+    ("Claim. for all t in R there exists s in R such that s > t", "Claim. ∀ t ∈ ℝ ∃ s ∈ ℝ such that s > t", "claim"),
+    ("Claim. there is no e in R with a (+) e = a for every a in R.", "Claim. ¬∃ e ∈ ℝ with a ⊕ e = a ∀ a ∈ ℝ.", "claim"),
+    ("Claim. Let v1, v2 in R^3.", "Claim. Let v₁, v₂ ∈ ℝ³.", "claim"),
+    ("  There is k in Z with n = 2k, by (H).", "  There is k ∈ ℤ with n = 2k, by (H).", "sentence"),
+    ("  Then, in particular, x in A and x not in B.", "  Then, in particular, x ∈ A and x ∉ B.", "sentence"),
+    ("  Suppose x >= 0 => x^2 >= 0 iff x != 1.", "  Suppose x ≥ 0 ⇒ x² ≥ 0 ⇔ x ≠ 1.", "sentence"),
+    ("  Then sum i in 0..n: (2i + 1) = (n+1)^2.", "  Then ∑ᵢ₌₀ⁿ (2i + 1) = (n+1)².", "sentence"),
+    ("  Let epsilon > 0 and suppose A subset B.", "  Let ε > 0 and suppose A ⊆ B.", "sentence"),
+])
+def test_typing_reads_like_speech(said, shown, context):
+    assert typed(said, context) == shown
+
+
+def test_where_the_cursor_is():
+    lines = ["define f(x) = x", "Claim. ∀ x ∈ ℝ: f(x) = x.", "Proof.", "  Let x ∈ ℝ.", "∎", "all x in R: x == x"]
+    assert [line_context(lines, i) for i in range(6)] == ["claim", "claim", "sentence", "sentence", "sentence", None]
+
+
+# ── checked by Lean ──────────────────────────────────────────────────────────
+
+@pytest.mark.lean
+def test_paper_examples_are_verified(session):
+    text = (ROOT / "examples" / "09-paper-proofs.qed").read_text()
+    report = session.check(text)
+    claims = [i for i in parse_document(text) if isinstance(i, A.PaperClaim)]
+    assert claims and all(report.results[c.lineno].status == "done" for c in claims)
+
+
+@pytest.mark.lean
+@pytest.mark.parametrize("proof, line, message", [
+    ("Claim. ∀ x ∈ ℝ: x > 2 ⇒ x > 1.\nProof.\n  Let x ∈ ℝ.\n  Suppose x > 2.\n  Then x < 1.\n∎",
+     4, "This is false here"),
+    ("Claim. There is no e ∈ ℝ with |a + e| = a for every a ∈ ℝ.\nProof.\n"
+     "  Suppose, for contradiction, there is e ∈ ℝ with |a + e| = a for every a ∈ ℝ.\n  Contradiction.\n∎",
+     3, "I don't see the contradiction"),
+    ("Claim. ∀ x ∈ ℝ: x = x.\nProof.\n  Suppose x > 0.\n∎", 2, "nothing to suppose"),
+    ("Claim. ∀ x ∈ ℝ: x = x.\nProof.\n  Let x ∈ ℝ.\n  Then x = x by (7).\n∎", 3, "no line is labelled (7)"),
+])
+def test_wrong_or_too_big_steps_are_refused(session, proof, line, message):
+    report = session.check(proof)
+    res = report.results[line]
+    assert res.status == "error" and message in res.inline + res.detail
+
+
+@pytest.mark.lean
+def test_outlines_are_checked_with_open_gaps(session):
+    text = ("Claim. Let v1, v2, v3 ∈ ℝ^n. If v1, v2, v3 are independent, then v1, v2 are independent.\n"
+            "Claim. For every n ∈ ℤ, if n is even then n² is even.\n")
+    for row in (1, 0):
+        text, _ = outline_edit(text, row if row == 0 else len(text.splitlines()) - 1)
+    report = session.check(text)
+    assert not [r for r in report.results.values() if r.status == "error"]
+    assert sum(r.status == "warn" for r in report.results.values()) >= 4
+
+
+@pytest.mark.lean
+def test_the_language_spec_examples_are_verified(session):
+    import re
+
+    text = (ROOT / "docs" / "proof-language.md").read_text()
+    blocks = re.findall(r"```qed\n(.*?)```", text, re.S)
+    assert len(blocks) >= 2
+    for block in blocks:
+        report = session.check(block)
+        claims = [i for i in parse_document(block) if isinstance(i, A.PaperClaim)]
+        assert claims and all(report.results[c.lineno].status == "done" for c in claims), block[:60]

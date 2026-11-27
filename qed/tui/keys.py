@@ -180,6 +180,18 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
     def _(event):
         ui.show_lean = not ui.show_lean
 
+    @kb.add("space", "o", filter=normal)
+    def _(event):  # the outline of the claim under the cursor: givens, what to show, … gaps
+        from .commands import outline_here
+
+        outline_here(ui)
+
+    @kb.add("space", "=", filter=normal)
+    def _(event):  # line up the reasons
+        from .commands import _format
+
+        _format(ui, "", False)
+
     @kb.add("space", "r", filter=normal)
     def _(event):
         ui.show_raw = not ui.show_raw

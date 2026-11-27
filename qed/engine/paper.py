@@ -1,0 +1,1146 @@
+"""Check a proof written as on paper, sentence by sentence, against Lean.
+
+Every sentence becomes one Lean step, and the sentence's own formula is the statement
+Lean checks, so what you read is exactly what was verified:
+
+  Let s, t ∈ ℝ with P.  (1)       intro (s : ℝ) (t : ℝ) (h1 : P)
+  Suppose P.  (H)                 intro (H : P)
+  Suppose, for contradiction, P.  intro (star : P)  /  by_contra! star : P
+  Take s = t + 1.                 use t + 1          (from then on s means t + 1)
+  Then P.   So P.   Hence P.      have l7 : P := by <a standard step>
+  There is k ∈ ℤ with P, by (H).  obtain ⟨k, l8⟩ := H
+  Contradiction.                  <a standard step proving False>
+  First, P.  (+ indented lines)   have l9 : P := by <the indented lines>
+  Case P: … / Otherwise: …        obtain h | h : P ∨ ¬P := by …  ·  ·
+  By induction on n.              induction' n with k IH   ·  ·
+
+"Then / so / by" is backed by a fixed list of standard Lean tactics (linarith, ring,
+positivity, module, …), tried one at a time with the facts the sentence cites. The one that
+works is recorded, so the exported Lean file replays exactly. Lean never accepts a step it
+did not prove; the only thing automation decides is how big a step may be.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from ..lang import ast as A
+from ..lang.lexer import QedSyntaxError
+from ..lang.paper import label_name
+from ..lang.translate import Kind, Translator, lean_name, OPS, TYPES
+from ..lang.pretty import pretty_expr
+from .errors import friendly
+from .repl import errors_of, warnings_of
+
+BUDGET = "set_option maxHeartbeats 60000 in "  # each attempt; a slow one fails instead of hanging
+GOAL_FORMS = ["rw [LinearIndependent.pair_iff]", "rw [independent3_iff]", "rw [even_iff_exists_two_mul]",
+              "unfold Function.Injective", "unfold Function.Surjective", "rw [Set.subset_def]"]
+HYP_FORMS = ["LinearIndependent.pair_iff", "independent3_iff", "even_iff_exists_two_mul"]
+TRANSITIVE = {"==", "<", "<=", ">", ">="}
+
+
+@dataclass
+class Node:
+    """One sentence's Lean, and the blocks under it (a `have` proof, cases, induction)."""
+    tactic: str | None
+    blocks: list[list["Node"]] = field(default_factory=list)
+    bullets: bool = False  # blocks are · goals (cases, induction); else the proof of a `have`
+
+
+@dataclass
+class State:
+    ps: int
+    goals: list[str]
+    env: dict
+    labels: dict[str, str] = field(default_factory=dict)  # "*" → star
+    facts: list[str] = field(default_factory=list)  # Lean names, oldest first
+    by_line: dict[int, str] = field(default_factory=dict)  # 1-based line → fact
+    shown: dict[str, str] = field(default_factory=dict)  # Lean name → how to show it: (*)
+    failed: bool = False
+    ih: dict[str, str] = field(default_factory=dict)  # induction: "var" → k, "ih" → IH
+    after_gap: bool = False  # the line before was …: the next one may rest on it
+
+    @property
+    def last(self) -> str | None:
+        return self.facts[-1] if self.facts else None
+
+
+class PaperProver:
+    def __init__(self, session, tr: Translator, rep, lean_parts: list[str]):
+        self._pending: list[Node] = []  # steps a `since` added before the sentence's own
+        self.s = session
+        self.tr = tr
+        self.rep = rep
+        self.lean_parts = lean_parts
+
+    # ── results ──────────────────────────────────────────────────────────────
+
+    def _result(self, line: int, status: str, inline: str, detail: str = "", raw: str = "",
+                st: State | None = None, before: list[str] | None = None, ps_before: int | None = None,
+                lean: str = "", kind: str | None = None) -> None:
+        from .session import LineResult
+
+        goals = [self.display(g, st) for g in st.goals] if st is not None else None
+        self.rep.results[line] = LineResult(status, inline, detail, raw, goals=goals, lean=lean,
+                                            proof_state=st.ps if st else None, verb=kind,
+                                            goals_before=[self.display(g, st) for g in before] if before else None,
+                                            ps_before=ps_before, paper=True)
+
+    def display(self, goal: str, st: State | None) -> str:
+        """Lean's goal, shown with your labels and operations: star : … → (*) : …, oplus a b → a ⊕ b."""
+        goal = re.sub(r"^case [\w.✝]+\n", "", goal)
+        goal = re.sub(r"LinearIndependent \S+ !\[([^\]]*)\]", r"\1 are independent", goal)
+        goal = re.sub(r"\b(Even|Odd) (\((?:[^()]|\([^()]*\))*\)|[\w'₀-₉]+)",
+                      lambda m: f"{m.group(2).strip('()') if m.group(2).startswith('(') else m.group(2)} is "
+                                f"{m.group(1).lower()}", goal)
+        for sym, name in self.tr.operators.items():
+            goal = _infix_back(goal, lean_name(name), sym)
+        if st is not None:
+            for lean, label in st.shown.items():
+                goal = re.sub(rf"(?m)^(\s*(?:[\w'.✝]+\s+)*){re.escape(lean)}(?=(\s+[\w'.✝]+)*\s*:)", rf"\g<1>{label}", goal)
+        return goal
+
+    # ── the claim ────────────────────────────────────────────────────────────
+
+    def run(self, claim: A.PaperClaim, env: int) -> int:
+        tr = self.tr
+        st_env: dict = {"__aliases__": {}}
+        labels: dict[str, str] = {}
+        shown: dict[str, str] = {}
+        try:
+            binders = self._params(claim.params, st_env, labels, shown)
+            stmt = tr.expr(claim.statement, st_env).text
+        except QedSyntaxError as e:
+            self._result(claim.lineno, "error", "✘ " + e.message, e.message)
+            return env
+        name = lean_name(claim.name)
+        for attempt in range(3):
+            header = f"theorem {name}{binders} : {stmt} := by sorry"
+            r = self.s._cmd(header, env)
+            errs = errors_of(r)
+            if errs and "already been declared" in errs[0]:
+                name += "'"
+                continue
+            break
+        if errs:
+            msg = friendly(errs[0])
+            self._result(claim.lineno, "error", "✘ " + msg, msg, errs[0], lean=header)
+            return env
+        sorry = r["sorries"][0]
+        st = State(sorry["proofState"], [sorry["goal"]], st_env, labels, [], {}, shown)
+        st.facts = list(labels.values())
+        self.rep.defs[claim.name] = claim.lineno
+        self._result(claim.lineno, "pending", "", "", st=st, lean=f"theorem {name}{binders} : {stmt} := by")
+        for extra in claim.header_lines[1:] + ([claim.proof_line] if claim.proof_line is not None else []):
+            self._result(extra, "ok", "", "", st=st)
+        if not claim.sentences and claim.proof_line is None:
+            head = self.rep.results[claim.lineno]
+            head.inline = "… write  Proof.  and the sentences under it (Space o writes the outline)"
+            return env
+
+        script = self._block(claim.sentences, st)
+        end = claim.end_line
+        head = self.rep.results[claim.lineno]
+        if st.failed:
+            head.status, head.inline = "pending", "… fix the line marked ✘"
+            return env
+        if st.goals and st.after_gap:  # the proof ends with …
+            won, resp, _ = self._send(["sorry"], st)
+            self._advance(st, resp)
+            script.append(Node("sorry"))
+        if st.goals:
+            before = list(st.goals)
+            closed = self._close(st)
+            if closed is None:
+                where = end if end is not None else (_last_line(claim.sentences) or claim.lineno)
+                msg = "The proof isn't finished. Still to show:\n" + self.display(before[0], st)
+                status = "error" if end is not None else "pending"
+                self._result(where, status, ("✘ " if end is not None else "… ") + "not finished yet — still to show: "
+                             + _goal_line(self.display(before[0], st)), msg, st=st)
+                head.status, head.inline = "pending", "… not finished"
+                return env
+            script.append(Node(closed))
+        return self._kernel(claim, name, binders, stmt, script, env, head, st)
+
+    def _kernel(self, claim, name, binders, stmt, script, env, head, st) -> int:
+        body = _emit(script, 2)
+        full = f"set_option maxHeartbeats 1000000 in\ntheorem {name}{binders} : {stmt} := by\n{body}"
+        r = self.s._cmd(full, env)
+        errs = errors_of(r)
+        if errs:
+            head.status, head.inline = "error", "✘ the final Lean check failed"
+            head.detail, head.raw = friendly(errs[0]), errs[0]
+            return env
+        self.lean_parts.append(full)
+        if any("sorry" in w for w in warnings_of(r)):
+            head.status, head.inline = "warn", "⚠ proved, except the … gaps"
+            head.detail = "Lean accepted every sentence, but the … lines are still open."
+        else:
+            head.status, head.inline = "done", "∎ verified by Lean"
+            head.detail = "Lean's kernel checked the whole proof."
+        if claim.end_line is not None:
+            from .session import LineResult
+
+            self.rep.results[claim.end_line] = LineResult(head.status, head.inline, head.detail, goals=[])
+        head.goals = head.goals or []
+        return r["env"]
+
+    def _params(self, params: list[A.Param], env: dict, labels: dict, shown: dict) -> str:
+        tr, out = self.tr, []
+        for p in params:
+            if p.kind in ("space", "group"):
+                for n in p.names:
+                    ln = lean_name(n)
+                    if p.kind == "space":
+                        fty = TYPES.get(p.field, "ℝ")
+                        out.append(f"({ln} : Type) [AddCommGroup {ln}] [Module {fty} {ln}]")
+                        env[n] = Kind("vspace", fty)
+                    else:
+                        out.append(f"({ln} : Type) [{'CommGroup' if p.field == 'comm' else 'Group'} {ln}]")
+                        env[n] = Kind("group", None, ("comm",) if p.field == "comm" else ())
+            elif p.kind == "sets":
+                if p.domain is None:
+                    if "α" not in env:
+                        out.insert(0, "{α : Type}")
+                        env["α"] = Kind("type")
+                    ty = "α"
+                else:
+                    ty = tr.expr(p.domain, env, ascribe=False).text
+                out.append(f"({' '.join(lean_name(n) for n in p.names)} : Set {ty})")
+                for n in p.names:
+                    env[n] = Kind("set", None if ty == "α" else TYPES.get(getattr(p.domain, "id", ""), ty))
+            elif p.kind == "var":
+                if p.domain is not None and isinstance(p.domain, A.BinOp) and p.domain.op == "^" \
+                        and isinstance(p.domain.right, A.Name) and p.domain.right.id not in env:
+                    dim = p.domain.right.id  # ℝⁿ with n not given: any n
+                    env[dim] = Kind("num", "ℕ")
+                    out.insert(0, f"{{{lean_name(dim)} : ℕ}}")
+                out += self._binder_parts(A.BinderGroup(p.names, p.domain, p.pred), env, labels, shown, None, param=True)
+            elif p.kind == "hyp":
+                hn = label_name(p.label) if p.label else f"hyp{len(out) + 1}"
+                out.append(f"({hn} : {tr.term(p.prop, env)})")
+                if p.label:
+                    labels[p.label] = hn
+                    shown[hn] = f"({p.label})"
+                else:
+                    labels[f"_{hn}"] = hn  # no label: still a fact the proof can use
+        return "".join(" " + b for b in out)
+
+    def _binder_parts(self, g: A.BinderGroup, env: dict, labels: dict, shown: dict, label: str | None,
+                      param: bool = False) -> list[str]:
+        """Pieces of `intro …` (or theorem binders) for `x, y ∈ S` / `ε > 0`."""
+        tr, parts = self.tr, []
+        if g.domain is None:
+            op, bound = g.pred
+            k = tr._pred_kind(g, env)
+            b = tr.expr(bound, env, ascribe=False)
+            for n in g.names:
+                env[n] = k
+                hn = f"h{lean_name(n)}"
+                parts += [f"({lean_name(n)} : {k.ty})", f"({hn} : {lean_name(n)} {OPS[op][0]} {b.text})"]
+            return parts
+        if tr._is_type(g.domain, env):
+            ty = tr.expr(g.domain, env, ascribe=False).text
+            k = tr._kind_of_type(g.domain, env)
+            for n in g.names:
+                env[n] = k
+            if param:
+                return [f"({' '.join(lean_name(n) for n in g.names)} : {ty})"]
+            return [f"({lean_name(n)} : {ty})" for n in g.names]
+        dom = tr.expr(g.domain, env, ascribe=False)
+        for n in g.names:
+            env[n] = Kind("num", dom.kind.ty) if dom.kind.sort == "set" else (
+                Kind("gelem", None, dom.kind.dims) if dom.kind.sort == "subgroup" else Kind("num", dom.kind.ty))
+            hn = f"h{lean_name(n)}"
+            if param:
+                ety = dom.kind.ty or "ℝ"
+                parts += [f"({lean_name(n)} : {ety})", f"({hn} : {lean_name(n)} ∈ {dom.text})"]
+            else:
+                parts += [lean_name(n), f"({hn} : {lean_name(n)} ∈ {dom.text})"]
+        return parts
+
+    # ── blocks and sentences ─────────────────────────────────────────────────
+
+    def _block(self, sentences: list[A.Sentence], st: State) -> list[Node]:
+        nodes: list[Node] = []
+        i = 0
+        while i < len(sentences):
+            s = sentences[i]
+            if s.kind in ("case", "otherwise"):
+                j = i + 1
+                while j < len(sentences) and sentences[j].kind == "case":
+                    j += 1
+                if j < len(sentences) and sentences[j].kind == "otherwise" and s.kind == "case":
+                    j += 1
+                node = self._cases(sentences[i:j], st)
+                i = j
+            elif s.kind == "induction":
+                j = i + 1
+                parts = []
+                while j < len(sentences) and sentences[j].kind in ("base", "step") and len(parts) < 2:
+                    parts.append(sentences[j])
+                    j += 1
+                node = self._induction(s, parts, st)
+                i = j
+            else:
+                node = self._sentence(s, st)
+                i += 1
+            if node is not None:
+                nodes.append(node)
+        return nodes
+
+    def _sentence(self, s: A.Sentence, st: State) -> Node | None:
+        if st.failed:
+            self._blocked(s)
+            return None
+        if not st.goals:
+            msg = "Nothing is left to prove here: the claim (or this part) was already finished above."
+            self._result(s.lineno, "error", "✘ not needed — already proved above", msg, st=st, kind=s.kind)
+            st.failed = True
+            return None
+        handler = getattr(self, f"_s_{s.kind}", None)
+        before, ps_before = list(st.goals), st.ps
+        try:
+            node = handler(s, st)
+        except QedSyntaxError as e:
+            self._fail(s, st, e.message, before, ps_before)
+            return None
+        if node is None and st.failed:
+            return None
+        if s.then is not None and not st.failed:  # Let k ∈ ℕ and suppose P
+            second = self._sentence(s.then, st)
+            return _seq([n for n in (node, second) if n is not None]) if (node or second) else None
+        return node
+
+    def _blocked(self, s: A.Sentence) -> None:
+        from .session import LineResult
+
+        self.rep.results[s.lineno] = LineResult("blocked", "", "fix the error above first", verb=s.kind)
+        for c in s.children:
+            self._blocked(c)
+
+    def _fail(self, s: A.Sentence, st: State, msg: str, before, ps_before, raw: str = "") -> None:
+        self._result(s.lineno, "error", "✘ " + msg.split("\n")[0], msg, raw, st=State(ps_before, before, st.env,
+                     st.labels, st.facts, st.by_line, st.shown), before=before, ps_before=ps_before, kind=s.kind)
+        st.failed = True
+        for c in s.children:
+            self._blocked(c)
+
+    def _ok(self, s: A.Sentence, st: State, tac: str | None, before, ps_before, inline: str = "✔", detail: str = "",
+            status: str = "ok") -> None:
+        st.after_gap = False
+        self._result(s.lineno, status, inline + ("  ∎" if not st.goals and inline == "✔" else ""), detail,
+                     st=st, before=before, ps_before=ps_before, lean=tac or "", kind=s.kind)
+
+    def _send(self, cands: list[str], st: State, budget: bool = False,
+              close: bool = False) -> tuple[str | None, dict | None, list[str]]:
+        """Try candidate tactics in order; the first Lean accepts wins: (tactic, response, errors).
+        With close=True the tactic must also finish the goal it works on."""
+        errors: list[str] = []
+        seen = set()
+        for tac in cands:
+            if tac in seen:
+                continue
+            seen.add(tac)
+            sent = tac
+            if budget:
+                sent = _with_budget(tac)
+            try:
+                resp = self.s._tac(sent, st.ps)
+            except Exception as e:  # Lean timed out: count it as a failed attempt
+                errors.append(str(e))
+                continue
+            errs = errors_of(resp)
+            if not errs and "proofState" in resp:
+                if close and len(resp.get("goals", [])) >= len(st.goals):
+                    errors.append("did not finish the goal")
+                    continue
+                return tac, resp, errors
+            errors.append(errs[0] if errs else str(resp))
+        return None, None, errors
+
+    def _advance(self, st: State, resp: dict) -> None:
+        st.ps, st.goals = resp["proofState"], resp.get("goals", [])
+
+    def _fact_name(self, s: A.Sentence, st: State, label: str | None = None) -> str:
+        label = label or s.label
+        if label:
+            name = label_name(label)
+            st.labels[label] = name
+            st.shown[name] = f"({label})"
+        else:
+            name = f"l{s.lineno + 1}"
+            st.shown[name] = f"line {s.lineno + 1}"
+        st.by_line[s.lineno + 1] = name
+        return name
+
+    def _remember(self, st: State, name: str) -> None:
+        if name in st.facts:
+            st.facts.remove(name)
+        st.facts.append(name)
+
+    def term(self, e: A.Expr, st: State) -> str:
+        return self.tr.expr(e, st.env, ascribe=False).text
+
+    # ── cites: what a sentence says it follows from ──────────────────────────
+
+    def _cites(self, s: A.Sentence, st: State, default_last: bool = True) -> tuple[list[str], list[str]]:
+        """(Lean terms to use, extra unfold names). Unknown labels raise."""
+        cites, defs = [], []
+        r = s.reason
+        if r is not None:
+            for label, bindings in r.refs:
+                if label.startswith("line "):
+                    n = int(label.split()[1])
+                    if n not in st.by_line:
+                        raise QedSyntaxError(f"line {n} doesn't state a fact this sentence can use")
+                    cites.append(st.by_line[n])
+                    continue
+                if label == "IH" and "IH" not in st.labels and st.ih.get("ih"):
+                    cites.append(st.ih["ih"])
+                    continue
+                if label not in st.labels:
+                    raise QedSyntaxError(f"no line is labelled ({label}) yet. Put ({label}) at the end of the line "
+                                         "you mean")
+                name = st.labels[label]
+                if bindings:
+                    args = " ".join(f"({lean_name(n)} := {self.term(v, st)})" for n, v in bindings)
+                    cites.append(f"({name} {args})")
+                else:
+                    cites.append(name)
+            for t in r.terms:
+                cites.append(f"({self.term(t, st)})")
+            for d in r.definitions:
+                sym = d.strip()
+                if sym in self.tr.operators:
+                    defs.append(self.tr.operators[sym])
+                elif sym in self.tr.defs:
+                    defs.append(sym)
+            for k, q in enumerate(r.since):  # since P: Lean proves P first, then uses it
+                aux = f"since{s.lineno + 1}_{k}"
+                plean = self.term(q, st)
+                tac, resp, errs = self._send([f"have {aux} : {plean} := by {alt}" for alt in
+                                              self._alternatives(q, plean, [], st)], st, budget=True)
+                if tac is None:
+                    raise QedSyntaxError(f"I can't see why {plean} holds (the 'since' part). Prove it on a line above.")
+                self._advance(st, resp)
+                self._pending.append(Node(tac))
+                cites.append(aux)
+        if not cites and default_last and st.last:
+            cites.append(st.last)
+        return cites, defs
+
+    # ── the justification: the standard steps behind "then / so / by" ───────
+
+    def _alternatives(self, e: A.Expr | None, lean: str, cites: list[str], st: State,
+                      defs: list[str] | None = None) -> list[str]:
+        defs = list(defs or []) + [lean_name(n) for n in self.tr.defs
+                                    if re.search(rf"(?<![\w.]){re.escape(lean_name(n))}(?![\w.'])", lean)]
+        cl = ", ".join(c for c in cites)
+        shape = _shape(e, lean)
+        alts = ["assumption"] + [f"exact {c}" for c in cites]
+        alts += [f"exact {c} {us}" for c in cites for us in ("_", "_ _", "_ _ _")]
+        alts += [f"(have hfw := {c}{us} ‹_›; first | exact hfw | tauto | linarith)"
+                 for c in cites for us in ("", " _", " _ _", " _ _ _")]
+        if defs:
+            d = ", ".join(defs)
+            alts += ["rfl", f"(simp only [{d}]; done)", f"(simp only [{d}]; positivity)", f"(simp only [{d}] at *; linarith)",
+                     f"(norm_num [{d}])", f"(simp only [{d}] at *; nlinarith)", f"(simp [{d}] at *; linarith)"]
+        if shape == "false":
+            alts += ["linarith", "(norm_num at *)", "omega", "contradiction", "(simp_all; done)", "tauto", "nlinarith"]
+            alts += [f"exact {a} {b}" for a in cites for b in st.facts if a != b]
+            alts += [f"exact absurd {b} {a}" for a in cites for b in st.facts if a != b]
+        elif shape == "arith":
+            sums = []
+            if "∑" in lean:
+                sums = [f"(rw [Finset.sum_range_succ, {c}]; try ring)" for c in cites] + \
+                       [f"(simp only [Finset.sum_range_succ, {c}]; ring)" for c in cites] + \
+                       ["(simp [Finset.sum_range_succ])", "(norm_num [Finset.sum_range_succ])",
+                        "(simp [Finset.sum_range_succ]; ring)", "decide", "rfl"]
+            alts += sums + ["norm_num", "positivity", f"linarith [{cl}]" if cl else "linarith", "ring",
+                            "(subst_vars; ring)"]
+            alts += [f"(rw [{c}]; try ring)" for c in cites] + [f"(rw [← {c}]; try ring)" for c in cites]
+            alts += [f"nlinarith [{cl}]" if cl else "nlinarith", "(field_simp; ring)", "field_simp", "omega",
+                     "decide", f"(simp [{cl}])" if cl else "simp", "(subst_vars; norm_num)", "(subst_vars; linarith)",
+                     "(subst_vars; nlinarith)", "ring_nf", "(norm_num at *; linarith)"]
+        elif shape == "vector":
+            alts += ["module", "(subst_vars; module)"] + [f"(rw [{c}]; module)" for c in cites]
+            alts += [f"(simp [{cl}])" if cl else "simp", "(subst_vars; match_scalars <;> field_simp <;> ring)",
+                     "(simp only [zero_smul, add_zero, zero_add, one_smul, smul_zero] at *; assumption)",
+                     f"(simp only [zero_smul, add_zero, zero_add, one_smul, smul_zero]; exact {st.last})" if st.last else "skip"]
+        elif shape == "and":
+            alts += ["(constructor <;> assumption)", "tauto", "(simp only [Set.mem_inter_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_compl_iff] at *; tauto)",
+                     "(constructor <;> linarith)",
+                     "(refine ⟨?_, ?_⟩ <;> simp_all)", "(constructor <;> norm_num)", "(constructor <;> nlinarith)"]
+        elif shape == "logic":
+            alts += ["tauto", "(simp_all; done)", "(intro hh; linarith)", "(intro hh; simp_all)", "(push_neg; linarith)"]
+        elif shape == "exists":
+            alts += [f"(obtain ⟨r, hr⟩ := {c}; exact ⟨r, by first | linarith | (subst_vars; ring) | omega | simp_all⟩)"
+                     for c in cites] + ["(exact ⟨_, ‹_›⟩)"]
+        elif shape == "set":
+            alts += [f"exact {c} (by tauto)" for c in cites] + [f"exact {c} (by simp_all)" for c in cites]
+            alts += ["(simp only [Set.mem_inter_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_compl_iff] at *; tauto)", "(exact ⟨by tauto, by tauto⟩)", "(simp_all; done)", "tauto",
+                     "(exact Set.Subset.antisymm ‹_› ‹_›)", "(intro x hx; simp_all)", "(ext x; simp_all)"]
+            alts += [f"(exact {c} ‹_›)" for c in cites]
+        for c in cites:
+            if re.fullmatch(r"[\w']+", c):
+                for pf in HYP_FORMS:  # the paper form of a definition, then use it
+                    alts += [f"(rw [{pf}] at {c}; exact {c})", f"(simpa [{pf}] using {c})"]
+                    alts += [f"(rw [{pf}] at {c}; have hfw := {c}{us} ‹_›; first | exact hfw | tauto | linarith)"
+                             for us in (" _", " _ _", " _ _ _")]
+        alts += ["tauto", "(simp_all; done)", "norm_num", "linarith", "nlinarith"]
+        return alts
+
+    # ── openers ──────────────────────────────────────────────────────────────
+
+    def _s_let(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        groups, cond = s.args["groups"], s.args["cond"]
+        if st.ih and all(n == st.ih.get("var") for g in groups for n in g.names) and cond is None:
+            self._ok(s, st, None, before, ps_before, "✔", "the induction variable")
+            return None  # Induction step: Let k ∈ ℕ.  (k is already there)
+        env_before = dict(st.env)
+        parts: list[str] = []
+        for g in groups:
+            parts += self._binder_parts(g, st.env, st.labels, st.shown, None)
+        hyp = None
+        if cond is not None:
+            hyp = self._fact_name(s, st)
+            parts.append(f"({hyp} : {self.term(cond, st)})")
+        elif s.label and parts and parts[-1].startswith("(h"):
+            pass
+        tac = "intro " + " ".join(parts)
+        cands = [tac] + [f"({pf}; {tac})" for pf in GOAL_FORMS] + \
+                [f"(unfold {lean_name(d)}; {tac})" for d in self.tr.defs]
+        won, resp, errs = self._send(cands, st)
+        if won is None:
+            st.env.clear()
+            st.env.update(env_before)
+            goal = _goal_line(self.display(before[0], st))
+            if not goal.startswith("∀") and "→" not in goal:
+                msg = (f"There is nothing to let here: what's left to show doesn't start with 'for all' or "
+                       f"'if … then' — it is:  {goal}")
+            else:
+                msg = friendly(errs[0]) if errs else "Lean didn't accept this."
+                msg = f"This doesn't match what's left to show ({goal}). {msg}"
+            self._fail(s, st, msg, before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        for h in re.findall(r"\((h[\w']+) : [^()]*∈", tac):  # x ∈ A ∩ C: a fact the next line may use
+            self._remember(st, h)
+            st.shown[h] = h
+        if hyp:
+            self._remember(st, hyp)
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_suppose(self, s: A.Sentence, st: State, contra: bool = False) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        prop = s.args["prop"]
+        label = s.label or ("*" if contra and "*" not in st.labels else None)
+        name = self._fact_name(s, st, label)
+        cands = []
+        if isinstance(prop, A.Binder) and prop.quant == "some":  # Suppose there is e ∈ ℝ with P
+            pat, inner = self._exists_pattern(prop, st, name)
+            cands.append(f"rintro {pat}")
+        else:
+            plean = self.term(prop, st)
+            if st.ih.get("ih") and not contra:  # Induction step: Suppose P(k).  (IH)
+                cands.append(f"have {name} : {plean} := {st.ih['ih']}")
+            cands.append(f"intro ({name} : {plean})")
+            if contra:
+                cands += [f"by_contra! {name} : {plean}", f"(by_contra {name}; push_neg at {name})"]
+            cands += [f"({pf}; intro ({name} : {plean}))" for pf in GOAL_FORMS]
+        won, resp, errs = self._send(cands, st)
+        if won is None:
+            goal = _goal_line(self.display(before[0], st))
+            if contra:
+                msg = (f"Lean couldn't set up this contradiction. What's left to show is:  {goal}.  "
+                       f"Suppose the opposite of that.")
+            elif "→" not in goal and not goal.startswith("¬"):
+                msg = f"There's nothing to suppose here: what's left to show isn't 'if … then …' — it is:  {goal}"
+            else:
+                msg = f"This isn't the 'if' part of what's left to show:  {goal}"
+            self._fail(s, st, msg, before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._remember(st, name)
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_contra(self, s: A.Sentence, st: State) -> Node | None:
+        if s.args["prop"] is None:  # Suppose not.
+            before, ps_before = list(st.goals), st.ps
+            name = self._fact_name(s, st, s.label or "*")
+            won, resp, errs = self._send([f"by_contra! {name}", f"intro {name}"], st)
+            if won is None:
+                self._fail(s, st, "Lean couldn't set up the contradiction here.", before, ps_before)
+                return None
+            self._advance(st, resp)
+            self._remember(st, name)
+            self._ok(s, st, won, before, ps_before)
+            return Node(won)
+        return self._s_suppose(s, st, contra=True)
+
+    def _exists_pattern(self, prop: A.Binder, st: State, name: str) -> tuple[str, A.Expr]:
+        pieces = []
+        body = prop.body
+        for g in prop.groups:
+            if g.domain is not None and self.tr._is_type(g.domain, st.env):
+                k = self.tr._kind_of_type(g.domain, st.env)
+                for n in g.names:
+                    st.env[n] = k
+                    pieces.append(lean_name(n))
+            else:
+                for n in g.names:
+                    st.env[n] = Kind("num", "ℝ")
+                    pieces += [lean_name(n), f"h{lean_name(n)}"]
+        pieces.append(f"({name} : {self.term(body, st)})")
+        return "⟨" + ", ".join(pieces) + "⟩", body
+
+    def _s_take(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        name, value = s.args["name"], s.args["value"]
+        v = self.term(value, st)
+        goal = _goal_line(before[0])
+        wants_witness = goal.startswith("∃") or goal.startswith(("Even", "Odd")) or " ∣ " in goal
+        if not wants_witness:
+            st.env["__aliases__"][name] = value  # Let x = e: from now on x means e
+            self._ok(s, st, None, before, ps_before, "✔", f"{name} stands for {v}")
+            return None
+        use = f"use (discharger := skip) {v}"
+        cands = ([f"(rw [even_iff_exists_two_mul]; {use})", use] if goal.startswith("Even") else [use])
+        won, resp, errs = self._send(cands, st)
+        if won is None:
+            self._fail(s, st, f"Lean didn't accept {v} as the choice here. {friendly(errs[0]) if errs else ''}",
+                       before, ps_before, errs[0] if errs else "")
+            return None
+        st.env["__aliases__"][name] = value
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_obtain(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        self._pending: list[Node] = []
+        cites, _ = self._cites(s, st)
+        names, domain = s.args["names"], s.args["domain"]
+        env_before = dict(st.env)
+        k = None
+        if domain is not None and self.tr._is_type(domain, st.env):
+            k = self.tr._kind_of_type(domain, st.env)
+        for n in names:
+            st.env[n] = k or Kind("num", None)
+        hyp = self._fact_name(s, st)
+        plean = self.term(s.args["prop"], st)
+        member = domain is not None and k is None
+        dom = self.term(domain, st) if domain is not None else None
+        pieces = [lean_name(n) for n in names]
+        if member:
+            pieces = [p for n in names for p in (lean_name(n), f"h{lean_name(n)}")]
+        pat = "⟨" + ", ".join(pieces + [f"({hyp} : {plean})"]) + "⟩"
+        cands = [f"obtain {pat} := {c}" for c in cites]
+        cands += [f"(rw [{pf}] at {c}; obtain {pat} := {c})" for c in cites if re.fullmatch(r"[\w']+", c)
+                  for pf in HYP_FORMS]
+        binder = " ".join(lean_name(n) for n in names) + (f" : {self.term(domain, st)}" if k else "")
+        ex = f"∃ {binder}, {plean}" if not member else f"∃ {binder} ∈ {dom}, {plean}"
+        pat_plain = "⟨" + ", ".join(pieces + [hyp]) + "⟩"
+        cands += [f"obtain {pat_plain} : {ex} := by {alt}" for alt in
+                  self._alternatives(None, ex, cites, st) + [f"exact ⟨_, {c}⟩" for c in cites]]
+        won, resp, errs = self._send(cands, st, budget=True)
+        if won is None:
+            st.env.clear()
+            st.env.update(env_before)
+            src = ", ".join(st.shown.get(c, c) for c in cites) or "the lines above"
+            self._fail(s, st, f"I can't get this from {src}. Is that the fact that says 'there is …'?",
+                       before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._remember(st, hyp)
+        self._ok(s, st, won, before, ps_before)
+        return _seq(self._pending + [Node(won)])
+
+    def _s_fact(self, s: A.Sentence, st: State, extra_forms: bool = False) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        self._pending = []
+        prop = s.args["prop"]
+        cites, defs = self._cites(s, st)
+        name = self._fact_name(s, st)
+        chain = isinstance(prop, A.Chain) and set(prop.ops) <= TRANSITIVE and prop.modulus is None
+        if chain:
+            tac = self._chain(s, prop, cites, defs, st, name, before, ps_before)
+            if tac is None:
+                return None
+        else:
+            plean = self.term(prop, st)
+            check = self.s._tac(f"have {name} : {plean} := by sorry", st.ps)
+            errs = errors_of(check)
+            if errs:
+                self._fail(s, st, friendly(errs[0]), before, ps_before, errs[0])
+                return None
+            alts = self._alternatives(prop, plean, cites, st, defs)
+            tac, resp, errs = self._send([f"have {name} : {plean} := by {a}" for a in alts], st, budget=True)
+            if tac is None and st.after_gap:
+                return self._provisional(s, st, name, f"have {name} : {plean} := by sorry", before, ps_before)
+            if tac is None:
+                self._cant_see(s, st, plean, cites, before, ps_before)
+                return None
+            self._advance(st, resp)
+        self._remember(st, name)
+        node_list = self._pending + [Node(tac)]
+        closer, resp, _ = self._send([f"exact {name}", f"exact Or.inl {name}", f"exact Or.inr {name}"], st)  # the
+        # sentence states what was left to show (or one side of an `or`)
+        if closer is not None and len(resp.get("goals", [])) < len(st.goals):
+            self._advance(st, resp)
+            node_list.append(Node(closer))
+        self._ok(s, st, tac, before, ps_before)
+        return _seq(node_list)
+
+    def _chain(self, s, prop: A.Chain, cites, defs, st: State, name, before, ps_before) -> str | None:
+        """Then a = b ≤ c: each link by its own standard step, then calc gives a ≤ c."""
+        terms = [self.term(t, st) for t in prop.terms]
+        links = []
+        for k, (op, lhs, rhs, ast_l, ast_r) in enumerate(zip(prop.ops, terms, terms[1:], prop.terms, prop.terms[1:])):
+            sym = OPS[op][0]
+            link = f"{lhs} {sym} {rhs}"
+            check = self.s._tac(f"have _link : {link} := by sorry", st.ps)
+            if errors_of(check):
+                self._fail(s, st, friendly(errors_of(check)[0]), before, ps_before, errors_of(check)[0])
+                return None
+            alts = self._alternatives(A.BinOp(op, ast_l, ast_r), link, cites, st, defs)
+            won, _, _ = self._send([f"have _link : {link} := by {a}" for a in alts], st, budget=True)
+            if won is None:
+                self._fail(s, st, f"I can't see why {lhs} {sym} {rhs} (step {k + 1} of the chain). "
+                           "Add a line in between, or say why: … by (label)", before, ps_before)
+                return None
+            links.append((sym, rhs, won.split(":= by ", 1)[1]))
+        ops = [op for op in prop.ops]
+        strict = any(o in ("<", ">") for o in ops)
+        down = any(o in (">", ">=") for o in ops)
+        rel = (">" if strict else "≥") if down else (("<" if strict else "≤") if any(o != "==" for o in ops) else "=")
+        body = "\n".join(f"    {terms[0] if k == 0 else '_'} {sym} {rhs} := by {proof}" for k, (sym, rhs, proof) in enumerate(links))
+        tac = f"have {name} : {terms[0]} {rel} {terms[-1]} := by\n  calc\n{body}"
+        won, resp, errs = self._send([tac], st)
+        if won is None:
+            self._fail(s, st, "Lean couldn't put the chain together: " + (friendly(errs[0]) if errs else ""),
+                       before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        return won
+
+    def _provisional(self, s: A.Sentence, st: State, name: str | None, tac: str, before, ps_before) -> Node | None:
+        """After a … gap, a line that doesn't follow yet is accepted for now (it may rest on the gap)."""
+        won, resp, errs = self._send([tac], st)
+        if won is None:
+            self._fail(s, st, friendly(errs[0]) if errs else "Lean didn't accept this.", before, ps_before)
+            return None
+        self._advance(st, resp)
+        if name:
+            self._remember(st, name)
+        st.after_gap = False
+        self._result(s.lineno, "warn", "⚠ accepted for now — it should follow once the … above is filled",
+                     "Lean can't prove this line yet from what's above; it may need the sentences that go in the … gap.",
+                     st=st, before=before, ps_before=ps_before, lean=tac, kind=s.kind)
+        return Node(tac)
+
+    def _cant_see(self, s, st: State, plean: str, cites, before, ps_before) -> None:
+        refute = self.s._tac(_with_budget(f"have _no : ¬ ({plean}) := by first | (intro hh; linarith) | "
+                                          f"(intro hh; norm_num at hh) | (norm_num; done) | (intro hh; simp_all)"), st.ps)
+        if not errors_of(refute) and "proofState" in refute:
+            msg = "This is false here: Lean proved the opposite from what we know so far."
+        else:
+            src = ", ".join(st.shown.get(c, c) for c in cites) if cites else "the lines above"
+            msg = (f"I can't see why this follows from {src}. Add a line in between, or say why: "
+                   "… by (label)  or  … since …")
+        self._fail(s, st, msg, before, ps_before)
+
+    def _s_that_is(self, s: A.Sentence, st: State) -> Node | None:
+        return self._s_fact(s, st)
+
+    def _s_block(self, s: A.Sentence, st: State) -> Node | None:
+        if not s.children:
+            return self._s_fact(s, st)
+        before, ps_before = list(st.goals), st.ps
+        name = self._fact_name(s, st)
+        plean = self.term(s.args["prop"], st)
+        won, resp, errs = self._send([f"(have {name} : {plean} := ?_; swap)"], st)
+        if won is None:
+            self._fail(s, st, friendly(errs[0]) if errs else "Lean didn't accept this.", before, ps_before,
+                       errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before, "✔", "proved by the indented lines below")
+        target = len(st.goals) - 1
+        inner = self._block(s.children, st)
+        if st.failed:
+            return None
+        if not self._finish_part(s, st, target, inner):
+            return None
+        self._remember(st, name)
+        return Node(f"have {name} : {plean} := by", [inner])
+
+    def _finish_part(self, s: A.Sentence, st: State, target: int, inner: list[Node]) -> bool:
+        """After a block: its goal must be closed (the last line usually states it)."""
+        if len(st.goals) <= target:
+            return True
+        before = list(st.goals)
+        if st.after_gap:  # the block ends with …: it stays open
+            won, resp, _ = self._send(["sorry"], st)
+            self._advance(st, resp)
+            inner.append(Node("sorry"))
+            st.after_gap = False
+            return True
+        closed = self._close(st)
+        if closed is not None and len(st.goals) <= target:
+            inner.append(Node(closed))
+            return True
+        last = _last_line(s.children) or s.lineno
+        msg = "This part isn't finished. Still to show:\n" + self.display(before[0], st)
+        self._result(last, "error", "✘ this part isn't finished — still to show: " + _goal_line(self.display(before[0], st)),
+                     msg, st=st)
+        st.failed = True
+        return False
+
+    def _close(self, st: State) -> str | None:
+        """`Done.` and the end of a block: the goal from what we have (cheap steps only)."""
+        recent = list(reversed(st.facts[-4:]))
+        cands = ["assumption"] + [f"exact {c}" for c in recent] + [
+            "(constructor <;> assumption)", "tauto", "linarith", "(simp_all; done)", "norm_num",
+            "(exact Set.Subset.antisymm ‹_› ‹_›)", "positivity", "nlinarith", "omega"]
+        won, resp, _ = self._send(cands, st, budget=True, close=True)
+        if won is None:
+            return None
+        self._advance(st, resp)
+        return won
+
+    def _s_done(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        won = self._close(st)
+        if won is None and st.after_gap:
+            return self._provisional(s, st, None, "sorry", before, ps_before)
+        if won is None:
+            self._fail(s, st, "Not done yet — still to show:  " + _goal_line(self.display(before[0], st)), before,
+                       ps_before)
+            return None
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_contradiction(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        self._pending = []
+        cites, _ = self._cites(s, st)
+        alts = self._alternatives(A.Name("false"), "False", cites, st)
+        is_false = _goal_line(before[0]) == "False"
+        cands = alts if is_false else [f"(exfalso; {a})" for a in alts]
+        won, resp, errs = self._send(cands, st, budget=True, close=True)
+        if won is None and st.after_gap:
+            return self._provisional(s, st, None, "sorry", before, ps_before)
+        if won is None:
+            self._fail(s, st, "I don't see the contradiction yet. Which two lines clash? Write the clash as a line, "
+                       "e.g.  Then −1 ≥ 0.", before, ps_before)
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before)
+        return _seq(self._pending + [Node(won)])
+
+    def _s_show(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        plean = self.term(s.args["prop"], st)
+        cands = [f"show {plean}"] + [f"({pf}; show {plean})" for pf in GOAL_FORMS] + \
+                [f"(unfold {lean_name(d)}; show {plean})" for d in self.tr.defs]
+        won, resp, errs = self._send(cands, st)
+        if won is None:
+            self._fail(s, st, "That's not what's left to show. Left to show:  " + _goal_line(self.display(before[0], st)),
+                       before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_suffices(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        name = self._fact_name(s, st)
+        plean = self.term(s.args["prop"], st)
+        alts = ["exact " + name, f"linarith [{name}]", f"(simpa using {name})", "tauto", f"nlinarith [{name}]",
+                "(intro hh; linarith)", "(simp_all; done)", f"(exact fun _ => {name})"]
+        won, resp, errs = self._send([f"suffices {name} : {plean} by {a}" for a in alts], st, budget=True)
+        if won is None:
+            self._fail(s, st, "I can't see why that would be enough for what's left to show:  "
+                       + _goal_line(self.display(before[0], st)), before, ps_before)
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_gap(self, s: A.Sentence, st: State) -> Node | None:
+        """`…`: sentences still to write. Take m = … : a choice still to make."""
+        before, ps_before = list(st.goals), st.ps
+        if s.args.get("choose"):
+            won, resp, _ = self._send(["sorry"], st)
+            self._advance(st, resp)
+            self._result(s.lineno, "warn", f"⚠ choose {s.args['choose']} — you need: "
+                         + _goal_line(self.display(before[0], st)), "Replace … with your choice.", st=st, before=before, ps_before=ps_before,
+                         lean="sorry", kind="gap")
+            return Node("sorry")
+        st.after_gap = True
+        self._result(s.lineno, "warn", "⚠ … your part: still to show " + _goal_line(self.display(before[0], st)),
+                     "Write the sentences that go here; the goal pane shows what you know and what's left.",
+                     st=st, before=before, ps_before=ps_before, kind="gap")
+        return None
+
+    def _s_raw(self, s: A.Sentence, st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        won, resp, errs = self._send([s.args["lean"]], st)
+        if won is None:
+            self._fail(s, st, friendly(errs[0]) if errs else "Lean rejected this.", before, ps_before,
+                       errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before)
+        return Node(won)
+
+    def _s_case(self, s, st):  # a lone case outside a group (shouldn't happen)
+        return self._cases([s], st)
+
+    _s_otherwise = _s_case
+
+    def _s_base(self, s: A.Sentence, st: State) -> Node | None:
+        self._fail(s, st, "A base case belongs right after  By induction on n.", list(st.goals), st.ps)
+        return None
+
+    _s_step = _s_base
+
+    def _s_induction(self, s, st):
+        return self._induction(s, [], st)
+
+    # ── cases and induction ──────────────────────────────────────────────────
+
+    def _cases(self, group: list[A.Sentence], st: State) -> Node | None:
+        if st.failed:
+            for c in group:
+                self._blocked(c)
+            return None
+        first = group[0]
+        before, ps_before = list(st.goals), st.ps
+        props: list[str] = []
+        names: list[str] = []
+        for k, c in enumerate(group):
+            if c.kind == "otherwise":
+                if not props:
+                    self._fail(c, st, "Otherwise needs a Case before it.", before, ps_before)
+                    return None
+                props.append(f"¬({props[-1]})")
+            else:
+                props.append(self.term(c.args["prop"], st))
+            names.append(self._fact_name(c, st, c.label) if c.label else f"case{c.lineno + 1}")
+            if not c.label:
+                st.shown[names[-1]] = "the case"
+        if len(props) == 1:
+            props.append(f"¬({props[0]})")
+            names.append(f"case{first.lineno + 1}b")
+        disj = " ∨ ".join(f"({p})" for p in props)
+        self._pending = []
+        cites, _ = self._cites(first, st)
+        alts = ["tauto", "exact em _", "exact le_or_lt _ _", "exact lt_or_le _ _", "exact lt_or_ge _ _",
+                "exact Int.even_or_odd _", "exact Nat.even_or_odd _", "exact lt_trichotomy _ _", "exact eq_or_ne _ _",
+                "exact (eq_or_ne _ _).symm",
+                f"(by_cases hc : {props[0]}; exact Or.inl hc; exact Or.inr (by push_neg at hc; first | exact hc | linarith | omega))",
+                f"(by_cases hc : {props[0]}; exact Or.inl hc; right; push_neg at hc; first | exact hc | linarith | omega | simp_all)"]
+        alts += [f"(rcases {c} with hh | hh <;> tauto)" for c in cites]
+        alts += [f"(rcases {c} with hh | hh | hh <;> tauto)" for c in cites]
+        pat = " | ".join(names)
+        won, resp, errs = self._send([f"obtain {pat} : {disj} := by {a}" for a in alts], st, budget=True)
+        if won is None:
+            self._fail(first, st, "I can't see why these cases cover everything. Make the last one  Otherwise:  or "
+                       "cite the line that says 'or'.", before, ps_before)
+            for c in group[1:]:
+                self._blocked(c)
+            return None
+        self._advance(st, resp)
+        blocks = []
+        for k, c in enumerate(group):
+            if st.failed:
+                self._blocked(c)
+                continue
+            if k:
+                st.facts = [f for f in st.facts if f not in names]  # each case has only its own assumption
+            self._remember(st, names[k])
+            self._ok(c, st, won if k == 0 else None, before if k == 0 else list(st.goals),
+                     ps_before if k == 0 else st.ps, "✔", f"in this case: {props[k]}")
+            target = len(st.goals) - 1
+            inner = self._block(c.children, st)
+            if st.failed or not self._finish_part(c, st, target, inner):
+                return None
+            blocks.append(inner)
+        while len(blocks) < len(names):
+            blocks.append([])
+        return _seq(self._pending + [Node(won, blocks, bullets=True)])
+
+    def _induction(self, s: A.Sentence, parts: list[A.Sentence], st: State) -> Node | None:
+        before, ps_before = list(st.goals), st.ps
+        if st.failed:
+            self._blocked(s)
+            for p in parts:
+                self._blocked(p)
+            return None
+        kinds = [p.kind for p in parts]
+        if kinds != ["base", "step"]:
+            self._fail(s, st, "After  By induction on n.  write  Base case: …  and then  Induction step: …",
+                       before, ps_before)
+            return None
+        var = s.args["var"]
+        k_name, ih_label = _induction_names(parts[1], var)
+        ih = label_name(ih_label)
+        won, resp, errs = self._send([f"induction' {lean_name(var)} with {lean_name(k_name)} {ih}"], st)
+        if won is None:
+            self._fail(s, st, f"Lean can't do induction on {var} here. {friendly(errs[0]) if errs else ''} "
+                       f"Is {var} a natural number you introduced with Let?", before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        st.env[k_name] = Kind("num", "ℕ")
+        self._ok(s, st, won, before, ps_before, "✔", "two parts: the base case, then the induction step")
+        blocks = []
+        for idx, part in enumerate(parts):
+            if st.failed:
+                self._blocked(part)
+                continue
+            if idx == 1:
+                st.ih = {"var": k_name, "ih": ih}
+                st.labels[ih_label] = ih
+                st.shown[ih] = f"({ih_label})"
+            self._ok(part, st, None, list(st.goals), st.ps, "✔",
+                     "show the claim for the first value" if idx == 0 else "show it for k + 1, using it for k")
+            target = len(st.goals) - 1
+            inner = self._block(part.children, st)
+            if st.failed or not self._finish_part(part, st, target, inner):
+                st.ih = {}
+                return None
+            blocks.append(inner)
+            st.ih = {}
+        return Node(won, blocks, bullets=True)
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+def _with_budget(tac: str) -> str:
+    """Wrap the proof part of a tactic in a heartbeat budget."""
+    if ":= by " in tac and "\n" not in tac:
+        head, proof = tac.split(":= by ", 1)
+        return f"{head}:= by {BUDGET}({proof})"
+    if "\n" in tac:
+        return tac
+    return f"{BUDGET}({tac})"
+
+
+def _shape(e: A.Expr | None, lean: str) -> str:
+    if lean == "False":
+        return "false"
+    if e is None:
+        return "exists" if lean.startswith("∃") else "arith"
+    if isinstance(e, A.BinOp) and e.op == "and" or isinstance(e, A.Chain):
+        return "and"
+    if isinstance(e, A.BinOp) and e.op in ("or", "=>", "<=>") or isinstance(e, A.UnOp) and e.op == "not":
+        return "logic"
+    if isinstance(e, A.Binder):
+        return "exists" if e.quant == "some" else "logic"
+    if isinstance(e, A.BinOp) and e.op in ("in", "notin", "sub", "ssub"):
+        return "set"
+    if "•" in lean:
+        return "vector"
+    if isinstance(e, A.Call) and e.func in ("even", "odd"):
+        return "exists"
+    return "arith"
+
+
+def _goal_line(goal: str) -> str:
+    """The ⊢ part of a goal, in paper notation."""
+    lines = goal.strip().splitlines()
+    target = next((line[1:].strip() for line in reversed(lines) if line.startswith("⊢")),
+                  lines[-1].strip() if lines else goal)
+    return pretty_expr(target)
+
+
+def _last_line(sentences: list[A.Sentence]) -> int | None:
+    if not sentences:
+        return None
+    s = sentences[-1]
+    return _last_line(s.children) or s.lineno
+
+
+def _induction_names(step: A.Sentence, var: str) -> tuple[str, str]:
+    k, ih = var, "IH"
+    for c in step.children:
+        for x in (c, c.then):
+            if x is None:
+                continue
+            if x.kind == "let" and x.args.get("groups"):
+                k = x.args["groups"][0].names[0]
+            if x.kind == "suppose" and x.label:
+                return k, x.label
+    return k, ih
+
+
+def _seq(nodes: list[Node]) -> Node | None:
+    if not nodes:
+        return None
+    if len(nodes) == 1:
+        return nodes[0]
+    return Node(None, [nodes])
+
+
+def _emit(nodes: list[Node], depth: int) -> str:
+    pad = " " * depth
+    out: list[str] = []
+    for n in nodes:
+        if n.tactic is None:
+            for b in n.blocks:
+                out.append(_emit(b, depth))
+            continue
+        out.append("\n".join(pad + line if k == 0 else pad + line for k, line in enumerate(n.tactic.split("\n"))))
+        if n.blocks and n.bullets:
+            for b in n.blocks:
+                inner = _emit(b, depth + 2) or (" " * (depth + 2) + "skip")
+                out.append(pad + "· " + inner.lstrip())
+        elif n.blocks:
+            out.append(_emit(n.blocks[0], depth + 2) or (" " * (depth + 2) + "skip"))
+    return "\n".join(x for x in out if x.strip())
+
+
+def _infix_back(text: str, fn: str, sym: str) -> str:
+    """oplus (-1) e → -1 ⊕ e (Lean prints your operation as a function)."""
+    out, i = [], 0
+    pat = re.compile(rf"(?<![\w.']){re.escape(fn)} ")
+    while True:
+        m = pat.search(text, i)
+        if not m:
+            out.append(text[i:])
+            return "".join(out)
+        j = m.end()
+        a, j = _arg(text, j)
+        if a is None or j >= len(text) or text[j] != " ":
+            out.append(text[i:m.end()])
+            i = m.end()
+            continue
+        b, k = _arg(text, j + 1)
+        if b is None:
+            out.append(text[i:m.end()])
+            i = m.end()
+            continue
+        out.append(text[i:m.start()] + f"{a} {sym} {b}")
+        i = k
+
+
+def _arg(text: str, j: int) -> tuple[str | None, int]:
+    if j >= len(text):
+        return None, j
+    if text[j] == "(":
+        depth = 0
+        for k in range(j, len(text)):
+            depth += text[k] == "("
+            depth -= text[k] == ")"
+            if depth == 0:
+                return text[j:k + 1], k + 1
+        return None, j
+    m = re.match(r"[\w'.✝₀-₉]+", text[j:])
+    return (m.group(), j + m.end()) if m else (None, j)

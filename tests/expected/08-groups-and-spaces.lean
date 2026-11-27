@@ -44,9 +44,9 @@ theorem chain : ∀ (G : Type) [Group G], ∀ H K : Subgroup G, H ≤ K → ⊥ 
 -- line 41: claim sub_trans: all G in Group, H K L in Subgroup(G): H <= K => K <= L => H <= L
 theorem sub_trans : ∀ (G : Type) [Group G], ∀ H K L : Subgroup G, H ≤ K → K ≤ L → H ≤ L := by
   intro G _ H K L
-  intro h1 h2
+  intro h₁ h₂
   intro x hx
-  apply h2 (h1 hx)
+  apply h₂ (h₁ hx)
 
 -- line 47: claim ker_add: all V W in VectorSpace(R), T in Lin(V, W), u v in V: u in ker T => v in ker T => u + v in ker T
 theorem ker_add : ∀ (V : Type) [AddCommGroup V] [Module ℝ V] (W : Type) [AddCommGroup W] [Module ℝ W], ∀ T : V →ₗ[ℝ] W, ∀ u v : V, u ∈ LinearMap.ker T → v ∈ LinearMap.ker T → u + v ∈ LinearMap.ker T := by

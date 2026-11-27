@@ -20,6 +20,27 @@ claim even_sq: all n in Z: even n => even (n^2) ∎ verified by Lean
 qed
 ```
 
+### Or write it as on paper
+
+```
+Claim. For every n ∈ ℤ, if n is even then n² is even.        ∎ verified by Lean
+Proof.
+  Let n ∈ ℤ.                                                 ✔
+  Suppose n is even.  (H)                                    ✔
+  There is k ∈ ℤ with n = 2k, by (H).                        ✔
+  Take m = 2k².                                              ✔
+  Then n² = (2k)² = 2(2k²).                                  ✔  ∎
+∎
+```
+
+One sentence per line, each starting with an opener you'd write on paper (Let, Suppose,
+Take, Then, There is, Contradiction, Case, By induction …), labels like `(H)` and reasons
+like `by (H)` or `since |x| ≥ 0`. Type what you'd say (`for all n in Z, if n is even then …`)
+and it appears in symbols. `Space o` writes the outline of a claim (givens and what to
+show); `Space =` lines the reasons up in a column. Lean checks every sentence and the
+whole proof. The full language: [docs/proof-language.md](docs/proof-language.md);
+examples: `examples/09-paper-proofs.qed`.
+
 ## Quick start
 
 ```sh
@@ -35,6 +56,8 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/qed myproofs.qed     # the editor
 .venv/bin/qed check examples/03-numbers.qed --goals
 .venv/bin/qed translate examples/03-numbers.qed   # see the Lean underneath
+.venv/bin/qed check examples/09-paper-proofs.qed --goals   # proofs written as on paper
+.venv/bin/qed outline myproofs.qed --line 5        # the outline of the claim on line 5
 ```
 
 Lean loads once per session (a few seconds; longer on a machine short of memory). After

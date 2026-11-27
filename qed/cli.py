@@ -53,7 +53,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             for raw_line in res.raw.splitlines()[:8]:
                 print(f"      {color('lean: ' + raw_line, 'dim', tty)}")
         if args.goals and res.open_goal()[0] is not None:
-            show_goals(res.open_goal()[0], tty, args.ascii)
+            show_goals(res.open_goal()[0], tty, args.ascii, res.paper)
     counts = report.counts()
     summary = "  ".join(f"{sym} {counts[k]}" for k, sym in
                         (("ok", "✔"), ("done", "∎"), ("false", "✗false"), ("warn", "⚠"), ("error", "✘"))
@@ -64,8 +64,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 1 if counts.get("error") else 0
 
 
-def show_goals(goals: list[str], tty: bool, ascii: bool) -> None:
-    from .engine.insights import classify
+def show_goals(goals: list[str], tty: bool, ascii: bool, paper: bool = False) -> None:
+    from .engine.insights import classify, paper_move
 
     if not goals:
         print(color("        no goals left", "dim", tty))
@@ -74,7 +74,8 @@ def show_goals(goals: list[str], tty: bool, ascii: bool) -> None:
         hyps, target = pretty_goal(g, ascii)
         for h in hyps:
             print(color(f"        {h}", "dim", tty))
-        print(color(f"        ⊢ {target}", "info", tty) + color(f"     ({classify(g).move})", "dim", tty))
+        move = paper_move(g) if paper else classify(g).move
+        print(color(f"        ⊢ {target}", "info", tty) + color(f"     ({move})", "dim", tty))
     if len(goals) > 1:
         print(color(f"        (+{len(goals) - 1} more goal{'s' if len(goals) > 2 else ''})", "dim", tty))
 
@@ -173,9 +174,44 @@ def cmd_config(args: argparse.Namespace) -> int:
     return 1 if cfg.problems else 0
 
 
+def cmd_outline(args: argparse.Namespace) -> int:
+    """Print (or write into the file) the outline of the claim at a line."""
+    from .lang.lexer import QedSyntaxError
+    from .lang.paper import outline_edit
+
+    path = Path(args.file)
+    text = path.read_text()
+    try:
+        new, row = outline_edit(text, args.line - 1)
+    except QedSyntaxError as e:
+        print(f"qed: {e.message}", file=sys.stderr)
+        return 1
+    if args.write:
+        path.write_text(new)
+        print(f"outline written into {path} (first gap at line {row + 1})")
+    else:
+        old, fresh = text.split("\n"), new.split("\n")
+        start = next((i for i, (a, b) in enumerate(zip(old, fresh)) if a != b), len(old))
+        added = len(fresh) - len(old)
+        print("\n".join(fresh[start:start + added + 1]))
+    return 0
+
+
+def cmd_format(args: argparse.Namespace) -> int:
+    from .lang.paper import align
+
+    path = Path(args.file)
+    new = align(path.read_text())
+    if args.write:
+        path.write_text(new)
+    else:
+        print(new)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    commands = {"check", "translate", "eval", "tutor", "config", "suggest"}
+    commands = {"check", "translate", "eval", "tutor", "config", "suggest", "outline", "format"}
     if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
         argv = ["edit", *argv]
     p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
@@ -207,6 +243,15 @@ def main(argv: list[str] | None = None) -> int:
     sg.add_argument("--line", type=int, required=True, help="line number (put `todo` where you're stuck)")
     sg.add_argument("--ascii", action="store_true")
     sg.set_defaults(fn=cmd_suggest)
+    ol = sub.add_parser("outline", help="the outline of the claim at a line: givens, what to show, … gaps")
+    ol.add_argument("file")
+    ol.add_argument("--line", type=int, required=True, help="a line of the claim")
+    ol.add_argument("--write", action="store_true", help="write it into the file")
+    ol.set_defaults(fn=cmd_outline)
+    fm = sub.add_parser("format", help="line up the `by …` reasons of every proof in a column")
+    fm.add_argument("file")
+    fm.add_argument("--write", action="store_true", help="rewrite the file (default: print)")
+    fm.set_defaults(fn=cmd_format)
     cf = sub.add_parser("config", help="create / show ~/.qed/config.toml (aliases, default notation)")
     cf.set_defaults(fn=cmd_config)
     args = p.parse_args(argv)

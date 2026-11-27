@@ -23,7 +23,7 @@ example : Matrix.det (A * A) = Matrix.det A * Matrix.det A := by
   first | (rfl; done) | (decide; done) | (norm_num; done) | (simp; done) | (ring; done) | (group; done) | (module; done) | (linarith; done) | (nlinarith; done) | (positivity; done) | (omega; done) | (tauto; done)
 
 -- line 11: 3 * v + [1, 1]
-#eval 3 • v + ![1, 1]
+#eval (3 : ℚ) • v + ![1, 1]
 
 -- line 13: det I_3
 #eval Matrix.det (1 : Matrix (Fin 3) (Fin 3) ℚ)
@@ -37,11 +37,11 @@ theorem std_independent : LinearIndependent ℚ ![![(1 : ℚ), 0], ![0, 1]] := b
   rw [LinearIndependent.pair_iff]
   intro s t
   intro h
-  have h0 : s = 0 := by simpa using congrFun h 0
-  have h1 : t = 0 := by simpa using congrFun h 1
+  have h₀ : s = 0 := by simpa using congrFun h 0
+  have h₁ : t = 0 := by simpa using congrFun h 1
   constructor
-  apply h0
-  apply h1
+  apply h₀
+  apply h₁
 
 -- line 27: claim in_span: [3, 5] in span {[1, 1], [1, 2]}
 theorem in_span : ![(3 : ℚ), 5] ∈ Submodule.span ℚ ({![1, 1], ![1, 2]} : Set (Fin 2 → ℚ)) := by

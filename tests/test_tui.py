@@ -160,3 +160,31 @@ def test_long_messages_open_where_they_can_scroll(tmp_path):
     ui = make_ui(tmp_path, "")
     ui.say("\n".join(f"line {i}" for i in range(30)))
     assert ui.viewer.open and "line 29" in ui.viewer.buffer.text
+
+
+def test_paper_claim_types_as_spoken_and_outlines(tmp_path):
+    from prompt_toolkit.key_binding.vi_state import InputMode
+
+    from qed.tui.commands import outline_here
+
+    ui = make_ui(tmp_path, "")
+    ui.app.vi_state.input_mode = InputMode.INSERT
+    for ch in "Claim. for all n in Z, if n is even then n^2 is even":
+        ui.buffer.insert_text(ch)
+    assert ui.buffer.text == "Claim. ∀ n ∈ ℤ, if n is even then n² is even"
+    ui.app.vi_state.input_mode = InputMode.NAVIGATION
+    outline_here(ui)
+    assert ui.buffer.text.splitlines()[1:5] == ["Proof.", "  Let n ∈ ℤ.", "  Suppose n is even.  (H)",
+                                                 "  There is k ∈ ℤ with n = 2k, by (H)."]
+    assert ui.buffer.text.rstrip().endswith("∎")
+
+
+def test_paper_sentences_keep_their_words(tmp_path):
+    from prompt_toolkit.key_binding.vi_state import InputMode
+
+    ui = make_ui(tmp_path, "Claim. P.\nProof.\n")
+    ui.buffer.cursor_position = len(ui.buffer.text)
+    ui.app.vi_state.input_mode = InputMode.INSERT
+    for ch in "  Then, in particular, x in A and there is k with v1 = 2k":
+        ui.buffer.insert_text(ch)
+    assert ui.buffer.document.current_line == "  Then, in particular, x ∈ A and there is k with v₁ = 2k"

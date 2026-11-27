@@ -11,7 +11,7 @@ from prompt_toolkit.layout.utils import explode_text_fragments
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.styles import Style
 
-from ..engine.insights import classify
+from ..engine.insights import classify, paper_move
 from ..lang.pretty import pretty_goal
 
 if TYPE_CHECKING:
@@ -104,9 +104,9 @@ def goal_fragments(app: "QedApp") -> StyleAndTextTuples:
     hyps, target = pretty_goal(goal, app.ascii)
     for h in hyps:
         out.append(("class:hyp", f" {h}\n"))
-    shape = classify(goal)
+    move = paper_move(goal) if res.paper else classify(goal).move
     out.append(("class:goal.target", f" ⊢ {target}"))
-    out.append(("class:goal.move", f"      {shape.move}"))
+    out.append(("class:goal.move", f"      {move}"))
     if len(goals) > 1:
         out.append(("class:dim", f"\n (+{len(goals) - 1} more goal{'s' if len(goals) > 2 else ''})"))
     return out
