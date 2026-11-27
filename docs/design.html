@@ -1,0 +1,558 @@
+<title>qed</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a proof notebook. One reading column of prose; terminal "boards" and qed↔Lean pairs run wider. */
+:root {
+  --paper: #f2f4f1;        /* chalk-dusted paper, slightly green */
+  --paper-2: #e7ebe6;
+  --ink: #1b2a25;          /* blackboard slate */
+  --muted: #56645e;
+  --rule: #cfd7d1;
+  --accent: #8a5d00;       /* chalk yellow, darkened for paper */
+  --accent-soft: #f3e3b3;
+  --ok: #2e7a4c; --err: #b23b3b; --warn: #946200; --false: #7a4a9e;
+  --board: #16221e;        /* terminal plates stay a blackboard in both themes */
+  --board-2: #1e2d28;
+  --chalk: #e3e9e2; --chalk-dim: #7f8f88; --chalk-yellow: #e8c547;
+  --chalk-green: #8fd19e; --chalk-red: #f08a8a; --chalk-violet: #c9a2ea; --chalk-cyan: #8fcfd6;
+  --display: "STIX Two Text", "STIX Two Math", Georgia, "Times New Roman", serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --col: 68ch;
+  --wide: 1120px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #111917; --paper-2: #18221f; --ink: #e2e8e3; --muted: #9aa8a1; --rule: #2b3833;
+    --accent: #e8c547; --accent-soft: #3a3418;
+    --ok: #7fcf96; --err: #f08a8a; --warn: #e8c547; --false: #c9a2ea;
+    --board: #0b1210; --board-2: #131d1a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111917; --paper-2: #18221f; --ink: #e2e8e3; --muted: #9aa8a1; --rule: #2b3833;
+  --accent: #e8c547; --accent-soft: #3a3418;
+  --ok: #7fcf96; --err: #f08a8a; --warn: #e8c547; --false: #c9a2ea;
+  --board: #0b1210; --board-2: #131d1a;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 17px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: var(--wide); margin: 0 auto; padding-block: 28px 80px; display: grid; gap: 64px; }
+.prose { max-width: var(--col); }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; line-height: 1.15; }
+h2 { font-size: 2rem; }
+h3 { font-size: 1.25rem; }
+p { margin: 0; }
+.stack { display: grid; gap: 16px; }
+.stack-lg { display: grid; gap: 28px; }
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, kbd, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--paper-2); padding: 0.08em 0.35em; border-radius: 4px; }
+kbd { border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5px; padding: 0.05em 0.45em; background: var(--paper); white-space: nowrap; }
+.label { font: 600 0.74rem/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+/* masthead */
+.mast { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+.mark { font: italic 500 1.5rem/1 var(--display); }
+.mark span { color: var(--accent); font-style: normal; }
+.mast nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.95rem; }
+.mast nav a { text-decoration: none; color: var(--muted); }
+.mast nav a:hover { color: var(--ink); }
+
+/* hero */
+.hero { display: grid; gap: 28px; }
+.hero h1 { font: italic 500 clamp(4.2rem, 13vw, 8.5rem)/0.9 var(--display); letter-spacing: -0.02em; }
+.hero h1 .tomb { font-style: normal; color: var(--accent); font-size: 0.55em; vertical-align: 0.35em; margin-left: 0.12em; }
+.thesis { font: 500 clamp(1.35rem, 2.6vw, 1.85rem)/1.3 var(--display); max-width: 30ch; text-wrap: balance; }
+.hero .lede { color: var(--muted); max-width: 62ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 0.95rem; color: var(--muted); }
+.facts b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* terminal boards */
+.board { background: var(--board); color: var(--chalk); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 14px 30px -18px rgba(0,0,0,.45); }
+.board-bar { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; background: var(--board-2); font: 0.78rem/1.2 var(--mono); color: var(--chalk-dim); }
+.board pre { margin: 0; padding: 14px 16px 16px; overflow-x: auto; font: 0.8rem/1.55 var(--mono); tab-size: 2; }
+.board .t-ok { color: var(--chalk-green); }
+.board .t-done { color: var(--chalk-green); font-weight: 600; }
+.board .t-err { color: var(--chalk-red); }
+.board .t-warn { color: var(--chalk-yellow); }
+.board .t-false { color: var(--chalk-violet); }
+.board .t-dim { color: var(--chalk-dim); }
+.board .t-move { color: var(--chalk-yellow); }
+.board .t-kw { color: var(--chalk-violet); font-weight: 600; }
+.board .t-verb { color: var(--chalk-yellow); }
+.board .t-logic { color: var(--chalk-cyan); }
+.board .t-pane { background: var(--chalk); color: var(--board); font-weight: 600; }
+.board .t-status { background: #2b3a35; color: var(--chalk); }
+.board .t-mode { background: var(--chalk-green); color: var(--board); font-weight: 600; }
+.caption { font-size: 0.92rem; color: var(--muted); max-width: var(--col); }
+
+/* steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; counter-reset: s; max-width: 780px; }
+.steps li { display: grid; grid-template-columns: 2.2rem 1fr; gap: 4px 14px; counter-increment: s; }
+.steps li::before { content: counter(s); font: 600 1.35rem/1.4 var(--display); color: var(--accent); grid-row: span 2; }
+.steps li > div { display: grid; gap: 8px; min-width: 0; }
+.cmd { background: var(--board); color: var(--chalk); border-radius: 8px; padding: 10px 14px; font: 0.8rem/1.6 var(--mono); overflow-x: auto; white-space: pre; margin: 0; }
+.cmd .t-dim { color: var(--chalk-dim); }
+
+/* architecture */
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; align-items: stretch; }
+.node { border: 1px solid var(--rule); background: var(--paper); padding: 14px 16px; display: grid; gap: 6px; align-content: start; position: relative; }
+.node + .node { border-left: none; }
+.node:first-child { border-radius: 10px 0 0 10px; }
+.node:last-child { border-radius: 0 10px 10px 0; background: var(--accent-soft); }
+.node h3 { font-size: 1.05rem; }
+.node p { font-size: 0.9rem; color: var(--muted); }
+.node .mono { font-size: 0.78rem; color: var(--ink); }
+.node + .node::before { content: "→"; position: absolute; left: -0.62em; top: 14px; background: var(--paper); color: var(--accent); font: 600 1.05rem/1 var(--body); padding: 2px 0; }
+.back { margin-top: 10px; font-size: 0.9rem; color: var(--muted); }
+.back b { color: var(--ink); }
+@media (max-width: 760px) {
+  .flow { grid-template-columns: 1fr; }
+  .node + .node { border-left: 1px solid var(--rule); border-top: none; }
+  .node:first-child { border-radius: 10px 10px 0 0; }
+  .node:last-child { border-radius: 0 0 10px 10px; }
+  .node + .node::before { content: "↓"; left: 16px; top: -0.7em; padding: 0 4px; }
+}
+
+.principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 28px; }
+.principles div { display: grid; gap: 4px; align-content: start; }
+.principles h3 { font-size: 1.08rem; }
+.principles p { font-size: 0.95rem; color: var(--muted); }
+
+/* tables */
+.table-wrap { overflow-x: auto; border-top: 2px solid var(--ink); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); }
+th { font: 600 0.74rem/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding-top: 10px; }
+td code { white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; text-align: right; padding-right: 18px; }
+.lvl { font: 600 0.95rem/1.3 var(--display); white-space: nowrap; }
+.move { color: var(--accent); font-weight: 600; white-space: nowrap; }
+
+/* qed ↔ Lean pairs */
+.pairs { display: grid; gap: 22px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); border-radius: 10px; overflow: hidden; background: var(--board); color: var(--chalk); }
+.pair header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 9px 14px; background: var(--board-2); font-size: 0.86rem; }
+.pair header b { font-family: var(--display); font-weight: 600; font-size: 1rem; color: var(--chalk); }
+.pair header span { color: var(--chalk-dim); }
+.side { min-width: 0; overflow-x: auto; }
+.side + .side { border-left: 1px solid #2b3a35; }
+.side .label { display: block; padding: 10px 14px 0; color: var(--chalk-dim); }
+.side pre { margin: 0; padding: 6px 0 14px; font: 0.8rem/1.6 var(--mono); }
+.side pre > span { display: block; padding: 0 14px; white-space: pre; border-left: 3px solid transparent; transition: background .12s; }
+.side pre > span.hot { background: #2a3b35; border-left-color: var(--chalk-yellow); }
+@media (max-width: 760px) {
+  .pair { grid-template-columns: 1fr; }
+  .side + .side { border-left: none; border-top: 1px solid #2b3a35; }
+}
+@media (prefers-reduced-motion: reduce) { .side pre > span { transition: none; } }
+
+/* screens grid */
+.screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 24px; }
+.screens figure { margin: 0; display: grid; gap: 10px; align-content: start; }
+
+/* keys */
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 0 32px; }
+.keys dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; }
+.keys dt, .keys dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.keys dt { padding-right: 16px; }
+.keys dd { color: var(--muted); font-size: 0.95rem; }
+
+/* evidence, limits, roadmap */
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 32px 48px; }
+.list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.list li { padding-left: 1.3em; position: relative; }
+.list li::before { content: "∎"; position: absolute; left: 0; color: var(--ok); font-size: 0.85em; top: 0.12em; }
+.list.limits li::before { content: "△"; color: var(--warn); }
+.list.road li::before { content: "→"; color: var(--accent); }
+.list li b { font-weight: 600; }
+.list li span { color: var(--muted); }
+footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+</style>
+
+<div class="page">
+
+<header class="mast">
+  <div class="mark">qed<span>∎</span></div>
+  <nav aria-label="Sections">
+    <a href="#start">Quick start</a>
+    <a href="#vision">How it works</a>
+    <a href="#minimum">Minimum syntax</a>
+    <a href="#syntax">Syntax</a>
+    <a href="#lean">The Lean underneath</a>
+    <a href="#editor">Editor</a>
+    <a href="#next">Roadmap</a>
+  </nav>
+</header>
+
+<section class="hero" aria-labelledby="t">
+  <h1 id="t">qed<span class="tomb">∎</span></h1>
+  <p class="thesis">Write proofs with the muscle memory of a calculator. Lean 4 checks every line.</p>
+  <p class="lede">qed is a small language and a vim-keyed editor on top of Lean 4 and Mathlib. You type statements and short proof moves like <code>take</code>, <code>pick</code> and <code>ring</code>. Each line becomes exactly one Lean step, and the verdict appears beside it while you type. You never write Lean, but you can always see it.</p>
+  <div class="facts">
+    <span><b>~30</b> words for a first proofs course</span>
+    <span><b>1</b> Lean step per line</span>
+    <span><b>63</b> tests, real Lean included</span>
+    <span>Mathlib <b>v4.35.0</b></span>
+  </div>
+  <figure class="board" style="margin:0">
+    <div class="board-bar"><span>qed examples/03-numbers.qed</span><span>captured from the running editor</span></div>
+<pre><span class="t-dim"> 3</span> <span class="t-kw">claim</span> even_sq: <span class="t-logic">all</span> n <span class="t-logic">in</span> Z: even n <span class="t-logic">=&gt;</span> even (n^2)             <span class="t-done">∎ verified by Lean</span>
+<span class="t-dim"> 4</span>   <span class="t-verb">take</span> n                                                    <span class="t-ok">✔</span>
+<span class="t-dim"> 5</span>   <span class="t-verb">assume</span> h                                                  <span class="t-ok">✔</span>
+<span class="t-dim"> 6</span>   <span class="t-verb">get</span> k, hk <span class="t-verb">from</span> h             <span class="t-dim"># h says n = k + k for some k</span>  <span class="t-ok">✔</span>
+<span class="t-dim"> 7</span>   <span class="t-verb">pick</span> 2*k^2                                                <span class="t-ok">✔</span>
+<span class="t-dim"> 8</span>   <span class="t-verb">rw</span> hk                                                     <span class="t-ok">✔</span>
+<span class="t-dim"> 9</span>   ring                                                      <span class="t-ok">✔  ∎</span>
+<span class="t-dim">10</span> <span class="t-kw">qed</span>                                                         <span class="t-done">∎ verified by Lean</span>
+<span class="t-pane"> goal  line 6                                                                                </span>
+ n k : ℤ
+ hk : n = k + k
+ ⊢ even (n²)      <span class="t-move">∃ in disguise → unfold, pick</span>
+<span class="t-pane"> lean  (Space t to hide)                                                                     </span>
+ theorem even_sq : ∀ n : ℤ, Even n → Even (n ^ 2) := by
+   intro n
+   intro h
+<span class="t-warn">   obtain ⟨k, hk⟩ := h</span>
+   use (discharger := skip) 2 * k ^ 2
+   rw [hk]
+   ring
+<span class="t-mode"> NORMAL </span><span class="t-status"> 03-numbers.qed  6:1                                       ∎8  ✔21  Lean ready </span></pre>
+  </figure>
+  <p class="caption">The cursor is on line 6. The goal pane shows what is left to prove at that line and whose move it is. The Lean pane shows the Lean 4 behind the proof, with the current line highlighted.</p>
+</section>
+
+<section id="start" class="stack-lg" aria-labelledby="h-start">
+  <div class="stack prose">
+    <p class="label">Quick start</p>
+    <h2 id="h-start">From nothing to a checked proof</h2>
+  </div>
+  <ol class="steps">
+    <li><strong>Install Lean once.</strong><div><p>elan manages Lean versions. Mathlib arrives prebuilt, about 6 GB.</p>
+<pre class="cmd">curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+cd ~/Projects/qed/lean &amp;&amp; lake exe cache get &amp;&amp; lake build</pre></div></li>
+    <li><strong>Install qed.</strong><div>
+<pre class="cmd">cd ~/Projects/qed &amp;&amp; python3 -m venv .venv &amp;&amp; .venv/bin/pip install -e '.[dev]'</pre></div></li>
+    <li><strong>Take the tour.</strong><div><p>Nine short lessons in the style of vimtutor. Each exercise starts as a <code>todo</code> for you to replace.</p>
+<pre class="cmd">qed tutor</pre></div></li>
+    <li><strong>Type your first lines.</strong><div><p>Open a file and start typing. Results appear on the right as you go.</p>
+<pre class="cmd">qed myproofs.qed
+
+2^10 &gt; 1000                       <span class="t-dim">→</span> true  ✔
+claim double: all x in R: 2*x == x + x
+  take x
+  ring                            <span class="t-dim">→</span> ✔  ∎</pre></div></li>
+    <li><strong>Check from the shell when you want a record.</strong><div>
+<pre class="cmd">qed check myproofs.qed --goals        <span class="t-dim"># every step with its goal</span>
+qed translate myproofs.qed            <span class="t-dim"># the Lean 4 it becomes</span>
+qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean accepted</span></pre></div></li>
+  </ol>
+</section>
+
+<section id="vision" class="stack-lg" aria-labelledby="h-vision">
+  <div class="stack prose">
+    <p class="label">How it's envisioned</p>
+    <h2 id="h-vision">A friendly language on a strict engine</h2>
+    <p>Python sits on top of C: you get C's machinery without writing C. qed does the same for Lean. The surface is small and forgiving. The engine underneath is the Lean kernel, which accepts nothing it can't check.</p>
+  </div>
+  <div>
+    <div class="flow">
+      <div class="node"><span class="label">You type</span><h3>.qed lines</h3><p>Arithmetic, statements, proof moves.</p><span class="mono">pick 2*k^2</span></div>
+      <div class="node"><span class="label">qed/lang</span><h3>Translator</h3><p>Line parser and expression parser. One line becomes one Lean step.</p><span class="mono">use (discharger := skip) 2 * k ^ 2</span></div>
+      <div class="node"><span class="label">qed/engine</span><h3>Lean, kept loaded</h3><p>The Lean REPL with Mathlib. Every answer is cached by line, so edits only re-check what changed.</p><span class="mono">proofState 4 → 5</span></div>
+      <div class="node"><span class="label">Kernel</span><h3>∎ verified</h3><p>A finished proof is re-checked as one whole theorem before ∎ appears.</p><span class="mono">theorem even_sq … ✓</span></div>
+    </div>
+    <p class="back"><b>Coming back:</b> the new goal, in qed spelling, with whose move it is. Lean's errors come back as one plain sentence.</p>
+  </div>
+  <div class="principles">
+    <div><h3>One line, one Lean step</h3><p>No hidden search. The only automation is named: <code>ring</code>, <code>linarith</code>, <code>auto</code>. <code>auto</code> tells you which finisher worked.</p></div>
+    <div><h3>Whose move is it?</h3><p>“For all” means the opponent picks, so you <code>take</code>. “There exists” means you pick, so you <code>pick</code>. Every goal is labelled with whose move it is.</p></div>
+    <div><h3>Nothing done behind your back</h3><p>After <code>pick 7</code>, you still prove <code>7 * 7 = 49</code> yourself. Lean is told not to finish it for you.</p></div>
+    <div><h3>Every ✔ is checked</h3><p>Computed values are proved equal to their result, not just evaluated. A statement shown as false comes with a proof of its negation or a counterexample.</p></div>
+    <div><h3>Fast like a calculator</h3><p>Lean loads only the slice of Mathlib that qed uses. On this Mac that cut start-up from 94 s to 12–19 s. After that, each line answers in milliseconds.</p></div>
+  </div>
+</section>
+
+<section id="minimum" class="stack-lg" aria-labelledby="h-min">
+  <div class="stack prose">
+    <p class="label">Minimum syntax</p>
+    <h2 id="h-min">What each level of math actually needs</h2>
+    <p>Each level adds only the words its mathematics uses. About 20 proof moves cover a first proofs course, in line with the small tactic vocabularies of beginner Lean courses such as the Natural Number Game and <i>The Mechanics of Proof</i>. The rest are the nouns of each subject.</p>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Level</th><th>You can</th><th>Words added</th><th class="num">New</th></tr></thead>
+    <tbody>
+      <tr><td class="lvl">0 · Calculator</td><td>compute exactly, define values and functions</td><td><code>+ - * / ^ !</code> <code>mod</code> <code>gcd()</code> <code>choose()</code> <code>let</code> <code>f(x) :=</code></td><td class="num">11</td></tr>
+      <tr><td class="lvl">1 · Identities</td><td>state and prove equations</td><td><code>claim</code> <code>qed</code> <code>==</code> <code>calc</code> <code>ring</code> <code>rw</code> <code>norm</code></td><td class="num">7</td></tr>
+      <tr><td class="lvl">2 · Logic</td><td>quantifiers and connectives, both ways round</td><td><code>all</code> <code>some</code> <code>in</code> <code>=&gt;</code> <code>&lt;=&gt;</code> <code>and</code> <code>or</code> <code>not</code> · <code>take</code> <code>assume</code> <code>pick</code> <code>get…from</code> <code>split</code> <code>cases</code> <code>left</code> <code>right</code> <code>contra</code> <code>have</code> <code>use</code></td><td class="num">19</td></tr>
+      <tr><td class="lvl">3 · Numbers</td><td>inequalities, parity, divisibility, primes</td><td><code>&lt; &lt;= &gt; &gt;= !=</code> <code>dvd</code> <code>even</code> <code>odd</code> <code>prime</code> <code>linarith</code> <code>nlinarith</code> <code>positivity</code> <code>omega</code> <code>unfold</code></td><td class="num">14</td></tr>
+      <tr><td class="lvl">4 · Sets &amp; functions</td><td>subsets, set equality, injectivity</td><td><code>sub</code> <code>cap</code> <code>cup</code> <code>{x in S | P}</code> <code>Set(T)</code> <code>injective</code> <code>surjective</code> <code>ext</code></td><td class="num">8</td></tr>
+      <tr><td class="lvl">5 · Induction</td><td>sums and proofs by induction</td><td><code>sum i in 0..n:</code> <code>induct n as k ih</code></td><td class="num">2</td></tr>
+      <tr><td class="lvl">6 · Linear algebra</td><td>vectors, matrices, determinants, span</td><td><code>[1,2]</code> <code>[[1,2],[3,4]]</code> <code>R^n</code> <code>Mat(m,n,R)</code> <code>det</code> <code>A^T</code> <code>span</code> <code>independent</code></td><td class="num">8</td></tr>
+      <tr><td class="lvl">Always there</td><td>finish, skip, restate, escape to Lean</td><td><code>auto</code> <code>simp</code> <code>decide</code> <code>todo</code> <code>show</code> <code>`raw Lean`</code></td><td class="num">6</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="syntax" class="stack-lg" aria-labelledby="h-syn">
+  <div class="stack prose">
+    <p class="label">Baseline syntax</p>
+    <h2 id="h-syn">Reads the way you'd say it</h2>
+    <p>Type in ASCII. Unicode (<code>∀ ∃ → ≤ ℝ</code>) works too, and goals are shown with proper symbols unless you <code>:set ascii</code>. A line of literals is exact: integers by default, fractions as soon as you divide, naturals for primes and factorials.</p>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>You type</th><th>Means</th><th>Lean</th></tr></thead>
+    <tbody>
+      <tr><td><code>7/2 + 1/3</code></td><td>exact arithmetic</td><td><code>#eval (7 : ℚ) / 2 + 1 / 3</code>, then proved equal to <code>23 / 6</code></td></tr>
+      <tr><td><code>let A := [[2,1],[1,3]]</code></td><td>a definition</td><td><code>def A : Matrix (Fin 2) (Fin 2) ℚ := !![(2 : ℚ), 1; 1, 3]</code></td></tr>
+      <tr><td><code>all x y in R: P</code></td><td>for every real x and y</td><td><code>∀ x y : ℝ, P</code></td></tr>
+      <tr><td><code>some n in N: P</code></td><td>there is a natural n</td><td><code>∃ n : ℕ, P</code></td></tr>
+      <tr><td><code>P =&gt; Q</code> · <code>P &lt;=&gt; Q</code></td><td>if / if and only if</td><td><code>P → Q</code> · <code>P ↔ Q</code></td></tr>
+      <tr><td><code>a dvd b</code> · <code>even n</code> · <code>prime p</code></td><td>divides, even, prime</td><td><code>a ∣ b</code> · <code>Even n</code> · <code>Nat.Prime p</code></td></tr>
+      <tr><td><code>A cap B sub A</code></td><td>A ∩ B ⊆ A</td><td><code>A ∩ B ⊆ A</code></td></tr>
+      <tr><td><code>A * v</code> · <code>3 * v</code></td><td>matrix times vector, scalar times vector</td><td><code>Matrix.mulVec A v</code> · <code>3 • v</code></td></tr>
+      <tr><td><code>sum i in 0..n: i</code></td><td>0 + 1 + … + n</td><td><code>∑ i ∈ Finset.range (n + 1), i</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>When the goal is…</th><th>Whose move</th><th>You write</th><th>Lean</th></tr></thead>
+    <tbody>
+      <tr><td><code>all x …</code></td><td class="move">opponent picks</td><td><code>take x</code></td><td><code>intro x</code></td></tr>
+      <tr><td><code>some x …</code></td><td class="move">you pick</td><td><code>pick 7</code></td><td><code>use (discharger := skip) 7</code></td></tr>
+      <tr><td><code>P =&gt; Q</code></td><td class="move">suppose P</td><td><code>assume h</code></td><td><code>intro h</code></td></tr>
+      <tr><td><code>P and Q</code>, <code>P &lt;=&gt; Q</code></td><td class="move">two parts</td><td><code>split</code></td><td><code>constructor</code></td></tr>
+      <tr><td><code>P or Q</code></td><td class="move">choose a side</td><td><code>left</code> / <code>right</code></td><td><code>left</code> / <code>right</code></td></tr>
+      <tr><td>a given <code>h</code> that says “some k…”</td><td class="move">unpack it</td><td><code>get k, hk from h</code></td><td><code>obtain ⟨k, hk⟩ := h</code></td></tr>
+      <tr><td>an equation</td><td class="move">algebra or rewrite</td><td><code>ring</code> · <code>rw h</code> · <code>calc</code></td><td><code>ring</code> · <code>rw [h]</code> · <code>calc</code></td></tr>
+      <tr><td>an inequality</td><td class="move">arithmetic</td><td><code>linarith</code> · <code>nlinarith with sq_nonneg(a-b)</code></td><td><code>nlinarith [sq_nonneg (a - b)]</code></td></tr>
+      <tr><td>a stepping stone</td><td class="move">prove it first</td><td><code>have h: x &gt; 0 by linarith</code></td><td><code>have h : x &gt; 0 := by linarith</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="lean" class="stack-lg" aria-labelledby="h-lean">
+  <div class="stack prose">
+    <p class="label">The Lean engine translation</p>
+    <h2 id="h-lean">Each line, and the Lean it becomes</h2>
+    <p>These are the translator's real outputs (<code>qed translate</code>), and every one of them compiles on its own with plain <code>lake env lean</code>. Hover a line to see its partner.</p>
+  </div>
+  <div class="pairs">
+    <article class="pair">
+      <header><b>Parity: a hidden “there exists”</b><span>examples/03-numbers.qed</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="1">claim even_sq: all n in Z: even n =&gt; even (n^2)</span><span data-k="2">  take n</span><span data-k="3">  assume h</span><span data-k="4">  get k, hk from h</span><span data-k="5">  pick 2*k^2</span><span data-k="6">  rw hk</span><span data-k="7">  ring</span><span data-k="8">qed</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="1">theorem even_sq : ∀ n : ℤ, Even n → Even (n ^ 2) := by</span><span data-k="2">  intro n</span><span data-k="3">  intro h</span><span data-k="4">  obtain ⟨k, hk⟩ := h</span><span data-k="5">  use (discharger := skip) 2 * k ^ 2</span><span data-k="6">  rw [hk]</span><span data-k="7">  ring</span><span data-k="8"> </span></pre></div>
+    </article>
+    <article class="pair">
+      <header><b>A calc chain</b><span>examples/05-induction.qed</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="1">claim diff_squares: all a b in R: (a - b) * (a + b) == a^2 - b^2</span><span data-k="2">  take a b</span><span data-k="3">  calc (a - b) * (a + b)</span><span data-k="3">     == a*a + a*b - b*a - b*b   by ring</span><span data-k="5">     == a^2 - b^2               by ring</span><span data-k="6">qed</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="1">theorem diff_squares : ∀ a b : ℝ, (a - b) * (a + b) = a ^ 2 - b ^ 2 := by</span><span data-k="2">  intro a b</span><span data-k="3">  calc (a - b) * (a + b) = a * a + a * b - b * a - b * b := by ring</span><span data-k="5">      _ = a ^ 2 - b ^ 2 := by ring</span><span data-k="6"> </span></pre></div>
+    </article>
+    <article class="pair">
+      <header><b>Induction</b><span>examples/05-induction.qed</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="1">claim gauss: all n in N: (sum i in 0..n: i) * 2 == n * (n + 1)</span><span data-k="2">  take n</span><span data-k="3">  induct n as k ih</span><span data-k="4">  simp                         # base case: n = 0</span><span data-k="5">  rw Finset.sum_range_succ, add_mul, ih</span><span data-k="6">  ring                         # step: k to k + 1</span><span data-k="7">qed</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="1">theorem gauss : ∀ n : ℕ, (∑ i ∈ Finset.range (n + 1), i) * 2 = n * (n + 1) := by</span><span data-k="2">  intro n</span><span data-k="3">  induction' n with k ih</span><span data-k="4">  simp</span><span data-k="5">  rw [Finset.sum_range_succ, add_mul, ih]</span><span data-k="6">  ring</span><span data-k="7"> </span></pre></div>
+    </article>
+    <article class="pair">
+      <header><b>Linear algebra: span membership</b><span>examples/06-linear-algebra.qed</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="1">claim in_span: [3, 5] in span {[1, 1], [1, 2]}</span><span data-k="2">  rw Submodule.mem_span_pair</span><span data-k="3">  pick 1, 2</span><span data-k="4">  ext i</span><span data-k="5">  `fin_cases i &lt;;&gt; simp &lt;;&gt; norm_num`</span><span data-k="6">qed</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="1">theorem in_span : ![(3 : ℚ), 5] ∈ Submodule.span ℚ ({![1, 1], ![1, 2]} : Set (Fin 2 → ℚ)) := by</span><span data-k="2">  rw [Submodule.mem_span_pair]</span><span data-k="3">  use (discharger := skip) 1, 2</span><span data-k="4">  ext i</span><span data-k="5">  fin_cases i &lt;;&gt; simp &lt;;&gt; norm_num</span><span data-k="6"> </span></pre></div>
+    </article>
+    <article class="pair">
+      <header><b>Calculator lines</b><span>examples/01-calculator.qed, examples/02-logic.qed</span></header>
+      <div class="side"><span class="label">qed</span><pre><span data-k="1">det [[1,2],[3,4]]</span><span data-k="2"> </span><span data-k="3">2^10 &gt; 1000</span><span data-k="4">all n in N: n^2 &gt;= n + 1</span></pre></div>
+      <div class="side"><span class="label">Lean 4</span><pre><span data-k="1">#eval Matrix.det !![(1 : ℚ), 2; 3, 4]          -- -2</span><span data-k="2">example : Matrix.det !![(1 : ℚ), 2; 3, 4] = -2 := by …</span><span data-k="3">example : (2 : ℤ) ^ 10 &gt; 1000 := by decide</span><span data-k="4">example : ∀ n : ℕ, n ^ 2 ≥ n + 1 := by plausible   -- n = 0 fails</span></pre></div>
+    </article>
+  </div>
+</section>
+
+<section id="terminal" class="stack-lg" aria-labelledby="h-term">
+  <div class="stack prose">
+    <p class="label">Terminal output</p>
+    <h2 id="h-term">What you see, captured from real runs</h2>
+    <p>Nothing here is mocked up. The shell output comes from <code>qed check</code>, and the editor screens were captured by driving qed in a pseudo-terminal.</p>
+  </div>
+  <figure class="board" style="margin:0">
+    <div class="board-bar"><span>$ qed check examples/01-calculator.qed</span><span>Lean ready in 18.7s · check 0.4s</span></div>
+<pre><span class="t-dim">   2 │</span> 2 + 3*4                                   <span class="t-ok">= 14  ✔</span>
+<span class="t-dim">   3 │</span> 7/2 + 1/3                                 <span class="t-ok">= 23 / 6  ✔</span>
+<span class="t-dim">   4 │</span> 2^10 &gt; 1000                               <span class="t-ok">true  ✔</span>
+<span class="t-dim">   6 │</span> gcd(84, 36)                               <span class="t-ok">= 12  ✔</span>
+<span class="t-dim">   7 │</span> 10!                                       <span class="t-ok">= 3628800  ✔</span>
+<span class="t-dim">   8 │</span> prime 97                                  <span class="t-ok">true  ✔</span>
+<span class="t-dim">   9 │</span> prime 91                                  <span class="t-false">false  ✔</span>
+<span class="t-dim">  11 │</span> let price := 120                          <span class="t-ok">✔ price : ℤ</span>
+<span class="t-dim">  13 │</span> f(x) := x^2 - 2*x + 1                     <span class="t-ok">✔ f (x : ℚ) : ℚ</span>
+<span class="t-dim">  14 │</span> f(5)                                      <span class="t-ok">= 16  ✔</span>
+<span class="t-dim">  15 │</span> f(1) == 0                                 <span class="t-ok">true  ✔</span>
+<span class="t-dim">────────────────────────────────────────</span>
+✔ 13  ✗false 1   <span class="t-dim">(0.4s)</span></pre>
+  </figure>
+  <figure class="board" style="margin:0">
+    <div class="board-bar"><span>$ qed check examples/02-logic.qed --goals</span><span>excerpt</span></div>
+<pre><span class="t-dim">  16 │</span> claim no_largest: all n in Z: some m in Z: m &gt; n          <span class="t-done">∎ verified by Lean</span>
+<span class="t-dim">        ⊢ ∀ n ∈ ℤ, ∃ m, m &gt; n</span>     <span class="t-move">(opponent picks → take)</span>
+<span class="t-dim">  17 │</span>   take n                                                  <span class="t-ok">✔</span>
+<span class="t-dim">        n : ℤ</span>
+<span class="t-dim">        ⊢ ∃ m, m &gt; n</span>     <span class="t-move">(you pick → pick)</span>
+<span class="t-dim">  18 │</span>   pick n + 1                                              <span class="t-ok">✔</span>
+<span class="t-dim">        n : ℤ</span>
+<span class="t-dim">        ⊢ n + 1 &gt; n</span>     <span class="t-move">(an inequality → linarith / nlinarith / positivity)</span>
+<span class="t-dim">  19 │</span>   linarith                                                <span class="t-ok">✔  ∎</span></pre>
+  </figure>
+  <div class="screens">
+    <figure>
+      <div class="board">
+        <div class="board-bar"><span>picking for a “for all”</span><span>editor</span></div>
+<pre><span class="t-dim"> 1</span> <span class="t-kw">claim</span> squares: <span class="t-logic">all</span> x <span class="t-logic">in</span> R: x^2 &gt;= 0
+<span class="t-dim"> 2</span>   <span class="t-verb">pick</span> 3                <span class="t-err">✘ This goal says 'for all' — the value is …</span>
+<span class="t-dim"> 3</span> <span class="t-kw">qed</span>
+<span class="t-pane"> goal  line 2                                          </span>
+ ⊢ ∀ x ∈ ℝ, x² ≥ 0      <span class="t-move">opponent picks → take</span>
+<span class="t-pane"> insight                                               </span>
+ This goal says 'for all' — the value is GIVEN to you,
+ not chosen. Use `take x` first.
+<span class="t-mode"> NORMAL </span><span class="t-status"> squares.qed  2:1          ✘1  Lean ready </span></pre>
+      </div>
+      <figcaption class="caption">The most common beginner slip, choosing a value that is supposed to be given, is caught and explained in terms of the goal.</figcaption>
+    </figure>
+    <figure>
+      <div class="board">
+        <div class="board-bar"><span>hint ladder, third rung</span><span>editor</span></div>
+<pre><span class="t-dim"> 1</span> <span class="t-kw">claim</span> am_gm: <span class="t-logic">all</span> a b <span class="t-logic">in</span> R: a * b &lt;= (a^2 + b^2) / 2
+<span class="t-dim"> 2</span>   <span class="t-verb">take</span> a b              <span class="t-ok">✔</span>
+<span class="t-dim"> 3</span>   <span class="t-verb">todo</span>                  <span class="t-warn">⚠ todo — skipped, not proved</span>
+<span class="t-pane"> goal  line 3                                          </span>
+<span class="t-warn"> skipped by todo — still to prove:</span>
+ a b : ℝ
+ ⊢ a * b ≤ (a² + b²) / 2   <span class="t-move">an inequality → linarith …</span>
+<span class="t-pane"> insight                                               </span>
+ 🪜 no one-step finish. field_simp makes progress,
+    leaving:  a * b * 2 ≤ a² + b²   (Space i inserts it)</pre>
+      </div>
+      <figcaption class="caption">Press <kbd>?</kbd> for a question, again for moves that fit, and a third time for what Lean confirms. Lean admits when no single step finishes the goal.</figcaption>
+    </figure>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Mistake (examples/broken)</th><th>What qed says</th></tr></thead>
+    <tbody>
+      <tr><td><code>pick 3</code> on <code>all x in R: x^2 &gt;= 0</code></td><td>This goal says 'for all' — the value is GIVEN to you, not chosen. Use <code>take x</code> first.</td></tr>
+      <tr><td><code>ring</code> on <code>(a + b)^2 == a^2 + b^2</code></td><td>The two sides aren't equal as polynomials. Check the algebra, or rewrite with a given first (<code>rw h</code>).</td></tr>
+      <tr><td><code>claim too_strong: all n in N: n^2 &gt; n</code></td><td>⚠ looks false: n = 0 <span style="color:var(--muted)">(found by testing before you start)</span></td></tr>
+      <tr><td><code>assume h</code> that the proof never needs</td><td>⚠ <code>h</code> is never used</td></tr>
+      <tr><td><code>use mul_one_eq(x)</code></td><td><code>mul_one_eq</code> isn't known here. Did you <code>take</code> it first, define it with <code>let</code>, or misspell it?</td></tr>
+      <tr><td>stopping one part early after <code>split</code></td><td>✘ 1 goal left to prove</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="editor" class="stack-lg" aria-labelledby="h-ed">
+  <div class="stack prose">
+    <p class="label">Editor keys</p>
+    <h2 id="h-ed">nvim habits, plus a few for proofs</h2>
+    <p>The editor starts in NORMAL mode and all the usual vi editing works: <kbd>hjkl</kbd> <kbd>w</kbd> <kbd>b</kbd> <kbd>gg</kbd> <kbd>42G</kbd> <kbd>dd</kbd> <kbd>yy</kbd> <kbd>p</kbd> <kbd>u</kbd> <kbd>Ctrl-r</kbd>, counts and visual mode. Lines are re-checked as you type. Enter indents proof steps under a claim and moves <code>qed</code> back to the margin.</p>
+  </div>
+  <div class="keys">
+    <dl>
+      <dt><kbd>K</kbd></dt><dd>what is this: a verb, a word, your definition, or a Mathlib fact</dd>
+      <dt><kbd>gd</kbd></dt><dd>jump to where a name is defined</dd>
+      <dt><kbd>?</kbd></dt><dd>hint ladder: question, then moves, then a finisher Lean confirms</dd>
+      <dt><kbd>Space</kbd> <kbd>s</kbd></dt><dd>search Mathlib for one fact that closes the goal</dd>
+      <dt><kbd>Space</kbd> <kbd>i</kbd></dt><dd>insert the last suggestion as the next step</dd>
+      <dt><kbd>Space</kbd> <kbd>t</kbd></dt><dd>show or hide the Lean pane</dd>
+      <dt><kbd>Space</kbd> <kbd>f</kbd></dt><dd>92 starter facts by topic, statements taken from Lean</dd>
+    </dl>
+    <dl>
+      <dt><kbd>]e</kbd> <kbd>[e</kbd></dt><dd>next or previous problem</dd>
+      <dt><kbd>:w</kbd> <kbd>:q</kbd> <kbd>:wq</kbd> <kbd>:e</kbd></dt><dd>write, quit, both, open a file</dd>
+      <dt><kbd>:export</kbd></dt><dd>write the Lean 4 that Lean accepted</dd>
+      <dt><kbd>:set ascii</kbd></dt><dd>show goals the way you type them</dd>
+      <dt><kbd>:set rnu</kbd></dt><dd>relative line numbers</dd>
+      <dt><kbd>:help take</kbd></dt><dd>help for one verb; <kbd>:help</kbd> for everything</dd>
+      <dt><kbd>:tutor</kbd></dt><dd>the lessons</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="next" class="stack-lg" aria-labelledby="h-next">
+  <div class="stack prose">
+    <p class="label">Status</p>
+    <h2 id="h-next">Verified, limits, and what comes next</h2>
+  </div>
+  <div class="two">
+    <div class="stack">
+      <h3>How this was verified</h3>
+      <ul class="list">
+        <li><b>63 tests pass</b>, including end-to-end runs against real Lean: parser, golden translations, goal shapes, editor keys, every example, every broken example.</li>
+        <li><b>Six example files</b> check with no errors: 20 proofs verified by Lean, plus calculator lines and decided statements.</li>
+        <li><b>The exported Lean compiles on its own.</b> Each file's accepted Lean was compiled with plain <code>lake env lean</code>, with zero errors.</li>
+        <li><b>Facts can't drift.</b> All 92 fact statements were read from Lean itself.</li>
+        <li><b>Pinned:</b> Lean v4.35.0, Mathlib v4.35.0, REPL v4.35.0.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <h3>Known limits today</h3>
+      <ul class="list limits">
+        <li><b>Lean warm-up</b> takes 12–19 s per editor session on this Mac, which was short on memory (swap nearly full). You can type during warm-up.</li>
+        <li><b>Integer definitions divide like Lean does.</b> After <code>let price := 120</code>, <code>price / 7</code> rounds down to 17. Literal-only lines with <code>/</code> are exact.</li>
+        <li><b>Real numbers</b> can be proved about, but not evaluated: <code>sqrt 2</code> has no exact value to print.</li>
+        <li><b>Only the first goal</b> is shown in full; the rest are counted.</li>
+        <li><b>Counterexamples</b> come from random testing (<code>plausible</code>), so a ⚠ “looks false” is a strong hint, not a proof.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="stack">
+    <h3>Roadmap</h3>
+    <ul class="list road two" style="gap:12px 48px">
+      <li><b>Keep Lean warm across sessions.</b> <span>A small <code>qed serve</code> daemon so the editor opens instantly.</span></li>
+      <li><b>A Neovim client.</b> <span>The same engine, inline in your own nvim, with virtual text and a goal split.</span></li>
+      <li><b>Typed definitions.</b> <span><code>let price in Q := 120</code>, so division stays exact.</span></li>
+      <li><b>Exact real computation.</b> <span>Compute with SymPy, then have Lean prove the result with <code>norm_num</code>.</span></li>
+      <li><b>Blocks for split and cases.</b> <span>Optional indented sub-proofs per part.</span></li>
+      <li><b>More levels.</b> <span>Sequences and limits, polynomials, modular arithmetic.</span></li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <span>Repository: <code>~/Projects/qed</code> (git, branch <code>main</code>)</span>
+  <span>Built on Lean 4, Mathlib and leanprover-community/repl</span>
+</footer>
+
+</div>
+
+<script>
+document.querySelectorAll(".pair").forEach(function (pair) {
+  function set(k, on) {
+    pair.querySelectorAll('[data-k="' + k + '"]').forEach(function (el) { el.classList.toggle("hot", on); });
+  }
+  pair.addEventListener("mouseover", function (e) {
+    var el = e.target.closest("[data-k]");
+    if (el) set(el.dataset.k, true);
+  });
+  pair.addEventListener("mouseout", function (e) {
+    var el = e.target.closest("[data-k]");
+    if (el) set(el.dataset.k, false);
+  });
+});
+</script>
