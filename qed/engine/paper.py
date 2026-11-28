@@ -30,7 +30,7 @@ from ..lang.lexer import QedSyntaxError
 from ..lang.paper import label_name
 from ..lang.translate import Kind, Translator, lean_name, OPS, TYPES
 from ..lang.pretty import pretty_expr
-from .errors import friendly
+from .errors import friendly, paper_friendly
 from .repl import errors_of, warnings_of
 from .session import STRICT, rests_on
 
@@ -43,7 +43,9 @@ LEAN_KEYWORDS = {"show", "have", "calc", "example", "theorem", "lemma", "def", "
 BUDGET = "set_option maxHeartbeats 60000 in "  # each attempt; a slow one fails instead of hanging
 GOAL_FORMS = ["rw [LinearIndependent.pair_iff]", "rw [independent3_iff]", "rw [even_iff_exists_two_mul]",
               "unfold Function.Injective", "unfold Function.Surjective", "rw [Set.subset_def]",
-              "rw [Submodule.mem_span_pair]", "rw [LinearMap.mem_ker]", "rw [Int.modEq_iff_dvd]"]
+              "rw [Submodule.mem_span_pair]", "rw [LinearMap.mem_ker]",
+              "rw [Int.modEq_comm, Int.modEq_iff_dvd]",  # a ≡ b (mod n): n ∣ a − b, as on paper
+              "rw [Int.modEq_iff_dvd]", "rw [Submodule.eq_bot_iff]"]
 HYP_FORMS = ["LinearIndependent.pair_iff", "independent3_iff", "even_iff_exists_two_mul", "LinearMap.mem_ker",
              "sub_eq_zero"]
 LATTICE = ["exact bot_le", "exact le_top", "exact inf_le_left", "exact inf_le_right", "exact le_sup_left",
@@ -96,9 +98,10 @@ class State:
 
 
 class PaperProver:
-    def __init__(self, session, tr: Translator, rep, lean_parts: list[str]):
+    def __init__(self, session, tr: Translator, rep, lean_parts: list[str], strict: bool = False):
         self._pending: list[Node] = []  # steps a `since` added before the sentence's own
         self._looks_false: str | None = None
+        self.strict = strict  # `# qed: strict`: a sentence may use only the line above and what it cites
         self.s = session
         self.tr = tr
         self.rep = rep
@@ -118,7 +121,8 @@ class PaperProver:
                                             ps_before=ps_before, paper=True)
 
     def display(self, goal: str, st: State | None) -> str:
-        """Lean's goal, shown with your labels and operations: star : … → (*) : …, oplus a b → a ⊕ b."""
+        """Lean's goal in the words of the proof: your labels, your operations, ⇒ ⇔ · ∩ +, T(u);
+        no Lean bookkeeping (α : Type, shadowed k✝, internal names)."""
         goal = re.sub(r"^case [\w.✝]+\n", "", goal)
         goal = re.sub(r"LinearIndependent \S+ !\[([^\]]*)\]", r"\1 are independent", goal)
         goal = re.sub(r"\b(Even|Odd) (\((?:[^()]|\([^()]*\))*\)|[\w'₀-₉]+)",
@@ -126,10 +130,39 @@ class PaperProver:
                                 f"{m.group(1).lower()}", goal)
         for sym, name in self.tr.operators.items():
             goal = _infix_back(goal, lean_name(name), sym)
-        if st is not None:
-            for lean, label in st.shown.items():
-                goal = re.sub(rf"(?m)^(\s*(?:[\w'.✝]+\s+)*){re.escape(lean)}(?=(\s+[\w'.✝]+)*\s*:)", rf"\g<1>{label}", goal)
-        return goal
+        goal = goal.replace("•", "·").replace("⊓", "∩").replace("⊔", "+").replace("⇑", "")
+        if st is None:
+            return goal
+        functions = [n for n, k in st.env.items() if isinstance(k, Kind) and k.sort in ("fun", "linmap")]
+        variables = {lean_name(n) for n, k in st.env.items() if isinstance(k, Kind)}
+        out = []
+        for line in goal.splitlines():
+            for f in functions:  # T u → T(u)
+                line = re.sub(rf"(?<![\w.']){re.escape(lean_name(f))} (\((?:[^()]|\([^()]*\))*\)|[\w'₀-₉]+)",
+                              lambda m: f"{lean_name(f)}({m.group(1)[1:-1] if m.group(1).startswith('(') else m.group(1)})",
+                              line)
+            if line.startswith("⊢"):
+                out.append(line.replace(" → ", " ⇒ ").replace(" ↔ ", " ⇔ "))
+                continue
+            names, sep, typ = line.partition(" : ")
+            if not sep:
+                out.append(line)
+                continue
+            parts = names.split()
+            if typ.strip() == "Type" or all(n.endswith("✝") for n in parts):
+                continue  # Lean's bookkeeping: a type variable, or a shadowed copy
+            if all(n in variables for n in parts):  # a declaration: x y : ℝ, u : ℕ → ℝ (arrows stay)
+                out.append(line)
+                continue
+            typ = typ.replace(" → ", " ⇒ ").replace(" ↔ ", " ⇔ ")
+            shown = [st.shown.get(n) for n in parts]
+            if all(x == "" for x in shown) or all(re.fullmatch(r"h[\w']+|hfw|hneg|since[\w]*", n) and st.shown.get(n) in (None, n, "")
+                                                    for n in parts):
+                out.append(f"  {typ}")  # an unnamed fact: x ∈ A ∩ C
+                continue
+            label = ", ".join(x or n for x, n in zip(shown, parts))
+            out.append(f"{label} : {typ}")
+        return "\n".join(out)
 
     # ── the claim ────────────────────────────────────────────────────────────
 
@@ -156,7 +189,7 @@ class PaperProver:
                 continue
             break
         if errs:
-            msg = friendly(errs[0])
+            msg = paper_friendly(errs[0])
             self._result(claim.lineno, "error", "✘ " + msg, msg, errs[0], lean=header)
             return env
         sorry = r["sorries"][0]
@@ -213,7 +246,7 @@ class PaperProver:
         errs = errors_of(r)
         if errs:
             head.status, head.inline = "error", "✘ the final Lean check failed"
-            head.detail, head.raw = friendly(errs[0]), errs[0]
+            head.detail, head.raw = paper_friendly(errs[0]), errs[0]
             return env
         self.lean_parts.append(full)
         trouble = rests_on(self.s, name, r["env"])  # what the proof rests on, as Lean reports it
@@ -689,14 +722,14 @@ class PaperProver:
                 msg = (f"There is nothing to let here: what's left to show doesn't start with 'for all' or "
                        f"'if … then' — it is:  {goal}")
             else:
-                msg = friendly(errs[0]) if errs else "Lean didn't accept this."
+                msg = paper_friendly(errs[0]) if errs else "Lean didn't accept this."
                 msg = f"This doesn't match what's left to show ({goal}). {msg}"
             self._fail(s, st, msg, before, ps_before, errs[0] if errs else "")
             return None
         self._advance(st, resp)
         for h in re.findall(r"\((h[\w']+) : [^()]*∈", tac):  # x ∈ A ∩ C: a fact the next line may use
             self._remember(st, h)
-            st.shown[h] = h
+            st.shown.setdefault(h, "")
         if hyp:
             self._remember(st, hyp)
         self._ok(s, st, won, before, ps_before)
@@ -732,8 +765,11 @@ class PaperProver:
             if contra:
                 msg = (f"Lean couldn't set up this contradiction. What's left to show is:  {goal}.  "
                        f"Suppose the opposite of that.")
-            elif "→" not in goal and not goal.startswith("¬"):
-                msg = f"There's nothing to suppose here: what's left to show isn't 'if … then …' — it is:  {goal}"
+            elif goal.startswith("∀"):
+                msg = f"What's left starts with 'for every' ({goal}): write  Let … ∈ … .  first."
+            elif "→" not in goal and "⇒" not in goal and not goal.startswith("¬"):
+                msg = (f"There's nothing to suppose here: what's left to show isn't 'if … then …' — it is:  {goal}. "
+                       f"To argue by contradiction, write: Suppose, for contradiction, <the opposite>.")
             else:
                 msg = f"This isn't the 'if' part of what's left to show:  {goal}"
             self._fail(s, st, msg, before, ps_before, errs[0] if errs else "")
@@ -753,8 +789,8 @@ class PaperProver:
         if won is None:
             return []
         self._advance(st, resp)
-        for part in (f"{name}_l", f"{name}_r"):
-            st.shown[part] = st.shown.get(name, name)
+        for k, part in enumerate((f"{name}_l", f"{name}_r")):
+            st.shown[part] = f"{st.shown.get(name, name)}, part {k + 1}"
         st.parts[name] = [f"{name}_l", f"{name}_r"]
         return [Node(won)]
 
@@ -849,9 +885,18 @@ class PaperProver:
         cands = ([f"(rw [even_iff_exists_two_mul]; {use})", use] if raw_goal.startswith("Even") else [use])
         won, resp, errs = self._send(cands, st)
         if won is None:
-            self._fail(s, st, f"Lean didn't accept {v} as the choice here. {friendly(errs[0]) if errs else ''}",
+            self._fail(s, st, f"Lean didn't accept {v} as the choice here. {paper_friendly(errs[0]) if errs else ''}",
                        before, ps_before, errs[0] if errs else "")
             return None
+        left = _raw_target(resp.get("goals", [""])[0]) if resp.get("goals") else ""
+        if left and re.search(r"[A-Za-z_\u0391-\u03c9]", left):  # a choice that makes what's left false: say so here
+            # (only with a variable in it: Lean's printed numbers alone lose their type when read back)
+            bad = self.s._tac(_with_budget(f"have _bad : ¬ ({left}) := by first | (norm_num; done) | omega | "
+                                           f"(intro hh; linarith) | (intro hh; norm_num at hh) | decide"), resp["proofState"])
+            if not errors_of(bad) and "proofState" in bad:
+                self._fail(s, st, f"With this choice, what's left is false: {pretty_expr(left)}. Choose another value.",
+                           before, ps_before)
+                return None
         for n, x in pairs:
             st.env["__aliases__"][n] = x
         self._advance(st, resp)
@@ -889,7 +934,7 @@ class PaperProver:
         ex = f"∃ {binder}, {plean}" if not member else f"∃ {binder} ∈ {dom}, {plean}"
         pat_plain = "⟨" + ", ".join(pieces + [hyp]) + "⟩"
         cands += [f"obtain {pat_plain} : {ex} := by {alt}" for alt in
-                  self._alternatives(None, ex, cites, st) + [f"exact ⟨_, {c}⟩" for c in cites]]
+                  self._strictly(self._alternatives(None, ex, cites, st) + [f"exact ⟨_, {c}⟩" for c in cites], cites, st)]
         won, resp, errs = self._send(cands, st, budget=True)
         if won is None:
             st.env.clear()
@@ -927,12 +972,12 @@ class PaperProver:
                     if len(readings) > 1 and v != readings[-1]:
                         break  # an exact reading elaborates: the as-written (ℕ) reading is not used
             if not variants:
-                self._fail(s, st, friendly(first_err), before, ps_before, first_err)
+                self._fail(s, st, paper_friendly(first_err), before, ps_before, first_err)
                 return None
             plean = variants[0]
             tac = None
             for plean in variants:
-                alts = self._alternatives(prop, plean, cites, st, defs)
+                alts = self._strictly(self._alternatives(prop, plean, cites, st, defs), cites, st)
                 tac, resp, errs = self._send([f"have {name} : {plean} := by {a}" for a in alts], st, budget=True)
                 if tac is not None:
                     break
@@ -955,6 +1000,20 @@ class PaperProver:
             node_list.append(Node(closer))
         self._ok(s, st, tac, before, ps_before)
         return _seq(node_list)
+
+    def _strictly(self, alts: list[str], cites: list[str], st: State) -> list[str]:
+        """In strict mode, give Lean only the line above and the cited lines (and the parts of an
+        'and' among them): a reason that doesn't suffice is refused instead of silently helped."""
+        if not self.strict:
+            return alts
+        names = set()
+        for c in cites + ([st.last] if st.last else []):
+            for word in re.findall(r"[A-Za-z_][\w']*", c):
+                if word in st.facts or word in st.labels.values() or any(word in v for v in st.parts.values()):
+                    names.add(word)
+                    names.update(st.parts.get(word, []))
+        keep = " ".join(sorted(names))
+        return [f"(clear * -{(' ' + keep) if keep else ''}; {a})" for a in alts]
 
     def _number_variants(self, e: A.Expr, st: State) -> list[str]:
         """How to read a formula. With no variables: over ℝ, then in its exact literal type (ℤ, ℚ) —
@@ -986,9 +1045,9 @@ class PaperProver:
             link = f"{lhs} {sym} {rhs}"
             check = self.s._tac(f"have _link : {link} := by sorry", st.ps)
             if errors_of(check):
-                self._fail(s, st, friendly(errors_of(check)[0]), before, ps_before, errors_of(check)[0])
+                self._fail(s, st, paper_friendly(errors_of(check)[0]), before, ps_before, errors_of(check)[0])
                 return None
-            alts = self._alternatives(A.BinOp(op, ast_l, ast_r), link, cites, st, defs)
+            alts = self._strictly(self._alternatives(A.BinOp(op, ast_l, ast_r), link, cites, st, defs), cites, st)
             won, _, _ = self._send([f"have _link : {link} := by {a}" for a in alts], st, budget=True)
             if won is None:
                 self._fail(s, st, f"I can't see why {lhs} {sym} {rhs} (step {k + 1} of the chain). "
@@ -1003,7 +1062,7 @@ class PaperProver:
         tac = f"have {name} : {terms[0]} {rel} {terms[-1]} := by\n  calc\n{body}"
         won, resp, errs = self._send([tac], st)
         if won is None:
-            self._fail(s, st, "Lean couldn't put the chain together: " + (friendly(errs[0]) if errs else ""),
+            self._fail(s, st, "Lean couldn't put the chain together: " + (paper_friendly(errs[0]) if errs else ""),
                        before, ps_before, errs[0] if errs else "")
             return None
         self._advance(st, resp)
@@ -1024,7 +1083,7 @@ class PaperProver:
         """After a … gap, a line that doesn't follow yet is accepted for now (it may rest on the gap)."""
         won, resp, errs = self._send([tac], st)
         if won is None:
-            self._fail(s, st, friendly(errs[0]) if errs else "Lean didn't accept this.", before, ps_before)
+            self._fail(s, st, paper_friendly(errs[0]) if errs else "Lean didn't accept this.", before, ps_before)
             return None
         self._advance(st, resp)
         if name:
@@ -1038,15 +1097,22 @@ class PaperProver:
     def _cant_see(self, s, st: State, plean: str, cites, before, ps_before) -> None:
         refute = self.s._tac(_with_budget(f"have _no : ¬ ({plean}) := by first | (intro hh; linarith) | "
                                           f"(intro hh; norm_num at hh) | (norm_num; done) | (intro hh; simp_all)"), st.ps)
+        prop = s.args.get("prop")
+        relation = isinstance(prop, (A.BinOp, A.Chain)) and (
+            getattr(prop, "op", None) in ("==", "<", "<=", ">", ">=") or isinstance(prop, A.Chain))
         if not errors_of(refute) and "proofState" in refute:
             msg = "This is false here: Lean proved the opposite from what we know so far."
-        elif re.search(r"(?<![≤≥<>!:])=(?!>)", plean) and "∀" not in plean and "→" not in plean and not cites:
+        elif relation and getattr(prop, "op", None) == "==" and not cites:
             msg = ("The two sides aren't equal by algebra. Is the line true? Try a number, e.g. 1. "
                    "If it rests on an earlier line, say so: … by (label)")
         else:
-            src = ", ".join(st.shown.get(c, c) for c in cites) if cites else "the lines above"
+            src = ", ".join(st.shown.get(c, c) or "the line above" for c in cites) if cites else "the lines above"
             msg = (f"I can't see why this follows from {src}. Add a line in between, or say why: "
                    "… by (label)  or  … since …")
+            if relation:
+                msg += ". Is it true? Try numbers for the letters."
+            if s.kind == "block" and not s.children:
+                msg += " (If the lines below prove it, indent them under it.)"
         self._fail(s, st, msg, before, ps_before)
 
     def _s_that_is(self, s: A.Sentence, st: State) -> Node | None:
@@ -1060,7 +1126,7 @@ class PaperProver:
         plean = self.term(s.args["prop"], st)
         won, resp, errs = self._send([f"(have {name} : {plean} := ?_; swap)"], st)
         if won is None:
-            self._fail(s, st, friendly(errs[0]) if errs else "Lean didn't accept this.", before, ps_before,
+            self._fail(s, st, paper_friendly(errs[0]) if errs else "Lean didn't accept this.", before, ps_before,
                        errs[0] if errs else "")
             return None
         self._advance(st, resp)
@@ -1101,9 +1167,11 @@ class PaperProver:
     def _close(self, st: State) -> str | None:
         """`Done.` and the end of a block: the goal from what we have (cheap steps only)."""
         recent = list(reversed(st.facts[-4:]))
-        cands = ["assumption"] + [f"exact {c}" for c in recent] + [
-            "(constructor <;> assumption)", "tauto", "linarith", "module", "(simp_all; done)", "norm_num",
-            "(exact Set.Subset.antisymm ‹_› ‹_›)", "positivity", "nlinarith", "omega"]
+        logic = ["assumption"] + [f"exact {c}" for c in recent] + [
+            "(constructor <;> assumption)", "tauto", "(exact Set.Subset.antisymm ‹_› ‹_›)", "(exact le_antisymm ‹_› ‹_›)",
+            "exact Or.inl ‹_›", "exact Or.inr ‹_›"]
+        cands = logic if self.strict else logic + ["linarith", "module", "(simp_all; done)", "norm_num", "positivity",
+                                                   "nlinarith", "omega"]
         won, resp, _ = self._send(cands, st, budget=True, close=True)
         if won is None:
             return None
@@ -1112,6 +1180,8 @@ class PaperProver:
 
     def _s_done(self, s: A.Sentence, st: State) -> Node | None:
         before, ps_before = list(st.goals), st.ps
+        if self.strict:
+            raise QedSyntaxError("Here, say what follows instead of Done: write the last line, Then … .")
         won = self._close(st)
         if won is None and st.after_gap:
             return self._provisional(s, st, None, "sorry", before, ps_before)
@@ -1189,7 +1259,7 @@ class PaperProver:
         before, ps_before = list(st.goals), st.ps
         won, resp, errs = self._send([s.args["lean"]], st)
         if won is None:
-            self._fail(s, st, friendly(errs[0]) if errs else "Lean rejected this.", before, ps_before,
+            self._fail(s, st, paper_friendly(errs[0]) if errs else "Lean rejected this.", before, ps_before,
                        errs[0] if errs else "")
             return None
         self._advance(st, resp)
@@ -1292,7 +1362,7 @@ class PaperProver:
         ih = label_name(ih_label)
         won, resp, errs = self._send([f"induction' {lean_name(var)} with {lean_name(k_name)} {ih}"], st)
         if won is None:
-            self._fail(s, st, f"Lean can't do induction on {var} here. {friendly(errs[0]) if errs else ''} "
+            self._fail(s, st, f"Lean can't do induction on {var} here. {paper_friendly(errs[0]) if errs else ''} "
                        f"Is {var} a natural number you introduced with Let?", before, ps_before, errs[0] if errs else "")
             return None
         self._advance(st, resp)

@@ -61,3 +61,36 @@ def shape_name(key: str | None) -> str:
         "hidden_exists": "an even/odd/divides statement", "false": "'False'",
         "subset": "a subset statement", "eq": "an equation", "ineq": "an inequality",
     }.get(key or "", "something else")
+
+
+# For proofs written as on paper: the same idea, in the words of a proof (never a tactic name).
+PAPER_RULES = [
+    (r"[Uu]nknown (?:identifier|constant) [`'«]?([^`'»\s]+)",
+     "`{0}` isn't known here. Declare it in the claim (Let {0} ∈ ℝ.) or introduce it with a Let line."),
+    (r"failed to synthesize|typeclass instance problem",
+     "These pieces don't fit together: for example a number where a vector is meant, a vector written as 0, "
+     "or a natural number where a real number is meant. Check what each name is."),
+    (r"'calc' expression|invalid 'calc' step|calc.*relation",
+     "The links of this chain don't fit together. Keep one direction (all ≤ or all ≥), and start each link "
+     "where the last one ended."),
+    (r"not an inductive type|major premise",
+     "Induction works on a natural number introduced with Let n ∈ ℕ. (just above By induction on n.)"),
+    (r"[Tt]ype mismatch|has type.*but is expected",
+     "This doesn't match what's left to show (see the goal pane)."),
+    (r"unexpected token|expected term|unexpected end of input",
+     "I can't read this formula here. Check the brackets and the symbols."),
+    (r"unsolved goals", "Lean couldn't finish this step on its own: add a line in between."),
+    (r"timeout|maximum recursion|heartbeats", "Lean ran out of time on this step: break it into smaller lines."),
+    (r"already been declared", "This name is already used for something else: choose another name."),
+]
+
+
+def paper_friendly(raw: str) -> str:
+    """A Lean error, said in the language of a paper proof."""
+    text = raw.strip()
+    for pattern, message in PAPER_RULES:
+        m = re.search(pattern, text, re.S)
+        if m:
+            return message.format(*m.groups())
+    first = text.splitlines()[0] if text else "Lean didn't accept this"
+    return f"Lean didn't accept this: {first}"

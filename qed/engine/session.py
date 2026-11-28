@@ -22,7 +22,9 @@ from .repl import LeanRepl, ReplError, errors_of, infos_of, warnings_of
 
 LINT = "set_option linter.unusedVariables.analyzeTactics true in\n"  # report unused `assume h` too
 DECIDE_TACTICS = ["decide", "norm_num", "simp", "linarith", "positivity", "omega", "tauto", "nlinarith"]
-REFUTE_TACTICS = ["decide", "norm_num", "simp"]
+REFUTE_TACTICS = ["decide", "norm_num", "simp",  # vectors and matrices: compare entries one at a time
+                  "(intro h; have h0 := congrFun h 0; simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] at h0)",
+                  "(intro h; have h1 := congrFun h 1; simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] at h1)"]
 
 
 @dataclass
@@ -94,6 +96,7 @@ class Session:
         env = self.repl.base_env
         tr = Translator()
         lean_parts = ["import Qed", ""]
+        self.strict = bool(re.search(r"^#\s*qed:\s*strict\b", text, re.M))  # reasons must suffice on their own
         for item in parse_document(text):
             if cancel():
                 rep.cancelled = True
@@ -136,7 +139,7 @@ class Session:
         if isinstance(item, A.PaperClaim):
             from .paper import PaperProver
 
-            return PaperProver(self, tr, rep, lean).run(item, env)
+            return PaperProver(self, tr, rep, lean, strict=getattr(self, "strict", False)).run(item, env)
         return env
 
     # ── definitions and raw commands ─────────────────────────────────────────

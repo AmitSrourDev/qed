@@ -565,6 +565,13 @@ class Translator:
             return T(f"{paren(l, 69)} ⊔ {paren(r, 69)}", 68, l.kind)
         if op == "=>" and l.kind.sort == "type" and r.kind.sort == "type":
             return T(f"{paren(l, 26)} → {paren(r, 25)}", 25, Kind("type", "fun"))
+        if op == "^" and isinstance(e.left, A.Name) and e.left.id not in env and e.left.id not in self.defs \
+                and len(e.left.id) > 1 and e.left.id.isalpha() and e.left.id.isascii() and all(c in env for c in e.left.id):
+            *head, last = e.left.id  # kx² is k·x², as on paper (the power belongs to the last letter)
+            prod: A.Expr = A.Name(head[0])
+            for c in head[1:]:
+                prod = A.BinOp("*", prod, A.Name(c))
+            return self._binop(A.BinOp("*", prod, A.BinOp("^", A.Name(last), e.right)), env)
         if op == "^" and l.kind.sort == "type" and isinstance(e.right, (A.Num, A.Name)):  # ℝ³, ℝⁿ
             n = e.right.text if isinstance(e.right, A.Num) else lean_name(e.right.id)
             return T(f"Fin {n} → {l.text}", 25, Kind("type", l.kind.ty, ("vec", int(n) if n.isdigit() else n)))

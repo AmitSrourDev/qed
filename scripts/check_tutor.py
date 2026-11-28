@@ -188,6 +188,10 @@ def paper_words(sentences) -> set[str]:
     for s in sentences:
         if s.kind in PAPER_WORDS:
             out.add(PAPER_WORDS[s.kind])
+        if s.args.get("opener") and s.args["opener"] not in ("Then", "First"):
+            out.add(s.args["opener"])  # So, Hence, Next, Finally, Also … are words to teach too
+        if s.kind == "otherwise":
+            out.add("Otherwise")
         if s.label:
             out.add("label")
         r = s.reason

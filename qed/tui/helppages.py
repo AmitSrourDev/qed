@@ -238,32 +238,39 @@ See also: |chapters| · |results| · |loop|""",
 See also: |hints| · |keys|""",
     "loop": """The proof loop
 ══════════════
-  1. READ    the goal (the goal pane, after ⊢). Find its main, outermost symbol.
-  2. MOVE    the main symbol tells you the move:
-               ∀ take · → assume · ∃ pick · ∧ ↔ split · ∨ left / right · ¬ assume
-  3. USE     your givens (above ⊢): rw h · get h1, h2 from h · cases h · get k, hk from h
-  4. FINISH  only a calculation left: ring · norm · linarith · positivity · use h
-  Then READ the new goal again. "no goals" → qed.
+In a proof written as on paper:
+  1. READ    what's left to show (the goal pane, after ⊢). Find its main, outermost symbol.
+  2. OPEN    write the sentence that symbol asks for:
+               ∀ Let x ∈ ℝ. · ⇒ Suppose P. (H) · ∃ Take x = … . · ¬ Suppose P. … Contradiction.
+               ∧ both parts · ∨ the side that holds · ⇔ First, ⇒ … Next, ⇐ …
+  3. USE     what you know (above ⊢): substitute, by (H) · There is k with …, by (H) · Case …:
+  4. CLOSE   only a calculation left: state it.  Then a = b = c, by (H).
+  Then READ again. Nothing left (✔ ∎)? Write ∎.
+The goal pane names the opener for you (e.g. "for every … → Let x ∈ … .").
 
-The goal pane names the move for you (e.g. "opponent picks → take").
+In the short-move style (claim … qed) the same loop reads READ → MOVE → USE → FINISH:
+  ∀ take · → assume · ∃ pick · ∧ ↔ split · ∨ left / right · ¬ assume;
+  rw h · get h1, h2 from h · cases h;  ring · norm · linarith · positivity · use h
 
-See also: |verbs| · |hints|""",
+See also: |paper| · |verbs| · |hints|""",
     "hints": """Getting unstuck: the hint ladder
 ════════════════════════════════
-Put the cursor on the line where you're stuck (a todo works well) and press ?
+Put the cursor on the line where you're stuck (a … gap works well) and press ?
 
-  ?  once     a guiding question about the goal's shape
-  ?  twice    the moves that fit this shape
-  ?  three    a finisher Lean confirms, or a move that makes progress
+  ?  once     a guiding question about what's left
+  ?  twice    the opener that fits (in a paper proof), or the moves (short-move style)
+  ?  three    a sentence Lean confirms, e.g.  Then 0 ≤ x·y.   (short-move style: a finisher)
   Space i     insert that suggestion as your next line
 
+From the shell:  qed suggest FILE --line N  says the same.
 Nothing is ever filled in for you without asking.
 
 See also: |search| · |loop| · |facts|""",
     "search": """Searching the library
 ═════════════════════
-  Space s     ask Lean's library for one fact that closes the goal (exact?)
-  Space i     insert what it found, e.g.  use mul_nonneg(hx, hy)
+  Space s     ask Lean's library for one fact that finishes what's left
+              (in a paper proof it offers a sentence:  Then 0 ≤ x·y, by mul_nonneg.)
+  Space i     insert what it found
   K           on a fact's name: what it says
   Space f     browse facts by topic (or :facts topic)
 
@@ -272,8 +279,10 @@ See also: |facts| · |hints|""",
 ═════
 Facts are results already proved in Lean's library (Mathlib), each with a name.
   :facts             the topics           :facts sets      one topic
-  use fact(args)     finish with a fact   rw fact          rewrite with one
-  nlinarith with sq_nonneg(a - b)         give a finisher an extra fact
+In a paper proof, cite one as a reason:
+  Then 2ab ≤ a² + b², by sq_nonneg(a − b).        There is N ∈ ℕ with N > 1/ε, by exists_nat_gt(1/ε).
+Some have plain names too:  by the triangle inequality ·  by the distributive law ·  by linearity
+In the short-move style:  use fact(args) · rw fact · nlinarith with sq_nonneg(a - b)
 
 See also: |search|""",
     "lean": """The Lean underneath
@@ -285,9 +294,12 @@ See also: |search|""",
 See also: |commands|""",
     "symbols": """Paper notation
 ══════════════
-You type plain keys; qed draws the symbols when a word is complete:
-  all → ∀   some → ∃   in → ∈   => → →   >= → ≥   != → ≠   * → ·
-  x^2 → x²  R → ℝ      sum i in 0..n: → ∑ᵢ₌₀ⁿ      u_1 → u₁   alpha → α
+You type plain keys, the way you'd say the mathematics; qed draws the symbols when the
+words are complete:
+  for all → ∀   there is → ∃ (in a claim)   x in R → x ∈ ℝ   implies, => → ⇒   iff → ⇔
+  >= → ≥   != → ≠   * → ·   x^2 → x²   v1 → v₁   alpha → α   sum i in 0..n: → ∑ᵢ₌₀ⁿ
+In a proof sentence the words of the sentence stay words (Let, and, there is, In particular).
+A set called C stays C; type CC for ℂ.  (Short-move style: all → ∀, some → ∃, => → →.)
 One backspace deletes a symbol. Comments are never touched.
   Space u          switch the whole file: paper notation ⇄ plain ASCII
   :set ascii       the same, as a command (:set symbols to come back)
@@ -298,22 +310,23 @@ See also: |notation| · |aliases|""",
 ════════════════════
   [1, 2, 3]            a vector
   [1, 2; 3, 4]         a matrix: rows separated by ;
-  let A := [2, 1;      a line with an open [ continues on the next,
-            1, 3]      so a matrix can be laid out in rows
+  define A = [2, 1;    a line with an open [ continues on the next,
+              1, 3]    so a matrix can be laid out in rows
   A * v   A * B        products (shown as ·)     det A    A^T    A^-1    I_3
-  Mat(2, 2, R)         the type of 2×2 real matrices
+  [3, 5] ∈ span {[1, 1], [1, 2]}       prove it with  Take a = 1 and b = 2.
 With the cursor on a matrix (written or computed), the insight pane draws it.
+(Short-move style: let A := [2, 1; 1, 3]; Mat(2, 2, R) is the type of 2×2 real matrices.)
 
 See also: |notation| · |subscripts|""",
     "subscripts": """Subscripts and sequences
 ════════════════════════
-  u_1 → u₁   x_n → xₙ   alpha_2 → α₂     (one-letter or Greek names only)
-  all u in N -> R          u is a sequence: u₀, u₁, u₂, …
-  u_i                      then means its i-th term
-  all i in 1..n: …         i runs over 1, 2, …, n
-  {u_1, ..., u_n}          the set of its first n terms
-Example: if every uᵢ ≠ 0 (i in 1..n), every v in {u₁, …, uₙ} is nonzero
-(tutor chapter 15).
+  v1 → v₁   u_n → uₙ   alpha2 → α₂     (one-letter or Greek names)
+  Let u: ℕ → ℝ.            u is a sequence: u₀, u₁, u₂, …   (short-move style: all u in N -> R)
+  uᵢ                       then means its i-th term
+  i ∈ 1..n                 i runs over 1, 2, …, n
+  {u₁, …, uₙ}              the set of its first n terms (type {u1, ..., un})
+Example: if uᵢ ≠ 0 for every i ∈ 1..n, then v ≠ 0 for every v ∈ {u₁, …, uₙ}
+(the paper tutor, chapter 15).
 
 See also: |matrices| · |notation|""",
     "chains": """Chains: a = b = c
@@ -345,40 +358,37 @@ follow the same rule (see |groups|, |linear-algebra|).
 See also: |notation:Chains| · |split| · |calc|""",
     "groups": """Groups and subgroups
 ════════════════════
-  all G in Group, a b in G: …      any group G and any elements a, b of it
-  all G in CommGroup               an abelian group (a·b = b·a)
-  1     a^-1 → a⁻¹                 identity and inverse; the operation is written · (type *)
-  group                            FINISH an equation using only the group rules
-  rules by name (for calc / rw):   mul_assoc  mul_one  one_mul  mul_inv_cancel  inv_mul_cancel
-  mul_comm(a, b)                   a·b = b·a, only in a CommGroup
+In a claim (paper style):
+  Let G be a group.  Let a, b ∈ G.       any group, any elements      (an abelian group: a·b = b·a)
+  1     a^-1 → a⁻¹                       identity and inverse; the operation is written · (type *)
+  Then a·b·b⁻¹ = a·(b·b⁻¹) = a·1 = a.    a chain: each step one group rule (by mul_assoc, …)
+  Let H, K be subgroups of G.            subgroups
+  x ∈ H                                  "Then" knows 1 ∈ H, products and inverses stay in H
+  H ≤ K                                  H is a subgroup of K: Let x ∈ H. … Then x ∈ K.
+  {1} ≤ H ≤ K ≤ G                        a chain: First, {1} ≤ H. Next, … (one line per link)
+  H ∩ K    closure {a}                   intersection; the subgroup generated by a
+Rules by name: mul_assoc · mul_one · one_mul · mul_inv_cancel · inv_mul_cancel · mul_comm (abelian only)
 
-  all H K in Subgroup(G)           subgroups of G
-  x in H                           membership; facts H.one_mem  H.mul_mem(ha, hb)  H.inv_mem(ha)
-  H <= K   (or H sub K)            H is a subgroup of K: every member of H is in K
-  {1} <= H <= K <= G               a chain; {1} is the trivial subgroup, G the whole group
-                                   (Lean writes them ⊥ and ⊤; facts bot_le, le_top)
-  H cap K                          intersection (Lean: ⊓; facts inf_le_left, inf_le_right)
-  closure {a}   normal H   order(g)   center(G)
+Short-move style: all G in Group, a b in G: … · group · H.mul_mem(ha, hb) · bot_le · le_top
 
-To prove H ≤ K by elements: take x, assume hx, then show x ∈ K.
-
-See also: |chains| · |linear-algebra| · |group|""",
+See also: |chains| · |linear-algebra|""",
     "linear-algebra": """Linear algebra
 ══════════════
-  all V in VectorSpace(R), u v in V, a in R: …   any real vector space, vectors, scalars
-  a * u → a·u                      scalar times vector (Lean: •)
-  module                           FINISH identities like a·(u + v) = a·u + a·v
-  all U W in Subspace(V)           subspaces; facts U.zero_mem  U.add_mem(hu, hv)  U.smul_mem(a, hu)
-  U <= W   (or U sub W)            U is a subspace of W
-  {0} <= U cap W <= U <= U + W <= V   the subspace chain (Lean: ⊥ ≤ U ⊓ W ≤ U ≤ U ⊔ W ≤ ⊤)
-  all T in Lin(V, W)               linear maps; T(v) applies one
-  facts                            map_add  map_smul  map_sub  map_zero
-  ker T    im T                    kernel and image (subspaces); v ∈ ker T ↔ T(v) = 0 is LinearMap.mem_ker
-  span {u, v}                      all combinations; Submodule.span_mono, Submodule.span_le
+In a claim (paper style):
+  Let V be a vector space.  Let a ∈ ℝ and u, v ∈ V.     a real vector space, a scalar, vectors
+  a u  ·  a·u  ·  a(u + v)                              a scalar times a vector
+  Let U, W be subspaces of V.                           subspaces; "Then" knows 0, sums, multiples stay inside
+  U ≤ W      U ∩ W      U + W                           inside · intersection · sum (all u + w)
+  {0} ≤ U ∩ W ≤ U ≤ U + W ≤ V                           the subspace chain: one line per link
+  Let T: V → W be linear.     T(v)                      a linear map, and T applied to v
+  ker T    im T                                         kernel (v ∈ ker T means T(v) = 0) and image
+  span {u, v}    u, v are independent                   all combinations · independence
+Reasons in plain words: by linearity · by the distributive law
 
+Short-move style: all V in VectorSpace(R) · Subspace(V) · Lin(V, W) · module · U.add_mem(hu, hv)
 Concrete vectors and matrices ([1, 2; 3, 4], det, ℝ³): see |matrices|.
 
-See also: |groups| · |chains| · |module|""",
+See also: |groups| · |chains|""",
     "reserved": """Reserved letters
 ════════════════
   N Z Q R C     always mean ℕ ℤ ℚ ℝ ℂ        pi → π        empty → ∅

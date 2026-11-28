@@ -213,6 +213,7 @@ PAPER_MOVES = {
 
 
 def paper_move(goal: str) -> str:
+    goal = goal.replace(" ⇒ ", " → ").replace(" ⇔ ", " ↔ ")  # the paper display writes ⇒ ⇔
     target = goal.strip().splitlines()[-1] if goal.strip() else ""
     if "→" not in target and "∀" not in target and re.search(r"⊢.* is (?:even|odd)$|⊢\s*(?:Even|Odd) |⊢[^=]*∣", target):
         return PAPER_MOVES["hidden_exists"]

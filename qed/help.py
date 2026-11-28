@@ -93,3 +93,52 @@ def verb_help(word: str) -> str | None:
     if word in WORDS:
         return WORDS[word]
     return None
+
+
+# K in a proof written as on paper: the openers and symbols, explained the way a proof uses them.
+PAPER_HELP = {
+    "Claim": "Claim (name). Givens. Statement. — what you will prove. The proof follows: Proof. … ∎",
+    "Proof": "Proof. — the sentences start on the next line, one per line; the proof ends with ∎.",
+    "Let": "Let x ∈ ℝ. — what's left says 'for every x' (also ⊆, ≤, independent, injective): name an arbitrary one."
+           "\n   Let x ∈ ℝ with P.  also gives P.     Let x = e.  names e for the rest of the proof.",
+    "Suppose": "Suppose P.  (H) — what's left is 'if P then …': now you know P, labelled (H)."
+               "\n   Suppose, for contradiction, P. — P is the exact opposite of what's left; then reach Contradiction.",
+    "Take": "Take x = 7. — what's left says 'there is x' (also even, ∣, ≡, span): you choose x, then show what's "
+            "left for your choice.  Take a = 1 and b = 2.  chooses two.",
+    "Choose": "Choose N ∈ ℕ with N > 1/ε, by fact. — name a value a fact says exists (like There is … with …).",
+    "Then": "Then P. — P follows from the line above (and what you cite: by (H), since Q)."
+            "\n   Then a = b ≤ c.  a chain: each step is checked, and the line gives a ≤ c.",
+    "So": "So P. — like Then: P follows from the line above (and what you cite).",
+    "Hence": "Hence P. — like Then: P follows from the line above (and what you cite).",
+    "Thus": "Thus P. — like Then.", "Therefore": "Therefore P. — like Then.",
+    "Also": "Also P. — another fact, like Then.", "But": "But P. — like Then; often the line before a Contradiction.",
+    "There": "There is k ∈ ℤ with n = 2k, by (H). — (H) says 'there is …' (or even, ∣): name what it gives.",
+    "Contradiction": "Contradiction. — two known lines clash; this finishes what's left.  This contradicts (H). names one.",
+    "This": "This contradicts (H). — the line above clashes with (H).",
+    "Case": "Case P: + indented lines, then Case Q: … (or Otherwise:) — split into cases that cover everything; "
+            "each case proves what's left.",
+    "Otherwise": "Otherwise: + indented lines — the last case: none of the cases above holds.",
+    "First": "First, P. + indented lines — a step that needs its own proof (the indented lines prove P). "
+             "Next, … and Finally, … for the following parts.",
+    "Next": "Next, P. — the next part (see First,).", "Finally": "Finally, P. — the last part (see First,).",
+    "By": "By (H), P. — P follows from line (H).   By induction on n. — then Base case: … and Induction step: …",
+    "Base": "Base case (n = 0): … — the claim for the first value.",
+    "Induction": "Induction step: Let k ∈ ℕ and suppose P(k). (IH) — then show P(k + 1), citing (IH).",
+    "Done": "Done. — what's left follows from the lines above.",
+    "We": "We must show P. — restates what's left; Lean checks that it matches.",
+    "That": "That is, P. — the line above, with its definition written out (Lean checks they agree).",
+    "In": "In particular, P. — the line above (or the cited one) with its 'for every' filled in.",
+    "Since": "Since Q, P. — Lean checks Q first, then uses it for P.",
+    "It": "It suffices to show P. — P would give what's left; now show P.",
+    "∀": "∀ x ∈ S: P — for every x in S.  To prove it: Let x ∈ S.   To use it: In particular, … / by (H) with x = …"
+         "\n   type: for all x in S",
+    "∃": "∃ x ∈ S: P — there is an x in S.  To prove it: Take x = … .   To use it: There is x ∈ S with …, by (H)."
+         "\n   type: there is (in a claim)",
+    "⇒": "P ⇒ Q — if P then Q.  To prove it: Suppose P.   type: implies, =>, or if … then …",
+    "⇔": "P ⇔ Q — P if and only if Q: First, if P then Q (block). Next, if Q then P (block).   type: iff, <=>",
+    "∧": "P ∧ Q — both.  To prove it: Then P and Q. (or First, P. / Next, Q.)   In a sentence write: and",
+    "∨": "P ∨ Q — at least one.  To prove it: state the side that holds.  To use it: Case P: … Case Q: …",
+    "¬": "¬P — P is impossible.  To prove it: Suppose P. … Contradiction.   In a sentence write: not",
+    "∎": "∎ — the end of a proof. Lean checks the whole proof again here.",
+    "…": "… — sentences still to write (⚠). Replace it with your proof.",
+}

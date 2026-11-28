@@ -211,9 +211,20 @@ def _names_domain(src: str) -> tuple[list[str], A.Expr | None]:
     return names, (parse_expr(dom) if dom.strip() else None)
 
 
+_KINDS_OF_NUMBER = {"real number": "ℝ", "integer": "ℤ", "natural number": "ℕ", "rational number": "ℚ",
+                    "complex number": "ℂ", "real": "ℝ"}
+
+
+def _say_numbers(src: str) -> str:
+    """`a, b be real numbers` → `a, b ∈ ℝ`."""
+    return re.sub(r"^(.+?)\s+be\s+(?:an?\s+)?(real numbers?|integers?|natural numbers?|rational numbers?|"
+                  r"complex numbers?|reals)\b",
+                  lambda m: f"{m.group(1)} ∈ {_KINDS_OF_NUMBER[m.group(2).rstrip('s')]}", src.strip(), flags=re.I)
+
+
 def _binders(src: str) -> tuple[list[A.BinderGroup], A.Expr | None]:
-    """`s, t ∈ ℝ with s·v₁ + t·v₂ = 0` / `ε > 0` → (groups, condition)."""
-    p = ExprParser(src)
+    """`s, t ∈ ℝ with s·v₁ + t·v₂ = 0` / `ε > 0` / `a, b be real numbers` → (groups, condition)."""
+    p = ExprParser(_say_numbers(src))
     groups = p.groups()
     cond = None
     if not p.done():
@@ -338,6 +349,7 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
         return s
     if (r := rest(r"^(?:first|second|third|next|finally|claim)\s*[,:]\s*")) is not None:
         s.kind, s.args["prop"] = "block", parse_expr(r)
+        s.args["opener"] = head.split(",")[0].split(":")[0].strip().capitalize()
         return s
     head2, lead = _leading_reason(head)
     if lead is not None:
@@ -345,6 +357,8 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
     r = rest(r"^(?:in particular|then|so|hence|thus|therefore|consequently|now|also|clearly|but|and|note that|"
              r"we have|we get|we obtain|it follows that|this gives|this means|which means|so we get|which gives|"
              r"that gives|this shows|we see that)\s*,?\s*(?:that\s+)?")
+    mo = re.match(r"^(in particular|then|so|hence|thus|therefore|also|but|now|clearly)\b", head, re.I)
+    s.args["opener"] = mo.group(1).capitalize() if mo else None
     try:
         s.args["prop"] = parse_expr(head if r is None else r)
     except QedSyntaxError as e:

@@ -256,6 +256,13 @@ def hover(ui: "QedApp") -> None:
     if not word:
         ui.say("K explains the word under the cursor — this line is empty")
         return
+    from ..help import PAPER_HELP
+    from ..lang.paper import line_context
+
+    doc = ui.buffer.document
+    if line_context(doc.lines, doc.cursor_position_row) and (word in PAPER_HELP or word.capitalize() in PAPER_HELP):
+        ui.say(PAPER_HELP.get(word) or PAPER_HELP[word.capitalize()])  # in a paper proof: the paper meaning
+        return
     entry = lookup(word) or lookup(BACK.get(word, word))
     text = verb_help(word) if word in VERBS else None
     if text:

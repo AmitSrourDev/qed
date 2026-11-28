@@ -1,7 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 6 · Calculating: substitution, chains, steps
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: since First
+# @teaches: since First So Hence Thus Also
 #
 # THE IDEA
 #   Most proofs on paper are calculations. Three habits make them clear:
@@ -16,6 +16,8 @@
 #                    2x + 1 = 7,  so 2x = 6,  so x = 3
 #
 # THE WORDS
+#   So P.  Hence P.  Thus P.    the same as Then: P follows from the line above.
+#   Also P.                     another fact, from the lines above.
 #   Then a = b = c, by (H).     a CHAIN: Lean checks each link (with what you
 #                               cite), and the line then says a = c.
 #   Then P, since Q.            another kind of reason: Lean first checks Q,

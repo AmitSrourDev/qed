@@ -279,8 +279,8 @@ Proof.
 Claim (congruence). For every k ∈ ℤ, 3k + 1 ≡ 1 (mod 3).
 Proof.
   Let k ∈ ℤ.
-  Take c = −k.
-  Then 1 − (3k + 1) = 3·(−k).
+  Take c = k.
+  Then (3k + 1) − 1 = 3k.
 ∎
 
 Claim (even or odd). For every n ∈ ℤ, n is even or n is odd.

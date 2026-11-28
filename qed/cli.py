@@ -115,6 +115,22 @@ def cmd_suggest(args: argparse.Namespace) -> int:
     if len(goals) > 1:
         print(f"  (+{len(goals) - 1} more goal{'s' if len(goals) > 2 else ''})")
     shape = classify(goals[0])
+    if res.paper:  # a proof written as on paper: suggest sentences, never tactics
+        import re as _re
+
+        from .engine.insights import paper_move
+
+        print(f"\n  opener:   {paper_move(goals[0])}")
+        print(f"  question: {shape.question}")
+        if any(closes for _, closes, _ in session.hint(ps)):
+            print(f"  Lean can prove what's left from the lines above. Write:  Then {target}.")
+        facts = session.search(ps)
+        if facts:
+            m = _re.search(r"(?:exact|apply|refine)\s+([\w.']+)", facts[0])
+            if m:
+                print(f"  a library fact that gives it:  Then {target}, by {m.group(1)}.")
+        repl.close()
+        return 0
     print(f"\n  move:     {shape.move}")
     print(f"  question: {shape.question}")
     found = session.hint(ps)

@@ -1,7 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 8 · And, or, if and only if
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: <=> Case
+# @teaches: <=> Case Next Finally Otherwise
 #
 # THE IDEA
 #   You met  and / or  in chapter 2. Now: how to PROVE them, and how to USE
@@ -17,7 +17,7 @@
 #
 # THE WORDS
 #   Then P and Q.            one sentence can state both parts
-#   First, P.  Next, Q.      or one part per line (indent lines under one to
+#   First, P.  Next, Q.      or one part per line (Finally, R. for a third; indent lines under one to
 #                            prove it; without indentation it follows directly)
 #   Then P.                  for "P or Q": state the side that holds
 #   Case P:                  split into cases. Each case's lines are indented

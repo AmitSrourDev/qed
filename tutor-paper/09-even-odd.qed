@@ -91,7 +91,7 @@ Proof.
 ∎
 #
 # ── Congruence: a ≡ b (mod n) ────────────────────────────────────────────
-# a ≡ b (mod n), "a is congruent to b modulo n", means n divides b − a: a and b
+# a ≡ b (mod n), "a is congruent to b modulo n", means n divides a − b: a and b
 # leave the same remainder when divided by n.  17 ≡ 2 (mod 5).
 # (In group theory: a and b lie in the same class of ℤ modulo nℤ.)
 # Type:  a equiv b (mod n).   Chains work too, and so do chains of ∣.
@@ -100,12 +100,12 @@ Proof.
 2 ∣ 4 ∣ 12
 #
 # To PROVE a congruence, use its definition — a hidden ∃ again:
-#   3k + 1 ≡ 1 (mod 3) means 3 ∣ 1 − (3k + 1), and 1 − (3k + 1) = 3·(−k).
+#   3k + 1 ≡ 1 (mod 3) means 3 ∣ (3k + 1) − 1, and (3k + 1) − 1 = 3k.
 Claim (congruence). For every k ∈ ℤ, 3k + 1 ≡ 1 (mod 3).
 Proof.
   Let k ∈ ℤ.
-  Take c = −k.                           # 3 ∣ 1 − (3k + 1): choose the c with … = 3c
-  Then 1 − (3k + 1) = 3·(−k).
+  Take c = k.                            # 3 ∣ (3k + 1) − 1: choose the c with … = 3c
+  Then (3k + 1) − 1 = 3k.
 ∎
 #
 # ── Exercise 4b: the same proof, modulo 5 ─────────────────────────────────
@@ -156,8 +156,8 @@ Proof.
 #   Then b + d = a·c + a·e = a·(c + e), by (C) and (E).
 # @answer congruence_mod_five
 #   Let k ∈ ℤ.
-#   Take c = −k.
-#   Then 2 − (5k + 2) = 5·(−k).
+#   Take c = k.
+#   Then (5k + 2) − 2 = 5k.
 # @answer triple_even
 #   Let n ∈ ℤ.
 #   Suppose n is even.  (H)
