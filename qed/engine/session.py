@@ -229,7 +229,7 @@ class Session:
                 return LineResult("ok", "true  ✔", f"Lean proved it ({tac})", lean=head + tac)
             if errs and _statement_error(r, len(head)):
                 return LineResult("error", "✘ " + friendly(errs[0]), friendly(errs[0]), errs[0], lean=head + tac)
-        for tac in REFUTE_TACTICS:
+        for tac in _refute_tactics(prop, tr):
             code = f"example : ¬ ({prop}) := by {tac}"
             if not errors_of(self._cmd(code, env)):
                 lean.append(code)
@@ -457,9 +457,18 @@ def _defs_in(term: str, tr: Translator | None) -> list[str]:
     return [n for n in tr.defs if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.'])", term)]
 
 
-def _decide_tactics(prop: str, tr: Translator | None) -> list[str]:
+def _unfolding(prop: str, tr: Translator | None) -> list[str]:
+    """norm_num and simp told to unfold the `define`d names the statement mentions."""
     defs = _defs_in(prop, tr)
-    tactics = ([f"norm_num [{', '.join(defs)}]", f"simp [{', '.join(defs)}]"] if defs else []) + DECIDE_TACTICS
+    return [f"norm_num [{', '.join(defs)}]", f"simp [{', '.join(defs)}]"] if defs else []
+
+
+def _refute_tactics(prop: str, tr: Translator | None) -> list[str]:
+    return _unfolding(prop, tr) + REFUTE_TACTICS
+
+
+def _decide_tactics(prop: str, tr: Translator | None) -> list[str]:
+    tactics = _unfolding(prop, tr) + DECIDE_TACTICS
     if prop.startswith("∀"):
         tactics += [f"intros; {t}" for t in ("nlinarith", "linarith", "positivity", "omega", "simp")]
     if "![" in prop:  # vectors / matrices: compare entry by entry

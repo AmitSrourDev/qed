@@ -32,6 +32,11 @@ def test_calculator_values_are_verified(session):
     assert r[3].status == "false" and "n = 0" in r[3].inline
 
 
+def test_defined_statements_are_unfolded_both_ways(session):
+    report = session.check("define h = ¬(4 = 5)\nh\n¬h\ndefine p = (2 + 2 = 5)\np\n")
+    assert [report.results[i].status for i in (1, 2, 4)] == ["ok", "false", "false"]
+
+
 def test_goals_follow_each_step(session):
     report = session.check("claim c: all x in R: x > 0 => x^2 > 0\n  take x\n  assume h\n  positivity\nqed\n")
     assert "⊢ x > 0 → x ^ 2 > 0" in report.results[1].goals[0]
