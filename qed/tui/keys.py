@@ -6,7 +6,9 @@ import re
 from typing import TYPE_CHECKING
 
 from prompt_toolkit.document import Document
-from prompt_toolkit.filters import Condition, has_focus, vi_insert_mode, vi_navigation_mode
+from prompt_toolkit.clipboard import ClipboardData
+from prompt_toolkit.filters import Condition, has_focus, vi_insert_mode, vi_navigation_mode, vi_selection_mode
+from prompt_toolkit.selection import SelectionType
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.vi_state import InputMode
 
@@ -135,6 +137,13 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
         ui.viewer.close()
 
     # ── chapters ──
+    visual = vi_selection_mode & in_editor & ~in_cmd & ~in_palette
+
+    @kb.add("p", filter=visual)
+    @kb.add("P", filter=visual)
+    def _(event):  # vim: what you copied replaces the selection; p then holds what it replaced, P keeps it
+        paste_over_selection(event.current_buffer, event.app.clipboard, keep=event.data == "P")
+
     @kb.add(".", filter=normal)
     def _(event):  # vim's repeat: replay the keys of the last change (`3.` replays it three times)
         event.app.key_processor.feed_multiple(ui.dot.last * event.arg, first=True)
@@ -282,6 +291,33 @@ def smart_newline(buf) -> None:
     else:
         new = indent
     buf.insert_text("\n" + " " * new)
+
+
+def paste_over_selection(buf, clipboard, keep: bool = False) -> None:
+    """V…p / v…p: the selection is replaced by the clipboard; unless keep, the clipboard then
+    holds what was replaced (as in vim, so p again pastes it back)."""
+    data, doc = clipboard.get_data(), buf.document
+    if doc.selection is None:
+        return
+    if doc.selection.type == SelectionType.LINES:
+        start, end = doc.selection_range()
+        r0, r1 = doc.translate_index_to_position(start)[0], doc.translate_index_to_position(end)[0]
+        lines = doc.lines
+        replaced = ClipboardData("\n".join(lines[r0:r1 + 1]), SelectionType.LINES)
+        new = data.text.split("\n") if data.type == SelectionType.LINES else [data.text]
+        text = "\n".join(lines[:r0] + new + lines[r1 + 1:])
+        cursor = len("\n".join(lines[:r0])) + (1 if r0 else 0)
+        cursor += len(new[0]) - len(new[0].lstrip())  # on the first word, as vim leaves it
+    else:
+        rest, replaced = doc.cut_selection()
+        at = rest.cursor_position
+        put = f"\n{data.text}\n" if data.type == SelectionType.LINES else data.text
+        text = rest.text[:at] + put + rest.text[at:]
+        cursor = at + max(len(put) - 1, 0)
+    buf.selection_state = None
+    buf.document = Document(text, min(cursor, len(text)))
+    if not keep:
+        clipboard.set_data(replaced)
 
 
 def shift_line(buf, by: int) -> None:

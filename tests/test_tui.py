@@ -283,3 +283,18 @@ def test_yanked_lines_reach_the_system_clipboard(tmp_path, monkeypatch):
     press(ui, "V", "j", "y", "G", "p")
     assert sent == [(["pbcopy"], "one\ntwo\n")]
     assert ui.buffer.text == "one\ntwo\nthree\n\none\ntwo"  # p pastes every line, as before
+
+
+def test_p_over_a_selection_replaces_it(tmp_path):
+    ui = make_ui(tmp_path, "one\ntwo\nthree\nfour\n")
+    press(ui, "y", "y", "j", "V", "j", "p")  # copy a line, select two, paste over them
+    assert ui.buffer.text == "one\none\nfour\n"
+    ui = make_ui(tmp_path, "one\ntwo\nthree\nfour\n")
+    press(ui, "y", "y", "j", "V", "p", "j", "V", "p")  # p keeps what it replaced, as vim does
+    assert ui.buffer.text == "one\none\ntwo\nfour\n"
+    ui = make_ui(tmp_path, "one\ntwo\nthree\nfour\n")
+    press(ui, "y", "y", "j", "V", "P", "j", "V", "P")  # P keeps the copy
+    assert ui.buffer.text == "one\none\none\nfour\n"
+    ui = make_ui(tmp_path, "aa bb cc\n")
+    press(ui, "y", "w", "w", "v", "e", "p")  # within a line
+    assert ui.buffer.text == "aa aa  cc\n"
