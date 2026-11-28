@@ -18,7 +18,7 @@
 #
 # THE WORDS
 #   So P.  Hence P.  Thus P.    the same as Then: P follows from the line above.
-#   Also P.                     another fact, from the lines above.
+#   Also P.                     another fact: like Then, from the line above.
 #   Then a = b = c, by (H).     a CHAIN: Lean checks each link (with what you
 #                               cite), and the line then says a = c.
 #   Then P, since Q.            another kind of reason: Lean first checks Q,
@@ -108,7 +108,7 @@ Claim (scaled). Let a ∈ ℝ. If a·t ≥ 0 for every t ∈ ℝ, then a ≥ 0.
 Proof.
   Suppose a·t ≥ 0 for every t ∈ ℝ.  (H)
   In particular, a·1 ≥ 0, by (H) with t = 1.     # USE (H) at t = 1
-  So a ≥ 0.
+  So a ≥ 0.                                     # Lean already saw a·1 = a (∎ above); on paper, say it
 ∎
 #
 # ── Exercise 5: the same (H), another value ───────────────────────────────

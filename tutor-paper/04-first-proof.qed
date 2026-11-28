@@ -40,7 +40,7 @@
 #   Proof.                     the proof starts on the next line
 #   Let x ∈ ℝ.                 "for every x" to show: name the opponent's choice
 #   Then … .                   a sentence that follows (here: by algebra)
-#   ∎                          end of proof (Lean replies ∎ when it agrees)
+#   ∎                          end of proof (type qed; Lean replies ∎ when it agrees)
 #   …                          "not written yet": a gap Lean marks ⚠
 #
 # ── Worked example (solution shown) ──────────────────────────────────────

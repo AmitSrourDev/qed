@@ -57,6 +57,22 @@ def label_name(label: str) -> str:
     return f"L_{label}"
 
 
+def cite_of(name: str) -> str | None:
+    """A Lean name back to how a sentence cites it (label_name reversed): L_H → (H), l7 → line 7."""
+    if re.fullmatch(r"\(.+\)|line \d+", name):  # already as a sentence says it
+        return name
+    back = {"L_bigstar": "★", "L_dagger": "†", "L_ddagger": "‡"}
+    if name in back:
+        return f"({back[name]})"
+    m = re.fullmatch(r"L_star(\d*)", name)
+    if m:
+        return "(" + "*" * (int(m.group(1)) if m.group(1) else 1) + ")"
+    if name.startswith("L_"):
+        return f"({name[2:]})"
+    m = re.fullmatch(r"l(\d+)", name)
+    return f"line {m.group(1)}" if m else None
+
+
 def _depth_at(text: str, pos: int) -> int:
     depth = 0
     for ch in text[:pos]:

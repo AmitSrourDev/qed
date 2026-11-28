@@ -222,3 +222,38 @@ def paper_move(goal: str) -> str:
     if re.search(r"⊢\s*(?:LinearIndependent|.* are independent$)", goal):
         return "independent → Let s, t ∈ ℝ with s·u + t·v = 0. We must show s = 0 and t = 0."
     return PAPER_MOVES.get(classify(goal).key, PAPER_MOVES["other"])
+
+
+# ── sentences for a proof written as on paper (? and Space s) ───────────────
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _hypothesis_names(goal: str) -> list[str]:
+    """The names in a goal's hypotheses (`L_H1 L_H2 : x > 0`, or as shown: `(H1) : …`, `line 7 : …`), in order."""
+    names = []
+    for line in goal.split("⊢")[0].splitlines():
+        if " : " in line:
+            names += re.findall(r"\([^)]*\)|line \d+|[\w']+", line.split(" : ")[0])
+    return names
+
+
+def then_sentence(target: str, goal: str, strict: bool) -> str:
+    """`Then <what's left>.` In strict mode a sentence may use only the line above and what it
+    cites, and Lean's finisher doesn't say which lines it used: cite every labelled line."""
+    from ..lang.paper import cite_of
+
+    lines = [c for c in map(cite_of, _hypothesis_names(goal)) if c and not c.startswith("line")]
+    return f"Then {target}, by {_and(lines)}." if strict and lines else f"Then {target}."
+
+
+def library_sentence(target: str, tactic: str) -> tuple[str, str] | None:
+    """exact Left.mul_nonneg L_H1 L_H2 → (`Then …, by Left.mul_nonneg, (H1) and (H2).`, the fact's name)."""
+    from ..lang.paper import cite_of
+
+    m = re.search(r"(?:exact|apply|refine)\s+([\w.']+)", tactic)
+    if not m:
+        return None
+    lines = [c for c in map(cite_of, re.findall(r"[\w']+", tactic[m.end():])) if c]
+    return f"Then {target}, by {_and([m.group(1), *dict.fromkeys(lines)])}.", m.group(1)

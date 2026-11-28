@@ -23,8 +23,8 @@
 #   Then P.                  for "P or Q": state the side that holds
 #   Case P:                  split into cases. Each case's lines are indented
 #     <lines>                under it, and must finish what's left to show.
-#   Case Q:                  The cases must cover everything: cite the line
-#     <lines>                that says "P or Q", or use  Otherwise:  for the last.
+#   Case Q:                  The cases must cover everything: qed finds the line
+#     <lines>                that says "P or Q"; Otherwise:  covers what is left.
 #   P iff Q  /  P <=> Q      shows as  P ⇔ Q
 #   …, by the case.          a reason: the assumption of the case you are in
 #   |x|                      absolute value: x when x ≥ 0, and −x otherwise
@@ -43,7 +43,7 @@ Proof.
   Let x ∈ ℝ.
   Suppose x > 2.  (H)
   First, x > 0, by (H).          # READ ∧ · one part per line
-  Next, x > 1, by (H).           # the second part; together they finish ∎
+  Next, x > 1, by (H).           # the second part: both shown, ∎ confirms
 ∎
 #
 # ── Exercise 1: change the numbers only ───────────────────────────────────

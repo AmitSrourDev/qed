@@ -19,7 +19,7 @@
 #
 # AND ONE KEY
 #   Space o           on a claim with an empty proof: qed writes the OUTLINE —
-#                     the Let / Suppose / There is … lines the claim asks for,
+#                     the Let / Suppose / There is / Take lines the claim asks for,
 #                     with … where your mathematics goes. Try it on a boss.
 #
 # ┌─ THE WHOLE TOOLBOX ──────────────────────────────────────────────────────┐

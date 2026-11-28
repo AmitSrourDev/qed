@@ -80,7 +80,7 @@ Proof.
 #   There is no separate base case: the small n are a case where (IH) isn't
 #   needed. The lines after  By strong induction on n.  are not indented.
 #
-# ── Worked example 3: halves ─────────────────────────────────────────────
+# ── Worked example 2: halves ─────────────────────────────────────────────
 # Every n is 2a + b with b = 0 or 1. Small n: a = 0. Otherwise n − 2 is
 # smaller, so n − 2 = 2c + d, and n = 2(c + 1) + d.
 Claim (halves). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 2a + b and b < 2.
@@ -97,7 +97,7 @@ Proof.
     Then n = 2(c + 1) + d and d < 2, by (1) and the case.
 ∎
 #
-# ── Exercise 5: thirds ───────────────────────────────────────────────────
+# ── Exercise 4: thirds ───────────────────────────────────────────────────
 Claim (thirds). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 3a + b and b < 3.
 Proof.
   …

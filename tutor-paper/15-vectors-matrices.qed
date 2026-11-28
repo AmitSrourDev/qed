@@ -18,7 +18,7 @@
 #   SUBSCRIPTS name related things: u₁, u₂, u₃. Type  u1  (or u_1) and see u₁.
 #   A SEQUENCE u gives one value for every natural number: u₀, u₁, u₂, …
 #   Declare it with  Let u: ℕ → ℝ.  Then uᵢ means "term number i", and
-#   {u₁, …, uₙ} is the set of its first n terms.
+#   {u₁, …, uₙ} is the set of its terms number 1 to n.
 #
 #   (Chapter 17 does linear algebra abstractly: any vector space, subspaces, linear maps.)
 #
@@ -31,7 +31,7 @@
 #   A^T   A^-1               Aᵀ   A⁻¹        I_3             I₃ (identity)
 #   R^3                      ℝ³              u1   u_n        u₁   uₙ
 #   Let u: N -> R.           a sequence      i in 1..n       i ∈ 1..n
-#   {u1, ..., un}            {u₁, …, uₙ}     span {u, v}     all combinations a·u + b·v
+#   {u1, ..., u_n}           {u₁, …, uₙ}     span {u, v}     all combinations a·u + b·v
 #   Take a = 1 and b = 2.    choose two values at once
 #
 # FORGOT HOW TO TYPE SOMETHING?

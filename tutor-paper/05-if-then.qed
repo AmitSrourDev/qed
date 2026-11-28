@@ -18,7 +18,7 @@
 #       ∎
 #
 # THE WORDS
-#   if P then Q  /  P implies Q  /  P => Q     all show as  P ⇒ Q
+#   if P then Q  /  P implies Q  /  P => Q     all mean  P ⇒ Q  ("if … then" stays words)
 #   Suppose P.                    the goal is "if P then …": P is now known.
 #                                 It appears in the goal pane ABOVE ⊢.
 #   (H)  at the end of a line     a LABEL: a name for that line. Any of (H), (1),
@@ -27,7 +27,7 @@
 #                                 Lean checks it follows (by adding up the known
 #                                 facts, multiplying by numbers, algebra).
 #   Without a reason, "Then …" follows from the line just above.
-#   (The line  # qed: strict  at the top of every chapter from here on makes
+#   (The line  # qed: strict  at the top of every chapter makes
 #    this exact: Lean may use only the line above and the lines you cite.)
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐

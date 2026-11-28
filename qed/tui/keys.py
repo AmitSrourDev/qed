@@ -10,7 +10,7 @@ from prompt_toolkit.filters import Condition, has_focus, vi_insert_mode, vi_navi
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.vi_state import InputMode
 
-from ..engine.insights import hint_rung, rank, tactic_to_qed
+from ..engine.insights import hint_rung, library_sentence, rank, tactic_to_qed, then_sentence
 from ..help import VERBS, verb_help
 from ..lang.notation import lookup
 from ..lang.translate import split_subscript
@@ -425,7 +425,7 @@ def paper_hint(ui: "QedApp", goal: str, ps: int | None) -> None:
     def ask():
         found = ui.session.hint(ps) if ps is not None else []
         if any(closes for _, closes, _ in found):
-            ui.suggestion = f"Then {target}."
+            ui.suggestion = then_sentence(target, goal, getattr(ui.session, "strict", False))
             ui.say(f"💡 Lean can prove what's left from the lines above. Write:  {ui.suggestion}    (Space i inserts it)")
         else:
             ui.say("Lean can't close what's left in one step. Take a step first: the opener that fits (? twice), "
@@ -445,11 +445,10 @@ def search(ui: "QedApp") -> None:
     def ask():
         found = ui.session.search(ps)
         if found and res.paper:  # a sentence citing the fact by name
-            m = re.search(r"(?:exact|apply|refine)\s+([\w.']+)", found[0])
-            target = pretty_goal(goals[0], ui.ascii)[1]
-            if m:
-                ui.suggestion = f"Then {target}, by {m.group(1)}."
-                ui.say(f"🔎 Lean's library has it: {m.group(1)}. Write:  {ui.suggestion}    (Space i inserts it; "
+            fact = library_sentence(pretty_goal(goals[0], ui.ascii)[1], found[0])
+            if fact:
+                ui.suggestion, name = fact
+                ui.say(f"🔎 Lean's library has it: {name}. Write:  {ui.suggestion}    (Space i inserts it; "
                        f"K on the name says what it states)")
                 return
         if found:

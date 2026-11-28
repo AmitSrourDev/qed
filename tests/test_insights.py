@@ -32,3 +32,12 @@ def test_friendly_errors():
 def test_suggestions():
     assert rank(["grind", "positivity", "nlinarith"]) == ["positivity", "nlinarith", "grind"]
     assert tactic_to_qed("exact sq_nonneg x") == "use sq_nonneg(x)"
+
+
+def test_suggested_sentences_cite_the_lines_they_use():
+    from qed.engine.insights import library_sentence, then_sentence
+    goal = "x y : ℝ\n(H1) : 0 ≤ x\n(H2) : 0 ≤ y\n⊢ 0 ≤ x * y"
+    assert then_sentence("0 ≤ x · y", goal, strict=True) == "Then 0 ≤ x · y, by (H1) and (H2)."
+    assert then_sentence("0 ≤ x · y", goal, strict=False) == "Then 0 ≤ x · y."
+    sentence, name = library_sentence("0 ≤ x · y", "exact Left.mul_nonneg L_H1 L_H2")
+    assert name == "Left.mul_nonneg" and sentence == "Then 0 ≤ x · y, by Left.mul_nonneg, (H1) and (H2)."

@@ -47,6 +47,7 @@
 #   draws the symbols you would write on paper:
 #       for all → ∀     there is → ∃     x in R → x ∈ ℝ     >= → ≥     != → ≠
 #       x^2 → x²        v1 → v₁          implies → ⇒        iff → ⇔
+#       qed alone on a line → ∎ (the end of a proof)
 #   The symbol appears as soon as the words are complete (when you type the
 #   space after them). One backspace deletes a whole symbol. Words of a sentence,
 #   like Let, and, then, stay words.
