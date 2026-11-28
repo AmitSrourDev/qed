@@ -49,6 +49,7 @@ class QedApp:
         self.path = path
         cfg = config.load()
         symbols.configure(cfg.aliases)
+        self.indent = cfg.indent  # Tab / Shift-Tab in INSERT mode
         self.ascii = not cfg.symbols  # False: paper notation (∀ ∈ ℝ x² ∑ᵢ₌₀ⁿ) as you type; Space u switches
         text = self.render(path.read_text() if path.exists() else WELCOME)
         self.saved_text = text if path.exists() else ""

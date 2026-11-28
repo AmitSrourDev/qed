@@ -385,6 +385,9 @@ def finish_word(before: str, ascii: bool = False, context: str | None = None) ->
     """At Enter / Esc: a word or name at the very end of the line is complete too."""
     if not before or not _in_code(before):
         return None
+    if context == "sentence" and not ascii and before.strip() in ("qed", "QED"):  # the end of a paper proof
+        word = before.strip()
+        return len(word), "∎"
     if context in ("claim", "sentence") and not ascii:
         return _paper_finished(before, context)
     if ascii:

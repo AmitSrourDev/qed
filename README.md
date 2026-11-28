@@ -242,7 +242,7 @@ mode, so each sentence says what it follows from. Answers fill the `…` gaps;
 
 ## Editor keys
 
-All the usual vi editing (`hjkl w b gg 42G 0 $ r dd yy p u Ctrl-r`, counts, visual mode). Plus:
+All the usual vi editing (`hjkl w b gg 42G 0 $ r dd yy p u Ctrl-r .`, counts, visual mode). Plus:
 
 | Key | Does |
 |---|---|
@@ -255,6 +255,7 @@ All the usual vi editing (`hjkl w b gg 42G 0 $ r dd yy p u Ctrl-r`, counts, visu
 | `Space f` | fact list by topic |
 | `Space u` | paper notation ⇄ plain ASCII, whole file |
 | `Ctrl-k` (insert) / `Space n` | notation palette: every symbol by group, searchable |
+| `Tab` `Shift-Tab` (insert) | move the line right / left by `indent` spaces (2; set it in `~/.qed/config.toml`) |
 | `/` `n` `N` | search the file, like vim |
 | `]e` `[e` | next / previous problem |
 | `:w :q :wq :e file` | as in vim |

@@ -227,3 +227,28 @@ def test_dot_repeats_the_last_change(tmp_path):
     ui = make_ui(tmp_path, "abcdef\n")
     press(ui, "x", "u", "2", ".")  # undo isn't a change; a count repeats it
     assert ui.buffer.text == "cdef\n"
+
+
+def test_ctrl_r_redoes_what_u_undid(tmp_path):
+    ui = make_ui(tmp_path, "abc\n")
+    press(ui, "x", "x", "u", "u", "<c-r>")
+    assert ui.buffer.text == "bc\n"
+    press(ui, "<c-r>")
+    assert ui.buffer.text == "c\n"
+
+
+def test_tab_moves_the_line_and_shift_tab_moves_it_back(tmp_path):
+    ui = make_ui(tmp_path, "Then x > 0\n")
+    press(ui, "A", "<tab>", "<tab>")
+    assert ui.buffer.text == "    Then x > 0\n"
+    press(ui, "A", "<s-tab>", "<s-tab>", "<s-tab>", "!")  # never past the margin; the cursor stays at the end
+    assert ui.buffer.text == "Then x > 0!\n"
+
+
+def test_K_explains_the_end_of_a_proof_and_qed_becomes_it(tmp_path):
+    ui = make_ui(tmp_path, "Claim (c). 1 = 1.\nProof.\n  Then 1 = 1.\nqed")
+    ui.buffer.cursor_position = len(ui.buffer.text)
+    ui.finish_word(ui.buffer)
+    assert ui.buffer.text.endswith("\n∎")
+    keys.hover(ui)
+    assert "end of a proof" in ui.message

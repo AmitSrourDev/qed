@@ -432,7 +432,8 @@ See also: |editing| · |keys|""",
   Esc            back to NORMAL mode                  r x   replace / delete a character
   dd  yy  p      delete, copy, paste a line           u  Ctrl-r   undo, redo
   cw  ciw        change a word                        .     repeat the last change
-In INSERT mode, Enter indents proof steps under a claim; Ctrl-k opens the notation palette.
+In INSERT mode, Enter indents proof steps under a claim; Ctrl-k opens the notation palette;
+Tab / Shift-Tab move the line right / left (indent = 2 in ~/.qed/config.toml).
 
 See also: |moving| · |symbols|""",
 }

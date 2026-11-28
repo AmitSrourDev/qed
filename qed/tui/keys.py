@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from prompt_toolkit.document import Document
 from prompt_toolkit.filters import Condition, has_focus, vi_insert_mode, vi_navigation_mode
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.vi_state import InputMode
@@ -138,6 +139,11 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
     def _(event):  # vim's repeat: replay the keys of the last change (`3.` replays it three times)
         event.app.key_processor.feed_multiple(ui.dot.last * event.arg, first=True)
 
+    @kb.add("c-r", filter=normal, save_before=lambda e: False)
+    def _(event):  # vim's redo (prompt_toolkit has Ctrl-r start a backward search; / and ? still search)
+        for _ in range(event.arg):
+            event.current_buffer.redo()
+
     @kb.add("g", "t", filter=normal)
     def _(event):
         from .commands import step
@@ -169,6 +175,14 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
         ui.finish_word(buf)
         event.app.vi_state.input_mode = InputMode.NAVIGATION
         buf.cursor_position += buf.document.get_cursor_left_position()
+
+    @kb.add("tab", filter=insert)
+    def _(event):  # the line moves right by `indent` spaces (~/.qed/config.toml), wherever the cursor is
+        shift_line(event.current_buffer, ui.indent)
+
+    @kb.add("s-tab", filter=insert)
+    def _(event):
+        shift_line(event.current_buffer, -ui.indent)
 
     @kb.add("backspace", filter=insert)
     def _(event):  # ∑ᵢ₌₀ⁿ is one symbol: one backspace removes it
@@ -255,13 +269,13 @@ def smart_newline(buf) -> None:
     line = buf.document.current_line_before_cursor
     stripped = line.strip()
     indent = len(line) - len(line.lstrip())
-    if stripped == "qed" and indent:
+    if stripped in ("qed", "∎") and indent:
         buf.delete_before_cursor(len(line))
-        buf.insert_text("qed")
+        buf.insert_text(stripped)
         indent = 0
     if stripped.startswith("claim") and " by " not in stripped:
         new = indent + 2
-    elif stripped == "qed":
+    elif stripped in ("qed", "∎"):
         new = 0
     elif stripped.startswith("calc"):
         new = indent + 3
@@ -270,13 +284,24 @@ def smart_newline(buf) -> None:
     buf.insert_text("\n" + " " * new)
 
 
+def shift_line(buf, by: int) -> None:
+    """Move the cursor's line right by `by` spaces, or left (never past the margin); the cursor moves with its text."""
+    doc = buf.document
+    start, line = doc.cursor_position - doc.cursor_position_col, doc.current_line
+    lead = len(line) - len(line.lstrip(" "))
+    by = max(by, -lead)
+    text = doc.text[:start] + " " * (lead + by) + doc.text[start + lead:]
+    buf.document = Document(text, max(start, doc.cursor_position + by))
+
+
 def word_at_cursor(ui: "QedApp") -> str:
     """The word (or math symbol) under the cursor; else the next one on the line; else the first."""
     doc = ui.buffer.document
     line, col = doc.current_line, doc.cursor_position_col
-    if col < len(line) and line[col] in BACK:
+    marks = "".join(BACK) + "∎"  # math symbols, and the end of a proof
+    if col < len(line) and line[col] in marks:
         return line[col]
-    words = list(re.finditer(r"[\w.']+|[" + re.escape("".join(BACK)) + "]", line))
+    words = list(re.finditer(r"[\w.']+|[" + re.escape(marks) + "]", line))
     for m in words:
         if m.start() <= col <= m.end():
             return m.group().strip(".")
