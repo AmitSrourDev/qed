@@ -112,6 +112,14 @@ class Range(Expr):
 
 
 @dataclass
+class SetImage(Expr):
+    """{f(x) | x ∈ A}: the values of f on A."""
+    body: Expr
+    var: str
+    domain: Expr
+
+
+@dataclass
 class SetBuilder(Expr):
     var: str
     domain: Expr

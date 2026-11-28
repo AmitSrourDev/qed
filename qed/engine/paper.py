@@ -51,7 +51,7 @@ HYP_FORMS = ["LinearIndependent.pair_iff", "independent3_iff", "even_iff_exists_
 LATTICE = ["exact bot_le", "exact le_top", "exact inf_le_left", "exact inf_le_right", "exact le_sup_left",
            "exact le_sup_right", "exact le_rfl", "(apply Submodule.span_mono; intro x hx; simp_all)",
            "(apply Submodule.span_mono; intro x hx; simp at hx ⊢; tauto)"]
-TRANSITIVE = {"==", "<", "<=", ">", ">="}
+TRANSITIVE = {"==", "<", "<=", ">", ">=", "dvd"}
 
 
 @dataclass
@@ -77,6 +77,8 @@ class State:
     done_ps: int | None = None  # the state just before a line finished the goal (a restatement is checked there)
     parts: dict[str, list[str]] = field(default_factory=dict)  # an 'and' line → its two parts
     target: int = 0  # the current block is finished when this many goals are left
+    last_alt: str | None = None  # the standard step behind the last 'then' (Similarly, … tries it first)
+    prev_case: tuple[str, list] | None = None  # the case before this one: its assumption and its steps
 
     @property
     def last(self) -> str | None:
@@ -87,7 +89,8 @@ class State:
         return {"env": {**self.env, "__aliases__": dict(self.env.get("__aliases__", {}))},
                 "labels": dict(self.labels), "facts": list(self.facts), "by_line": dict(self.by_line),
                 "shown": dict(self.shown), "parts": dict(self.parts), "target": self.target,
-                "done_ps": self.done_ps, "ih": dict(self.ih), "after_gap": self.after_gap}
+                "done_ps": self.done_ps, "ih": dict(self.ih), "after_gap": self.after_gap,
+                "prev_case": self.prev_case}
 
     def restore(self, saved: dict) -> None:
         for k, v in saved.items():
@@ -445,7 +448,8 @@ class PaperProver:
                      st.labels, st.facts, st.by_line, st.shown), before=before, ps_before=ps_before, kind=s.kind)
         st.failed = True
         for c in s.children:
-            self._blocked(c)
+            if c.lineno != s.lineno:  # `Base case: 0 ≥ 0.` — the part after the colon is this same line
+                self._blocked(c)
 
     def _ok(self, s: A.Sentence, st: State, tac: str | None, before, ps_before, inline: str = "✔", detail: str = "",
             status: str = "ok") -> None:
@@ -521,6 +525,8 @@ class PaperProver:
                 if bindings:
                     args = " ".join(f"({lean_name(n)} := {self.term(v, st)})" for n, v in bindings)
                     cites.append(f"({name} {args})")
+                    st.shown[cites[-1]] = f"({label}) with " + ", ".join(
+                        f"{n} = {pretty_expr(self.term(v, st))}" for n, v in bindings)
                 else:
                     cites.append(name)
             for t in r.terms:
@@ -566,7 +572,10 @@ class PaperProver:
             alts += ["rfl", f"(simp only [{d}]; done)", f"(simp only [{d}]; positivity)", f"(simp only [{d}] at *; linarith)",
                      f"(norm_num [{d}])", f"(simp only [{d}] at *; nlinarith)", f"(simp [{d}] at *; linarith)"]
         if shape == "false":
-            alts += ["linarith", "(norm_num at *)", "omega", "contradiction", "(simp_all; done)", "tauto", "nlinarith"]
+            alts += ["linarith", "(norm_num at *)", "omega", "contradiction", "(simp_all; done)", "tauto", "nlinarith",
+                     "(simp only [← Int.not_even_iff_odd, ← Nat.not_even_iff_odd] at *; contradiction)",  # even vs odd
+                     "(simp only [← Int.not_odd_iff_even, ← Nat.not_odd_iff_even] at *; contradiction)",
+                     "(simp_all [← Int.not_even_iff_odd])"]
             alts += [f"exact {a} {b}" for a in cites for b in st.facts if a != b]
             alts += [f"exact absurd {b} {a}" for a in cites for b in st.facts if a != b]
         elif shape == "arith":
@@ -603,7 +612,7 @@ class PaperProver:
                 except QedSyntaxError:
                     continue
                 each += [a for a in self._structure_alternatives(part, pl, cites, st) if "\n" not in a]
-            fast = ["assumption", "linarith", "positivity", "norm_num"]
+            fast = ["assumption", "linarith", "positivity", "norm_num", "omega"]
             slow = ["tauto", "(simp_all; done)"]  # last: a slow one would use up the budget of the rest
             holes = ", ".join("?_" for _ in parts)
             alts.append(f"(refine ⟨{holes}⟩ <;> first | "  # each must finish its part, not just make progress
@@ -616,11 +625,33 @@ class PaperProver:
         elif shape == "exists":
             alts += [f"(obtain ⟨r, hr⟩ := {c}; exact ⟨r, by first | linarith | (subst_vars; ring) | omega | simp_all⟩)"
                      for c in cites] + ["(exact ⟨_, ‹_›⟩)"]
+            if re.match(r"(Even|Odd)\b", lean):  # n odd gives n² odd; a product with an even factor is even
+                alts += ["exact Odd.pow ‹_›", "exact Even.pow ‹_› (by norm_num)", "exact Int.odd_mul.mpr ⟨‹_›, ‹_›⟩",
+                         "exact Nat.odd_mul.mpr ⟨‹_›, ‹_›⟩", "exact (Even.mul_right ‹_› _)", "exact (Even.mul_left ‹_› _)",
+                         "(simp_all [parity_simps])"]
         elif shape == "set":
             alts += [f"exact {c} (by tauto)" for c in cites] + [f"exact {c} (by simp_all)" for c in cites]
             alts += ["(intro x hx; simp at hx ⊢; tauto)", "(simp only [Set.mem_inter_iff, Set.mem_union, Set.mem_sdiff, Set.mem_ofPred_eq, Set.mem_compl_iff] at *; tauto)", "(exact ⟨by tauto, by tauto⟩)", "(simp_all; done)", "tauto",
                      "(exact Set.Subset.antisymm ‹_› ‹_›)", "(intro x hx; simp_all)", "(ext x; simp_all)"]
             alts += [f"(exact {c} ‹_›)" for c in cites]
+        for c in cites:
+            if c.startswith("("):  # a library fact: maybe an 'if and only if', maybe needing rewriting
+                alts += [f"exact ({c}).mpr ‹_›", f"exact ({c}).mp ‹_›", f"exact ({c}).mpr (by tauto)",
+                         f"(rw [{c}]; first | assumption | tauto | (constructor <;> linarith))",
+                         f"(simp only [{c}] at *; first | assumption | tauto | linarith)", f"(rw [← {c}]; assumption)"]
+        eqs = [c for c in cites if re.fullmatch(r"[\w']+", c)]
+        alts += [f"exact ({a}).trans ({b})" for a in eqs for b in eqs if a != b]  # e = e·f and e·f = f give e = f
+        alts += [f"exact ({a}).trans ({b}).symm" for a in eqs for b in eqs if a != b]
+        if "|" in lean:  # absolute values: |e| ≥ 0, e ≤ |e|, −|e| ≤ e, and the definition by cases
+            inner = list(dict.fromkeys(m.group(1) for m in re.finditer(r"\|([^|]+)\|", lean)))[:3]
+            facts = ", ".join(f"abs_nonneg ({x}), le_abs_self ({x}), neg_abs_le ({x})" for x in inner)
+            alts += [f"linarith [{facts}]" if facts else "skip", f"(rw [abs_of_nonneg (by linarith)]; try linarith)",
+                     f"(rw [abs_of_neg (by linarith)]; try linarith)", "(rw [abs_le]; constructor <;> linarith)",
+                     "(rw [abs_lt]; constructor <;> linarith)", f"nlinarith [{facts}]" if facts else "skip",
+                     "(simp [abs_of_nonneg, abs_of_neg, *])"]
+        if re.search(r" [<>] ", lean):  # x ≤ 0 and x ≠ 0 give x < 0 (after Otherwise, say)
+            alts.append("(push_neg at *; first | exact lt_of_le_of_ne ‹_› ‹_› | exact lt_of_le_of_ne ‹_› (Ne.symm ‹_›) "
+                        "| exact lt_of_le_of_ne' ‹_› ‹_› | exact lt_of_le_of_ne' ‹_› (Ne.symm ‹_›))")
         alts += self._structure_alternatives(e, lean, cites, st)
         if st.last:  # rewrite the line above with what you cite
             alts += [f"(have hfw := {st.last}; rw [{c}] at hfw; first | exact hfw | simpa using hfw)" for c in cites
@@ -748,6 +779,9 @@ class PaperProver:
             plean = self.term(prop, st)
             if st.ih.get("ih") and not contra:  # Induction step: Suppose P(k).  (IH)
                 cands.append(f"have {name} : {plean} := {st.ih['ih']}")
+                if st.ih.get("strong") and isinstance(prop, A.Binder) and prop.quant == "all":
+                    cands.append(f"have {name} : {plean} := by intro _m; intros; apply {st.ih['ih']} <;> "
+                                 f"first | assumption | omega | linarith | simp_all")
             cands.append(f"intro ({name} : {plean})")
             if contra:
                 opposite = self._opposite_of_goal(st, plean)
@@ -903,6 +937,20 @@ class PaperProver:
         self._ok(s, st, won, before, ps_before)
         return Node(won)
 
+    def _s_define(self, s: A.Sentence, st: State) -> Node | None:
+        """Let m = n! + 1.  A new name for a value, never a choice: from now on m means n! + 1."""
+        before, ps_before = list(st.goals), st.ps
+        name, value = s.args["name"], s.args["value"]
+        if st.bound(name):
+            raise QedSyntaxError(f"{name} already names something above. Choose a new letter.")
+        v = self.term(value, st)
+        errs = errors_of(self.s._tac(f"have _value := ({v})", st.ps))  # every name in the value must be known
+        if errs:
+            raise QedSyntaxError(paper_friendly(errs[0]))
+        st.env["__aliases__"][name] = value
+        self._ok(s, st, None, before, ps_before, "✔", f"{name} stands for {pretty_expr(v)}")
+        return None
+
     def _s_obtain(self, s: A.Sentence, st: State) -> Node | None:
         before, ps_before = list(st.goals), st.ps
         self._pending: list[Node] = []
@@ -928,6 +976,9 @@ class PaperProver:
             pieces = [p for n in names for p in (lean_name(n), f"(h{lean_name(n)} : {lean_name(n)} ∈ {dom})")]
         pat = "⟨" + ", ".join(pieces + [f"({hyp} : {plean})"]) + "⟩"
         cands = [f"obtain {pat} := {c}" for c in cites]
+        cands += [f"obtain {pat} := {c}{us}" for c in cites for us in (  # (IH) with m = n − 2: its 'if' part too
+                  " (by first | assumption | omega | linarith)",
+                  " (by first | assumption | omega | linarith) (by first | assumption | omega | linarith)")]
         cands += [f"(rw [{pf}] at {c}; obtain {pat} := {c})" for c in cites if re.fullmatch(r"[\w']+", c)
                   for pf in HYP_FORMS]
         binder = " ".join(lean_name(n) for n in names) + (f" : {self.tr.type_term(domain, st.env).text}" if k else "")
@@ -977,7 +1028,10 @@ class PaperProver:
             plean = variants[0]
             tac = None
             for plean in variants:
-                alts = self._strictly(self._alternatives(prop, plean, cites, st, defs), cites, st)
+                alts = self._alternatives(prop, plean, cites, st, defs)
+                if s.args.get("opener") == "Similarly" and st.last_alt:
+                    alts = [st.last_alt] + alts  # the same kind of step as the line before
+                alts = self._strictly(alts, cites, st)
                 tac, resp, errs = self._send([f"have {name} : {plean} := by {a}" for a in alts], st, budget=True)
                 if tac is not None:
                     break
@@ -987,6 +1041,7 @@ class PaperProver:
                 self._cant_see(s, st, plean, cites, before, ps_before)
                 return None
             self._advance(st, resp)
+            st.last_alt = tac.split(":= by ", 1)[1] if ":= by " in tac else None
         self._remember(st, name)
         node_list = self._pending + [Node(tac)] + (self._split_and(prop, name, st) if not chain else [])
         links = getattr(self, "_chain_links", None)
@@ -1058,6 +1113,8 @@ class PaperProver:
         strict = any(o in ("<", ">") for o in ops)
         down = any(o in (">", ">=") for o in ops)
         rel = (">" if strict else "≥") if down else (("<" if strict else "≤") if any(o != "==" for o in ops) else "=")
+        if "dvd" in ops:  # a ∣ b ∣ c gives a ∣ c
+            rel = "∣"
         body = "\n".join(f"    {terms[0] if k == 0 else '_'} {sym} {rhs} := by {proof}" for k, (sym, rhs, proof) in enumerate(links))
         tac = f"have {name} : {terms[0]} {rel} {terms[-1]} := by\n  calc\n{body}"
         won, resp, errs = self._send([tac], st)
@@ -1106,7 +1163,9 @@ class PaperProver:
             msg = ("The two sides aren't equal by algebra. Is the line true? Try a number, e.g. 1. "
                    "If it rests on an earlier line, say so: … by (label)")
         else:
-            src = ", ".join(st.shown.get(c, c) or "the line above" for c in cites) if cites else "the lines above"
+            whole = [c for c in cites if not any(c in parts for parts in st.parts.values() if any(p in cites for p in parts) and
+                                                 next((k for k, v in st.parts.items() if c in v), None) in cites)]
+            src = ", ".join(st.shown.get(c, c) or "the line above" for c in whole) if whole else "the lines above"
             msg = (f"I can't see why this follows from {src}. Add a line in between, or say why: "
                    "… by (label)  or  … since …")
             if relation:
@@ -1296,7 +1355,7 @@ class PaperProver:
                 if not props:
                     self._fail(c, st, "Otherwise needs a Case before it.", before, ps_before)
                     return None
-                props.append(f"¬({props[-1]})")
+                props.append(" ∧ ".join(f"¬({q})" for q in props))  # none of the cases above
             else:
                 props.append(self.term(c.args["prop"], st))
             names.append(self._fact_name(c, st, c.label) if c.label else f"case{c.lineno + 1}")
@@ -1308,7 +1367,7 @@ class PaperProver:
         disj = " ∨ ".join(f"({p})" for p in props)
         self._pending = []
         cites, _ = self._cites(first, st)
-        alts = ["tauto", "exact em _", "exact le_or_lt _ _", "exact lt_or_le _ _", "exact lt_or_ge _ _",
+        alts = ["tauto", "omega", "exact em _", "exact le_or_lt _ _", "exact lt_or_le _ _", "exact lt_or_ge _ _",
                 "exact Int.even_or_odd _", "exact Nat.even_or_odd _", "exact lt_trichotomy _ _", "exact eq_or_ne _ _",
                 "exact (eq_or_ne _ _).symm",
                 f"(by_cases hc : {props[0]}; exact Or.inl hc; exact Or.inr (by push_neg at hc; first | exact hc | linarith | omega))",
@@ -1335,7 +1394,9 @@ class PaperProver:
                      ps_before if k == 0 else st.ps, "✔", f"in this case: {props[k]}")
             target = len(st.goals) - 1
             st.target, st.done_ps = target, None
-            inner = self._block(c.children, st)
+            st.prev_case = (names[k - 1], blocks[-1]) if k and blocks else None
+            pre = self._split_none(c, k, names[k], st) if c.kind == "otherwise" and k >= 2 else []
+            inner = pre + self._block(c.children, st)
             ok = not st.failed and self._finish_part(c, st, target, inner)
             st.restore(saved)
             if not ok:
@@ -1345,6 +1406,86 @@ class PaperProver:
             blocks.append([])
         return _seq(self._pending + [Node(won, blocks, bullets=True)])
 
+    def _split_none(self, c: A.Sentence, k: int, name: str, st: State) -> list[Node]:
+        """Otherwise (after two or more cases): 'none of the above' is one fact per case too."""
+        pieces = [f"{name}_{j + 1}" for j in range(k)]
+        won, resp, _ = self._send([f"have ⟨{', '.join(pieces)}⟩ := {name}"], st)
+        if won is None:
+            return []
+        self._advance(st, resp)
+        for j, piece in enumerate(pieces):
+            st.shown[piece] = f"{st.shown.get(name, name)}, part {j + 1}"
+        st.parts[name] = pieces
+        return [Node(won)]
+
+    def _s_similarly(self, s: A.Sentence, st: State) -> Node | None:
+        """Similarly.  (a whole case): the steps of the case before, with this case's assumption."""
+        before, ps_before = list(st.goals), st.ps
+        if st.prev_case is None:
+            raise QedSyntaxError("'Similarly.' on its own line finishes a case the way the case before it was "
+                                 "finished; here there is no case before. Write the steps out.")
+        cands = []
+        if st.prev_case and st.prev_case[1] and st.facts:
+            old, nodes = st.prev_case
+            script = re.sub(rf"(?<![\w']){re.escape(old)}(?![\w'])", st.facts[-1], _emit(nodes, 2))
+            cands.append("(\n" + script + ")")
+        cands += self._strictly([a for a in self._alternatives(None, _raw_target(before[0]), [], st)
+                                 if not a.startswith("exact ")], [], st)
+        won, resp, errs = self._send(cands, st, budget=True, close=True)
+        if won is None:
+            self._fail(s, st, "This case isn't the same as the one before for Lean: write its steps out.",
+                       before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before, "✔", "the same steps as the case before")
+        return Node(won)
+
+    def _s_contrapositive(self, s: A.Sentence, st: State) -> Node | None:
+        """We prove the contrapositive: if not Q then not P.  (what's left is: if P then Q)"""
+        before, ps_before = list(st.goals), st.ps
+        raw = _raw_target(before[0])
+        prop = s.args.get("prop")
+        if prop is None:
+            cands = ["contrapose!", "contrapose"]
+        else:
+            if not (isinstance(prop, A.BinOp) and prop.op == "=>"):
+                raise QedSyntaxError("Write the contrapositive as  if … then … .")
+            a, b = self.term(prop.left, st), self.term(prop.right, st)
+            from_a = "first | exact ha | (push_neg; exact ha) | (push_neg; linarith) | (push_neg; omega) | linarith | omega"
+            to_b = "first | exact hb | (push_neg at hb ⊢; first | exact hb | linarith | omega) | tauto"
+            cands = [f"suffices hcp : ({a}) → ({b}) by {closer}" for closer in (
+                "tauto", "(intro hp; by_contra hq; exact absurd hp (hcp hq))",
+                f"(contrapose!; intro ha; have hb := hcp (by {from_a}); {to_b})")]
+        if "→" not in raw:
+            raise QedSyntaxError(f"What's left to show isn't 'if … then …', so it has no contrapositive. "
+                                 f"It is:  {_goal_line(self.display(before[0], st))}")
+        won, resp, errs = self._send(cands, st, budget=True)
+        if won is None:
+            self._fail(s, st, "That isn't the contrapositive of what's left to show:  "
+                       f"{_goal_line(self.display(before[0], st))}.  Swap the two sides and negate both.",
+                       before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        self._ok(s, st, won, before, ps_before, "✔", "now show the contrapositive")
+        return Node(won)
+
+    def _strong_induction(self, s: A.Sentence, st: State) -> Node | None:
+        """By strong induction on n.  The rest of the block shows the claim for n, using it for every m < n."""
+        before, ps_before = list(st.goals), st.ps
+        var = s.args["var"]
+        ih = label_name("IH")
+        won, resp, errs = self._send([f"induction' {lean_name(var)} using Nat.strong_induction_on with "
+                                      f"{lean_name(var)} {ih}"], st)
+        if won is None:
+            self._fail(s, st, f"Lean can't do strong induction on {var} here. Is {var} a natural number you "
+                       f"introduced with Let?", before, ps_before, errs[0] if errs else "")
+            return None
+        self._advance(st, resp)
+        st.ih = {"var": var, "ih": ih, "strong": "yes"}
+        st.labels["IH"], st.shown[ih] = ih, "(IH)"
+        self._ok(s, st, won, before, ps_before, "✔", f"show it for {var}, using it for every smaller number (IH)")
+        return Node(won)
+
     def _induction(self, s: A.Sentence, parts: list[A.Sentence], st: State) -> Node | None:
         before, ps_before = list(st.goals), st.ps
         if st.failed:
@@ -1352,6 +1493,14 @@ class PaperProver:
             for p in parts:
                 self._blocked(p)
             return None
+        if s.args.get("strong"):
+            if parts:
+                self._fail(s, st, "Strong induction has no separate base case or step: the lines after it show "
+                           "the claim for n, using it for every smaller number (IH).", before, ps_before)
+                for p in parts:
+                    self._blocked(p)
+                return None
+            return self._strong_induction(s, st)
         kinds = [p.kind for p in parts]
         if kinds != ["base", "step"]:
             self._fail(s, st, "After  By induction on n.  write  Base case: …  and then  Induction step: …",
@@ -1404,6 +1553,7 @@ def _has_names(e, env: dict) -> bool:
 
 
 EQUIV = ("first | (push_neg; rfl) | (push_neg; exact Iff.rfl) | (simp only [not_le, not_lt, ne_eq, not_not]) | "
+         "(simp only [Int.not_even_iff_odd, Nat.not_even_iff_odd, Int.not_odd_iff_even, Nat.not_odd_iff_even]) | "
          "(constructor <;> intro hh <;> push_neg at * <;> first | exact hh | linarith | omega | tauto) | tauto")
 
 

@@ -263,6 +263,7 @@ def _in_code(line: str) -> bool:
 PAPER_PHRASES = {"for all": "∀", "for every": "∀", "for each": "∀", "for any": "∀"}
 CLAIM_PHRASES = {"there exists": "∃", "there exist": "∃", "there is": "∃", "there are": "∃"}
 PAPER_WORDS = {"implies": "⇒", "iff": "⇔", "notin": "∉", "oplus": "⊕", "otimes": "⊗", "odot": "⊙",
+               "setminus": "∖", "circ": "∘", "compose": "∘",
                "sqrt": "√", "pi": "π"}
 AFTER_MATH = {"in": "∈", "subset": "⊆", "sub": "⊆", "union": "∪", "cup": "∪", "cap": "∩", "intersect": "∩",
               "divides": "∣", "dvd": "∣", "equiv": "≡"}
@@ -319,7 +320,7 @@ def live(before: str, ascii: bool = False, context: str | None = None) -> tuple[
             return len(m.group(0)), sigma(*m.groups())
     if before.endswith("^-1"):  # powers
         return 3, "⁻¹"
-    if before[-2:-1] == "^" and (last.isdigit() or last == "T"):
+    if before[-2:-1] == "^" and (last.isdigit() or last in "Tc"):  # x^2 → x², Aᵀ, A^c → Aᶜ (complement)
         return 2, SUP[last]
     if last.isdigit() and before[-2:-1] and before[-2] in "⁰¹²³⁴⁵⁶⁷⁸⁹" and before[-3:-1] != "⁻¹":
         return 1, SUP[last]

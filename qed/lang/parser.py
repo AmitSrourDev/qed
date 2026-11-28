@@ -26,7 +26,7 @@ INFIX = {
     "==": 50, "=": 50, "!=": 50, "<": 50, "<=": 50, ">": 50, ">=": 50,
     "in": 50, "notin": 50, "sub": 50, "ssub": 50, "dvd": 50, "equiv": 50,
     "+": 60, "-": 60, "cup": 60,
-    "*": 70, "/": 70, "mod": 70, "cap": 70,
+    "*": 70, "/": 70, "mod": 70, "cap": 70, "diff": 70,
     "^": 85,
     "⊕": 60, "△": 60, "⊗": 70, "⊙": 70, "⋆": 70, "∘": 80,  # your own operations (define a ⊕ b = …)
 }
@@ -317,6 +317,8 @@ class ExprParser:
 
     def juxtaposed(self, left: A.Expr) -> bool:
         """Does the next token multiply `left` just by standing next to it?"""
+        if isinstance(left, A.Postfix) and left.op == "inv" and self.peek().text == "(":
+            return True  # f⁻¹(B): a preimage, even inside a binder's domain
         if self.no_juxt:
             return False
         t = self.peek()
@@ -376,6 +378,9 @@ class ExprParser:
         if self.at("T"):
             self.next()
             return A.Postfix("T", base)
+        if self.at("compl"):
+            self.next()
+            return A.Postfix("compl", base)
         if self.at("-") and self.peek(1).kind == "num" and self.peek(1).text == "1":
             self.i += 2
             return A.Postfix("inv", base)
@@ -494,6 +499,19 @@ class ExprParser:
                 self.expect("}")
                 return A.SetBuilder(var, domain, cond)
             self.i = save
+        save = self.i  # {f(x) | x ∈ A}: the values of an expression
+        try:
+            body = self.expr(0)
+            if self.at("|") and self.peek(1).kind == "name" and self.peek(2).text == "in":
+                self.next()
+                var = self.ident()
+                self.expect("in")
+                domain = self.expr(INFIX["in"])
+                self.expect("}")
+                return A.SetImage(body, var, domain)
+        except QedSyntaxError:
+            pass
+        self.i = save
         items: list[A.Expr] = []
         if self.at("}"):
             self.next()

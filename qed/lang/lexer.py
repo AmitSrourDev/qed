@@ -31,7 +31,7 @@ UNICODE = {
     "∀": "all", "∃": "some", "→": "=>", "↔": "<=>", "∧": "and", "∨": "or", "¬": "not",
     "≤": "<=", "≥": ">=", "≠": "!=", "∈": "in", "∉": "notin", "⊆": "sub", "∩": "cap",
     "∪": "cup", "∣": "dvd", "ℕ": "ℕ", "ℤ": "ℤ", "ℚ": "ℚ", "ℝ": "ℝ", "ℂ": "ℂ", "·": "*",
-    "×": "*", "∑": "sum", "(+)": "⊕", "⇒": "=>", "⇔": "<=>", "⟹": "=>", "⟺": "<=>", "−": "-", "√": "sqrt", "π": "pi", "∅": "empty", "…": "...", "≡": "equiv", "⊂": "ssub", "⊤": "top", "⊥": "bot",
+    "×": "*", "∑": "sum", "(+)": "⊕", "∖": "diff", "\\": "diff", "⇒": "=>", "⇔": "<=>", "⟹": "=>", "⟺": "<=>", "−": "-", "√": "sqrt", "π": "pi", "∅": "empty", "…": "...", "≡": "equiv", "⊂": "ssub", "⊤": "top", "⊥": "bot",
 }
 
 OPERATORS = sorted(
@@ -106,6 +106,8 @@ def tokenize(src: str) -> list[Token]:
             text = "".join(UNSUP[c] for c in src[i:j])
             if text == "T":
                 tokens += [Token("op", "^", i), Token("name", "T", i)]
+            elif text == "c":  # Aᶜ: the complement
+                tokens += [Token("op", "^", i), Token("name", "compl", i)]
             elif text == "-1":
                 tokens += [Token("op", "^", i), Token("op", "-", i), Token("num", "1", i)]
             else:

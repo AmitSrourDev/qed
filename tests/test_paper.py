@@ -92,6 +92,13 @@ def test_sum_takes_the_product_after_it():
     ("That is, ∀ s ∈ ℝ: s > 0.", "that_is", None, None),
     ("Done.", "done", None, None),
     ("…", "gap", None, None),
+    ("Let m = n! + 1.", "define", None, None),
+    ("We prove the contrapositive: if x ≥ 2 then 3x ≠ 3.", "contrapositive", None, None),
+    ("By contraposition, suppose x ≥ 2.", "contrapositive", None, None),
+    ("By strong induction on n.", "induction", None, None),
+    ("Similarly, b² > 0.", "fact", None, None),
+    ("Similarly.", "similarly", None, None),
+    ("Then |a + b| ≤ |a| + |b|, by the triangle inequality.", "fact", None, "by the triangle inequality"),
 ])
 def test_every_sentence_has_one_reading(line, kind, label, reason):
     s = parse_sentence(0, "  " + line)
@@ -209,7 +216,7 @@ def test_paper_examples_are_verified(session):
     ("Claim. There is no e ∈ ℝ with |a + e| = a for every a ∈ ℝ.\nProof.\n"
      "  Suppose, for contradiction, there is e ∈ ℝ with |a + e| = a for every a ∈ ℝ.\n  Contradiction.\n∎",
      3, "I don't see the contradiction"),
-    ("Claim. ∀ x ∈ ℝ: x = x.\nProof.\n  Suppose x > 0.\n∎", 2, "nothing to suppose"),
+    ("Claim. ∀ x ∈ ℝ: x = x.\nProof.\n  Suppose x > 0.\n∎", 2, "write  Let"),
     ("Claim. ∀ x ∈ ℝ: x = x.\nProof.\n  Let x ∈ ℝ.\n  Then x = x by (7).\n∎", 3, "no line is labelled (7)"),
 ])
 def test_wrong_or_too_big_steps_are_refused(session, proof, line, message):
@@ -266,3 +273,125 @@ Proof.
 """
     report = session.check(text)
     assert report.results[0].status == "done" and report.results[10].status == "done"
+
+
+MORE_WAYS = """Claim (define). For every n ∈ ℕ, n! + 1 > n!.
+Proof.
+  Let n ∈ ℕ.
+  Let m = n! + 1.
+  Then m > n!.
+∎
+
+Claim (three cases). For all x ∈ ℝ, x² ≥ 0.
+Proof.
+  Let x ∈ ℝ.
+  Case x > 0:
+    Then x² > 0.
+    So x² ≥ 0.
+  Case x = 0:
+    Then x² = 0.
+    So x² ≥ 0.
+  Otherwise:
+    Then x < 0.
+    So x² > 0.
+    Hence x² ≥ 0.
+∎
+
+Claim (tri). For all a, b ∈ ℝ, |a + b| ≤ |a| + |b|.
+Proof.
+  Let a, b ∈ ℝ.
+  Then |a + b| ≤ |a| + |b|, by the triangle inequality.
+∎
+
+Claim (unique identity). Let G be a group. Let e, f ∈ G. If e·f = f and e·f = e, then e = f.
+Proof.
+  Suppose e·f = f and e·f = e.  (H)
+  Then e = e·f = f, by (H).
+∎
+
+Claim (dvd chain). For all a, b, c ∈ ℤ, if a ∣ b and b ∣ c then a ∣ c.
+Proof.
+  Let a, b, c ∈ ℤ.
+  Suppose a ∣ b and b ∣ c.  (H)
+  Then a ∣ b ∣ c, by (H).
+∎
+
+Claim (sq odd). For every n ∈ ℤ, if n² is even then n is even.
+Proof.
+  Let n ∈ ℤ.
+  Suppose n² is even.  (H)
+  Suppose, for contradiction, n is odd.  (*)
+  Then n² is odd, by (*).
+  This contradicts (H).
+∎
+
+Claim (contra). For every x ∈ ℝ, if 3x = 3 then x < 2.
+Proof.
+  Let x ∈ ℝ.
+  We prove the contrapositive: if x ≥ 2 then 3x ≠ 3.
+  Suppose x ≥ 2.
+  Then 3x ≥ 6.
+  So 3x ≠ 3.
+∎
+
+Claim (contra short). For every x ∈ ℝ, if 3x = 3 then x < 2.
+Proof.
+  Let x ∈ ℝ.
+  By contraposition, suppose x ≥ 2.
+  Then 3x ≥ 6.
+  So 3x ≠ 3.
+∎
+
+Claim (similarly). For all a, b ∈ ℝ, if a > 0 and b > 0 then a² > 0 and b² > 0.
+Proof.
+  Let a, b ∈ ℝ.
+  Suppose a > 0 and b > 0.  (H)
+  Then a² > 0, by (H).
+  Similarly, b² > 0.
+  Hence a² > 0 and b² > 0.
+∎
+
+Claim (similar case). For all x ∈ ℝ, if x ≠ 0 then x² > 0.
+Proof.
+  Let x ∈ ℝ.
+  Suppose x ≠ 0.
+  Case x > 0:
+    Then x·x > 0.
+    So x² > 0.
+  Otherwise:
+    Similarly.
+∎
+
+Claim (halves). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 2a + b and b < 2.
+Proof.
+  Let n ∈ ℕ.
+  By strong induction on n.
+  Suppose for every m < n, there are a, b ∈ ℕ with m = 2a + b and b < 2.  (IH)
+  Case n < 2:
+    Take a = 0 and b = n.
+    Then n = 2·0 + n and n < 2.
+  Otherwise:
+    There are c, d ∈ ℕ with n − 2 = 2c + d and d < 2, by (IH) with m = n − 2.
+    Take a = c + 1 and b = d.
+    Then n = 2(c + 1) + d and d < 2.
+∎
+"""
+
+
+@pytest.mark.lean
+def test_more_ways_of_arguing(session):
+    """Definitions, three or more cases, plain fact names, chains, contrapositive, Similarly,
+    strong induction: each as written on paper, each verified."""
+    report = session.check(MORE_WAYS)
+    claims = [i for i in parse_document(MORE_WAYS) if isinstance(i, A.PaperClaim)]
+    assert len(claims) == 11
+    for c in claims:
+        assert report.results[c.lineno].status == "done", c.raw if hasattr(c, "raw") else c.lineno
+
+
+@pytest.mark.lean
+def test_a_wrong_contrapositive_is_refused(session):
+    text = ("Claim (bad). For every x ∈ ℝ, if 3x = 3 then x < 2.\nProof.\n  Let x ∈ ℝ.\n"
+            "  We prove the contrapositive: if x < 2 then 3x = 3.\n  …\n∎\n")
+    rep = session.check(text)
+    assert rep.results[3].status == "error" and "contrapositive" in rep.results[3].inline

@@ -32,7 +32,7 @@ OPS = {
     ">": (">", 50, "n"), ">=": ("≥", 50, "n"), "in": ("∈", 50, "n"), "notin": ("∉", 50, "n"),
     "sub": ("⊆", 50, "n"), "ssub": ("⊂", 50, "n"), "dvd": ("∣", 50, "n"),
     "+": ("+", 65, "l"), "-": ("-", 65, "l"), "cup": ("∪", 65, "l"),
-    "*": ("*", 70, "l"), "/": ("/", 70, "l"), "mod": ("%", 70, "l"), "cap": ("∩", 70, "l"),
+    "*": ("*", 70, "l"), "/": ("/", 70, "l"), "mod": ("%", 70, "l"), "cap": ("∩", 70, "l"), "diff": ("\\", 70, "l"),
     "•": ("•", 73, "r"), "^": ("^", 75, "r"),
 }
 LOGIC = {"<=>", "=>", "or", "and"}
@@ -407,6 +407,8 @@ class Translator:
                 return T(f"Nat.factorial {paren(inner, ATOM)}", ATOM, Kind("num", "ℕ"))
             if e.op == "T":
                 return T(f"Matrix.transpose {paren(inner, ATOM)}", ATOM, inner.kind)
+            if e.op == "compl":
+                return T(f"{paren(inner, ATOM)}ᶜ", ATOM, inner.kind)
             return T(f"{paren(inner, ATOM)}⁻¹", ATOM, inner.kind)
         if isinstance(e, A.BinOp):
             return self._binop(e, env)
@@ -462,6 +464,10 @@ class Translator:
                 vty = ty or self._default_ty or "ℝ"
                 return T(f"({inner} : Set (Fin {items[0].kind.dims[0]} → {vty}))", ATOM, Kind("set", vty))
             return T(inner, ATOM, Kind("set", ty))
+        if isinstance(e, A.SetImage):  # {f(x) | x ∈ A}
+            dom = self._t(e.domain, env)
+            body = self._t(e.body, {**env, e.var: Kind("num", dom.kind.ty)})
+            return T(f"(fun {lean_name(e.var)} => {body.text}) '' {paren(dom, ATOM)}", 80, Kind("set", None))
         if isinstance(e, A.SetBuilder):
             if self._is_type(e.domain, env):
                 k = self._kind_of_type(e.domain, env)
@@ -546,6 +552,15 @@ class Translator:
             return T(f"{paren(l, 51)} {OPS[e.op][0]} {fn} {paren(lo, ATOM)} {paren(hi, ATOM)}", 50, PROP)
         l, r = self._t(e.left, env), self._t(e.right, env)
         op = e.op
+        if op == "∘" and op not in self.operators:  # g ∘ f: composition, unless you defined ∘ yourself
+            return T(f"{paren(l, 91)} ∘ {paren(r, 91)}", 90, Kind("fun", None, l.kind.dims))
+        if op == "*" and l.kind.sort == "fun":  # (g ∘ f)(a), f⁻¹(B), f(A) written with a space
+            if isinstance(e.left, A.Postfix) and e.left.op == "inv":
+                f = self._t(e.left.operand, env)
+                return T(f"{paren(f, ATOM)} ⁻¹' {paren(r, ATOM)}", 80, Kind("set", None))
+            if r.kind.sort == "set":
+                return T(f"{paren(l, ATOM)} '' {paren(r, ATOM)}", 80, Kind("set", None))
+            return T(f"{paren(l, ATOM)} {paren(r, ATOM)}", 1000, l.kind.dims[0] if l.kind.dims else UNKNOWN)
         if op in CUSTOM_OPS:  # a ⊕ b: your own operation
             name = self.operators.get(op)
             if name is None:
@@ -635,6 +650,8 @@ class Translator:
         if f in env and env[f].sort in ("linmap", "fun"):  # T(v): apply a linear map / function
             k = env[f]
             ts = [self._t(x, env) for x in args]
+            if k.sort == "fun" and len(ts) == 1 and ts[0].kind.sort == "set":  # f(A): the image of a set
+                return T(f"{lean_name(f)} '' {paren(ts[0], ATOM)}", 80, Kind("set", None))
             cod = Kind("velem", k.ty, (k.dims[1],)) if k.sort == "linmap" and len(k.dims) > 1 else (
                 k.dims[0] if k.dims else UNKNOWN)
             return T(" ".join([lean_name(f), *(paren(t, ATOM) for t in ts)]), 1000, cod)

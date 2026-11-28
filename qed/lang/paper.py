@@ -42,8 +42,9 @@ SECTION_KINDS = {"case", "otherwise", "base", "step"}  # without indentation the
 
 OPENERS_HELP = ("Let …, Suppose …, Suppose, for contradiction, …, Take x = …, Then …, So …, Hence …, "
                 "In particular …, There is … with …, By (*), …, Since …, …, Contradiction., We show …, "
-                "It suffices to show …, First, …, Case …:, Otherwise:, By induction on n., Base case:, "
-                "Induction step:, That is, …, Done.")
+                "It suffices to show …, First, …, Case …:, Otherwise:, Similarly, …, By induction on n., "
+                "By strong induction on n., Base case:, Induction step:, We prove the contrapositive: …, "
+                "That is, …, Done.")
 
 
 def label_name(label: str) -> str:
@@ -70,6 +71,19 @@ def _strip_period(text: str) -> str:
 
 
 # ── reasons ──────────────────────────────────────────────────────────────────
+
+# Reasons in plain words → the library facts they name.
+PLAIN_FACTS = {
+    "triangle inequality": ["abs_add_le"], "distributive law": ["mul_add", "add_mul", "smul_add", "add_smul"],
+    "distributivity": ["mul_add", "add_mul", "smul_add", "add_smul"],
+    "linearity": ["map_add", "map_sub", "map_smul", "map_neg", "map_zero"],
+    "commutativity": ["mul_comm", "add_comm"], "associativity": ["mul_assoc", "add_assoc"],
+    "archimedean property": ["exists_nat_gt"], "squares are nonnegative": ["sq_nonneg"],
+    "a square is nonnegative": ["sq_nonneg"], "transitivity": ["le_trans", "lt_of_lt_of_le", "dvd_trans"],
+    "definition of absolute value": ["abs_of_nonneg", "abs_of_neg"],
+    "uniqueness of inverses": ["inv_eq_of_mul_eq_one_right", "eq_inv_of_mul_eq_one_left"],
+}
+
 
 def parse_reason(word: str, tail: str) -> A.Reason | None:
     """`by (*), (1) and abs_nonneg(x)` / `since |x| ≥ 0`, or None if the tail isn't a reason
@@ -105,6 +119,10 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
         m = re.match(r"^(?:the\s+)?(?:definition|def\.?)(?:\s+of\s+(.+))?$", part, re.I)
         if m:
             r.definitions.append((m.group(1) or "").strip())
+            continue
+        plain = PLAIN_FACTS.get(re.sub(r"^the\s+", "", part.lower()).rstrip("."))
+        if plain:  # by the triangle inequality, by linearity, …
+            r.terms += [parse_expr(name) for name in plain]
             continue
         if re.match(r"^(?:the\s+)?(?:assumptions?|hypothes[ie]s|givens?|algebra|arithmetic|computation|"
                     r"calculation|simplifying|expanding|the above)$", part, re.I):
@@ -252,6 +270,21 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
     if m:  # This contradicts (*).
         s.kind, s.reason = "contradiction", parse_reason("by", m.group(1))
         return s
+    if re.match(r"^(?:similarly|by symmetry|the (?:other )?case is similar|the same argument works(?: here)?)\.?$",
+                body, re.I):
+        s.kind = "similarly"  # a whole case: the same steps as the case before
+        return s
+    m = re.match(r"^(?:we (?:will |now )?(?:prove|show|use) (?:the )?contrapositive|we argue by contraposition|"
+                 r"by contraposition|by the contrapositive|contrapositively)\s*(?:[:,.]\s*(?:that\s+|namely\s*,?\s*)?"
+                 r"(.*?))?\.?$", body, re.I)
+    if m:  # We prove the contrapositive: if x ≥ 1 then 3x ≠ 3.
+        s.kind, s.args["prop"] = "contrapositive", None
+        rest_ = (m.group(1) or "").strip()
+        if re.match(r"^(?:suppose|assume|let)\b", rest_, re.I):
+            s.then = parse_sentence(lineno, " " * indent + rest_)
+        elif rest_:
+            s.args["prop"] = parse_expr(_strip_period(rest_))
+        return s
     head = _strip_period(body)
     without, label = split_label(head)
     if label and not re.search(r"(?:^|\s)(?:by|since|because|and)$|,$", without):  # `by (*)`, `(1) and (2)`: reasons
@@ -275,6 +308,9 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
         mm = re.match(pattern, head, re.I)
         return head[mm.end():].strip() if mm else None
 
+    if (r := rest(r"^(?:by|we (?:proceed|argue|use) by|we use)\s+(?:strong|complete)\s+induction\s+on\s+")) is not None:
+        s.kind, s.args["var"], s.args["strong"] = "induction", canonical_name(r.split()[0].rstrip(".,:")), True
+        return s
     if (r := rest(r"^(?:by|we (?:proceed|argue|use) by|we use)\s+induction\s+on\s+")) is not None:
         s.kind, s.args["var"] = "induction", canonical_name(r.split()[0].rstrip(".,:"))
         return s
@@ -317,6 +353,8 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
             return s
         if m and not re.match(r"^=", m.group(2)):
             s.kind, s.args["name"], s.args["value"] = "take", canonical_name(m.group(1)), parse_expr(m.group(2))
+            if low.startswith(("let", "set", "put", "define")):
+                s.kind = "define"  # Let m = n! + 1: a new name and its equation, never a choice of witness
             return s
         if low.startswith(("choose", "pick", "take")) and _SPLIT_BINDER.search(r):
             return _obtain(s, r)  # Choose N ∈ ℕ with N > 1/ε, by …
@@ -354,10 +392,10 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
     head2, lead = _leading_reason(head)
     if lead is not None:
         s.reason, head = lead, head2
-    r = rest(r"^(?:in particular|then|so|hence|thus|therefore|consequently|now|also|clearly|but|and|note that|"
+    r = rest(r"^(?:in particular|similarly|then|so|hence|thus|therefore|consequently|now|also|clearly|but|and|note that|"
              r"we have|we get|we obtain|it follows that|this gives|this means|which means|so we get|which gives|"
              r"that gives|this shows|we see that)\s*,?\s*(?:that\s+)?")
-    mo = re.match(r"^(in particular|then|so|hence|thus|therefore|also|but|now|clearly)\b", head, re.I)
+    mo = re.match(r"^(in particular|similarly|then|so|hence|thus|therefore|also|but|now|clearly)\b", head, re.I)
     s.args["opener"] = mo.group(1).capitalize() if mo else None
     try:
         s.args["prop"] = parse_expr(head if r is None else r)
