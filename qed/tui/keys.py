@@ -298,16 +298,22 @@ def word_at_cursor(ui: "QedApp") -> str:
     """The word (or math symbol) under the cursor; else the next one on the line; else the first."""
     doc = ui.buffer.document
     line, col = doc.current_line, doc.cursor_position_col
-    marks = "".join(BACK) + "∎"  # math symbols, and the end of a proof
+    marks = "".join(BACK) + "∎∘∖ᵀᶜ"  # math symbols, and the end of a proof
+    if col < len(line) and line[col] in "⁻¹" and "⁻¹" in line[max(0, col - 1):col + 2]:
+        return "⁻¹"  # A⁻¹: the cursor on the inverse sign
     if col < len(line) and line[col] in marks:
         return line[col]
     words = list(re.finditer(r"[\w.']+|[" + re.escape(marks) + "]", line))
+
+    def clean(w: str) -> str:  # Aᵀ, Aᶜ, a⁻¹ on the letter: the letter
+        return re.sub(r"(?:ᵀ|ᶜ|⁻¹)+$", "", w.strip(".")) or w
+
     for m in words:
         if m.start() <= col <= m.end():
-            return m.group().strip(".")
+            return clean(m.group())
     after = [m for m in words if m.start() > col]
     pick = after[0] if after else (words[0] if words else None)
-    return pick.group().strip(".") if pick else ""
+    return clean(pick.group()) if pick else ""
 
 
 def hover(ui: "QedApp") -> None:
@@ -319,7 +325,9 @@ def hover(ui: "QedApp") -> None:
     from ..lang.paper import line_context
 
     doc = ui.buffer.document
-    if line_context(doc.lines, doc.cursor_position_row) and (word in PAPER_HELP or word.capitalize() in PAPER_HELP):
+    formula = re.search(rf"(?<![\w.']){re.escape(word)}\(", doc.current_line)  # choose(5, 2): the function
+    if line_context(doc.lines, doc.cursor_position_row) and not formula \
+            and (word in PAPER_HELP or word.capitalize() in PAPER_HELP):
         ui.say(PAPER_HELP.get(word) or PAPER_HELP[word.capitalize()])  # in a paper proof: the paper meaning
         return
     entry = lookup(word) or lookup(BACK.get(word, word))

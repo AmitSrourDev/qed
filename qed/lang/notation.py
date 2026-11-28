@@ -80,7 +80,17 @@ CATALOG: list[Notation] = [
         ("{x ∈ S | P}", "{x in S | P}", "set-builder", "the members of S with property P", "{n ∈ ℤ | n > 0}", "{x in Z | x > 0}", "set builder such that condition"),
         ("{a, b, c}", "{a, b, c}", "set of listed elements", "a set given by its members", "{1, 2, 3}", "{1, 2, 3}", "list finite set"),
         ("{u₁, …, uₙ}", "{u_1, ..., u_n}", "set of u₁ to uₙ", "the members of a sequence u from index 1 to n", "∀ v ∈ {u₁, …, uₙ}: v ≠ 0", "{u_1, ..., u_n}", "ellipsis dots family range"),
+        ("A ∖ B", "A setminus B", "set difference", "the members of A that are not in B", "A ∖ B ⊆ A", "", "difference minus without"),
+        ("Aᶜ", "A^c", "complement", "everything (of the type) that is not in A", "x ∈ Aᶜ ⇔ x ∉ A", "", "complement not outside"),
         ("Set(ℤ)", "Set(Z)", "type of sets", "a set of integers (use as: all A in Set(Z))", "∀ A B ∈ Set(ℤ): A ∩ B ⊆ A", "Set(Z)", "type sets"),
+    ]),
+    *_n("Functions", [
+        ("f ∘ g", "f circ g", "composition", "first g, then f: (f ∘ g)(x) = f(g(x))", "(f ∘ g)(1) = f(g(1))", "", "composition compose after"),
+        ("f is injective", "f is injective", "injective (one-to-one)", "different inputs give different outputs: f(a) = f(b) ⇒ a = b", "", "", "injective one-to-one 1-1"),
+        ("f is surjective", "f is surjective", "surjective (onto)", "every y is reached: for every y there is x with f(x) = y", "", "", "surjective onto"),
+        ("f is bijective", "f is bijective", "bijective", "injective and surjective: every y is reached exactly once", "", "", "bijective one-to-one correspondence invertible"),
+        ("f(A)", "f(A)", "image of a set", "{f(x) | x ∈ A}: every value f takes on A", "", "", "image set"),
+        ("f⁻¹(B)", "f^-1(B)", "preimage", "{x | f(x) ∈ B}: everything f sends into B (f need not be invertible)", "", "", "preimage inverse image"),
     ]),
     *_n("Number systems", [
         ("ℕ", "N", "natural numbers", "0, 1, 2, 3, …", "∀ n ∈ ℕ: n ≥ 0", "", "naturals nat whole"),
@@ -100,7 +110,15 @@ CATALOG: list[Notation] = [
         ("!", "!", "factorial", "5! = 5·4·3·2·1", "5!", "", "factorial"),
         ("mod", "mod", "remainder", "17 mod 5 = 2", "17 mod 5", "", "modulo remainder"),
         ("|x|", "abs(x)", "absolute value", "distance from 0", "abs(-3) = 3", "abs(x)", "absolute modulus"),
-        ("gcd(a, b)", "gcd(a, b)", "greatest common divisor", "", "gcd(12, 18) = 6", "gcd(a, b)", "gcd divisor"),
+        ("gcd(a, b)", "gcd(a, b)", "greatest common divisor", "the largest number that divides both", "gcd(12, 18) = 6", "gcd(a, b)", "gcd divisor"),
+        ("lcm(a, b)", "lcm(a, b)", "least common multiple", "the smallest positive number both divide", "lcm(4, 6) = 12", "lcm(a, b)", "lcm multiple"),
+        ("max(a, b)", "max(a, b)", "maximum", "the larger of a and b", "max(2, 5) = 5", "max(", "maximum larger bigger"),
+        ("min(a, b)", "min(a, b)", "minimum", "the smaller of a and b", "min(2, 5) = 2", "min(", "minimum smaller"),
+        ("⌊x⌋", "floor x", "floor", "the largest integer ≤ x", "floor 2.7 = 2", "floor ", "floor round down integer part"),
+        ("⌈x⌉", "ceil x", "ceiling", "the smallest integer ≥ x", "ceil 2.1 = 3", "ceil ", "ceiling round up"),
+        ("choose(n, k)", "choose(n, k)", "binomial coefficient", "the ways to pick k things out of n: n! / (k!·(n − k)!)", "choose(5, 2) = 10", "choose(", "binomial combinations n choose k"),
+        ("fib n", "fib n", "Fibonacci number", "0, 1, 1, 2, 3, 5, 8, …: each is the sum of the two before", "fib 10 = 55", "fib ", "fibonacci sequence"),
+        ("x is positive", "x is positive", "positive, negative, …", "x > 0; likewise negative (< 0), nonnegative (≥ 0), nonpositive (≤ 0), nonzero (≠ 0), zero (= 0)", "", "", "positive negative nonnegative nonzero sign"),
     ]),
     *_n("Sums", [
         ("∑ᵢ₌₀ⁿ", "sum i in 0..n:", "sum from 0 to n", "add up for i = 0, 1, …, n (drawn when you type the :)", "∑ᵢ₌₀ⁿ i", "sum i in 0..n: ", "sigma summation total"),
@@ -120,13 +138,16 @@ CATALOG: list[Notation] = [
         ("2×2 matrix", "[a, b;\n c, d]", "2×2 matrix over two lines", "a matrix may continue on the next lines until ] closes it", "", "[0, 0;\n 0, 0]", "multiline layout grid template two"),
         ("3×3 matrix", "[…; …; …]", "3×3 matrix template", "inserts a 3×3 grid of zeros to fill in", "", "[0, 0, 0;\n 0, 0, 0;\n 0, 0, 0]", "template three grid"),
         ("Aᵀ", "A^T", "transpose", "rows become columns", "(Aᵀ)ᵀ = A", "", "transpose"),
-        ("A⁻¹", "A^-1", "inverse", "", "A·A⁻¹", "", "inverse invert"),
+        ("A⁻¹", "A^-1", "inverse", "A·A⁻¹ = A⁻¹·A = 1 (for a function, f⁻¹(B) is the preimage)", "A·A⁻¹", "", "inverse invert"),
         ("A·v", "A*v", "matrix times vector", "also A·B for two matrices", "[1, 2; 3, 4]·[1, 1]", "", "multiply product"),
         ("det", "det", "determinant", "", "det [1, 2; 3, 4] = -2", "det ", "determinant"),
         ("I₃", "I_3", "identity matrix", "1 on the diagonal, 0 elsewhere (any size: I_2, I_4, …)", "det I₃ = 1", "", "identity unit eye"),
         ("Mat(2, 2, ℝ)", "Mat(2, 2, R)", "type of matrices", "2×2 real matrices (use as: all A in Mat(2, 2, R))", "", "Mat(2, 2, R)", "matrix type"),
         ("span", "span", "span", "all linear combinations", "[3, 5] ∈ span {[1, 1], [1, 2]}", "span ", "linear combination generated"),
         ("independent", "independent", "linearly independent", "no nontrivial combination gives 0", "independent [[1, 0], [0, 1]]", "independent ", "linear independence"),
+        ("dependent", "dependent", "linearly dependent", "some combination with not all coefficients 0 gives 0 (not independent)", "", "", "dependent linear"),
+        ("rank A", "rank A", "rank", "the number of independent columns (the same as of rows)", "rank I₃ = 3", "rank ", "rank dimension column space"),
+        ("trace A", "trace A", "trace", "the sum of the diagonal entries", "trace [1, 2; 3, 4] = 5", "trace ", "trace diagonal sum"),
     ]),
     *_n("Groups", [
         ("G ∈ Group", "all G in Group", "a group", "a set with an operation ·, an identity 1 and inverses", "∀ G ∈ Group, a b ∈ G: a·b·b⁻¹ = a", "all G in Group, a b in G: ", "group operation axioms"),
@@ -200,8 +221,24 @@ def search(query: str, items: list[Notation] | None = None) -> list[Notation]:
     return sorted(hits, key=lambda n: (score(n), CATEGORIES.index(n.category) if n.category in CATEGORIES else 99))
 
 
+# A word that names an entry written with more around it (ker → ker T): what K explains.
+WORDS = {
+    "ker": "ker T", "im": "im T", "closure": "closure {a}", "normal": "normal H", "order": "order(g)",
+    "center": "center(G)", "Mat": "Mat(2, 2, ℝ)", "Set": "Set(ℤ)", "Subgroup": "Subgroup(G)",
+    "Subspace": "Subspace(V)", "Lin": "Lin(V, W)", "VectorSpace": "V ∈ VectorSpace(ℝ)", "Group": "G ∈ Group",
+    "CommGroup": "G ∈ CommGroup", "gcd": "gcd(a, b)", "lcm": "lcm(a, b)", "max": "max(a, b)",
+    "min": "min(a, b)", "abs": "|x|", "floor": "⌊x⌋", "ceil": "⌈x⌉", "choose": "choose(n, k)", "fib": "fib n",
+    "factorial": "!", "injective": "f is injective", "surjective": "f is surjective",
+    "bijective": "f is bijective", "rank": "rank A", "trace": "trace A", "transpose": "Aᵀ", "ᵀ": "Aᵀ",
+    "⁻¹": "A⁻¹", "ᶜ": "Aᶜ", "∖": "A ∖ B", "setminus": "A ∖ B", "∘": "f ∘ g", "circ": "f ∘ g",
+    "linearly": "independent", "divides": "∣", "positive": "x is positive", "negative": "x is positive",
+    "nonnegative": "x is positive", "nonpositive": "x is positive", "nonzero": "x is positive", "zero": "x is positive",
+}
+
+
 def lookup(symbol_or_word: str) -> Notation | None:
     for n in catalog():
         if symbol_or_word in (n.symbol, n.typed):
             return n
-    return None
+    target = WORDS.get(symbol_or_word)
+    return next((n for n in CATALOG if n.symbol == target), None) if target else None

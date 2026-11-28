@@ -252,3 +252,21 @@ def test_K_explains_the_end_of_a_proof_and_qed_becomes_it(tmp_path):
     assert ui.buffer.text.endswith("\n∎")
     keys.hover(ui)
     assert "end of a proof" in ui.message
+
+
+def test_K_explains_every_word_qed_knows(tmp_path):
+    """No built-in word falls back to Lean's signature (or 'not a known name')."""
+    from qed.lang.parser import ADJ_CALL, ADJ_ZERO, PREFIX_FUNS
+    from qed.lang.translate import BUILTINS, GROUP_WORDS
+
+    types = {"Mat", "Set", "Group", "CommGroup", "Subgroup", "Subspace", "Lin", "VectorSpace"}
+    words = PREFIX_FUNS | set(BUILTINS) | ADJ_CALL | set(ADJ_ZERO) | GROUP_WORDS | types | {"dependent", "linearly"}
+    unexplained = []
+    for w in sorted(words) + ["⁻¹", "ᵀ", "ᶜ", "∘", "∖", "∎"]:
+        ui = make_ui(tmp_path, f"Claim (c). 1 = 1.\nProof.\n  {w} x\n∎\n")
+        ui.in_background = lambda f: None
+        ui.buffer.cursor_position = ui.buffer.document.translate_row_col_to_index(2, 2)
+        keys.hover(ui)
+        if ui.message.startswith("looking up") or not ui.message:
+            unexplained.append(w)
+    assert not unexplained
