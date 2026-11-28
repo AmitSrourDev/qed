@@ -28,6 +28,8 @@ def test_golden_translation(path):
     ("independent [[1,0],[0,1]]", "LinearIndependent ℚ ![![(1 : ℚ), 0], ![0, 1]]"),
     ("not (a and b)", "¬(a ∧ b)"),
     ("(sum i in 0..n: i)", "∑ i ∈ Finset.range (n + 1), i"),
+    ("[[1,0]] * [[0],[1]] == [[0]]", "!![(1 : ℚ), 0] * !![(0 : ℚ); 1] = !![0]"),  # A·B: one number type
+    ("0 = 0 and 5 - 4 = 1", "(0 : ℤ) = 0 ∧ (5 : ℤ) - 4 = 1"),                            # every part typed
 ])
 def test_expression_translation(src, lean):
     assert Translator().expr(parse_expr(src)).text == lean
@@ -45,3 +47,32 @@ def test_let_records_kinds():
     let = parse_document("let A := [[1,2],[3,4]]")[0]
     assert tr.let(let) == "def A : Matrix (Fin 2) (Fin 2) ℚ := !![(1 : ℚ), 2; 3, 4]"
     assert tr.expr(parse_expr("A * [1, 1]")).text == "Matrix.mulVec A ![1, 1]"
+
+
+def kinds(names: dict) -> dict:
+    from qed.lang.translate import Kind
+    shapes = {"num": Kind("num", "ℝ"), "mat": Kind("mat", "ℝ", (2, 2)), "vec": Kind("vec", "ℝ", (2,))}
+    return {n: shapes[k] for n, k in names.items()}
+
+
+@pytest.mark.parametrize("src, lean", [
+    ("A(1 + B)", "A * (1 + B)"),                    # a matrix next to a bracket multiplies
+    ("a₂a₁(a₃ + t)", "a₂ * a₁ * (a₃ + t)"),         # products group from the left
+    ("t[1, 1]", "t • ![(1 : ℝ), 1]"),               # a number next to a vector, in the number's type
+    ("A [t; t]", "A * !![t; t]"),
+    ("C A", "C * A"),                                # C may be a matrix
+    ("t·[1, -1] + 0·[1, 1]", "t • ![(1 : ℝ), -1] + (0 : ℝ) • ![(1 : ℝ), 1]"),
+])
+def test_side_by_side_multiplies(src, lean):
+    env = kinds({"A": "mat", "B": "mat", "C": "mat", "t": "num", "a₁": "num", "a₂": "num", "a₃": "num"})
+    assert Translator().expr(parse_expr(src), env, ascribe=False).text == lean
+
+
+def test_mat_sizes_keep_their_brackets():
+    env = kinds({"n": "num"})
+    assert Translator().expr(parse_expr("Mat(n + 1, n + 1, R)"), env).text == "Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ"
+
+
+def test_lean_lines_keep_their_hash():
+    item = parse_document("lean: #check Nat.add_comm  -- a fact\n")[0]
+    assert item.lean.startswith("#check Nat.add_comm")

@@ -232,3 +232,4 @@ class PaperClaim(Line):
     proof_line: int | None = None
     end_line: int | None = None
     header_lines: list[int] = field(default_factory=list)
+    unread: int = 0  # sentences that couldn't be read (each is a Problem of its own)

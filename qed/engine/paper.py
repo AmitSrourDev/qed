@@ -79,6 +79,7 @@ class State:
     target: int = 0  # the current block is finished when this many goals are left
     last_alt: str | None = None  # the standard step behind the last 'then' (Similarly, … tries it first)
     prev_case: tuple[str, list] | None = None  # the case before this one: its assumption and its steps
+    wholes: dict[str, str] = field(default_factory=dict)  # Suppose there is … (H): H's 'there is' statement itself
 
     @property
     def last(self) -> str | None:
@@ -212,7 +213,8 @@ class PaperProver:
             return env
         if not claim.sentences:  # Proof. ∎ with nothing between: ∎ alone would let Lean find the whole proof
             head = self.rep.results[claim.lineno]
-            head.inline = "… the proof is empty: write its sentences under  Proof.  (Space o writes the outline)"
+            head.inline = ("… fix the line marked ✘" if claim.unread else
+                           "… the proof is empty: write its sentences under  Proof.  (Space o writes the outline)")
             if claim.end_line is not None:
                 self._result(claim.end_line, "pending", "… nothing proved yet",
                              "Write the sentences of the proof between Proof. and ∎.", st=st)
@@ -510,6 +512,20 @@ class PaperProver:
 
     # ── cites: what a sentence says it follows from ──────────────────────────
 
+    def _label_args(self, e: A.Expr, st: State, whole: bool = False) -> A.Expr:
+        """isUnit_iff_ne_zero.mpr(3), foo(H): an argument that is a label (and not a letter in use) is that line."""
+        if not isinstance(e, A.Call):
+            return e
+        args = []
+        for a in e.args:
+            word = a.text if isinstance(a, A.Num) else a.id if isinstance(a, A.Name) else None
+            if word in st.labels and not st.bound(word):
+                name = st.labels[word]
+                args.append(A.Raw(st.wholes.get(name, name) if whole else name))
+            else:
+                args.append(self._label_args(a, st, whole))
+        return A.Call(e.func, args)
+
     def _cites(self, s: A.Sentence, st: State, default_last: bool = True) -> tuple[list[str], list[str]]:
         """(Lean terms to use, extra unfold names). Unknown labels raise."""
         cites, defs = [], []
@@ -541,8 +557,12 @@ class PaperProver:
                         f"{n} = {pretty_expr(self.term(v, st))}" for n, v in bindings)
                 else:
                     cites.append(name)
+                    if name in st.wholes:
+                        cites.append(st.wholes[name])
             for t in r.terms:
-                cites.append(f"({self.term(t, st)})")
+                cites.append(f"({self.term(self._label_args(t, st), st)})")
+                if any(n in st.wholes for n in st.labels.values()):
+                    cites.append(f"({self.term(self._label_args(t, st, whole=True), st)})")
             for d in r.definitions:
                 sym = d.strip()
                 if sym in self.tr.operators:
@@ -575,6 +595,8 @@ class PaperProver:
         shape = _shape(e, lean)
         alts = ["assumption"] + [f"exact {c}" for c in cites]
         alts += [f"exact {c} {us}" for c in cites for us in ("_", "_ _", "_ _ _")]
+        alts += [f"exact {a} {us}{b}" for a in cites if a.startswith("(") for b in cites if b != a  # by f and g: f(…, g)
+                 for us in ("", "_ ", "_ _ ")]
         alts += [f"exact {c} {us}" for c in cites if c.startswith("(")  # a library fact fed with known lines
                  for us in ("‹_›", "‹_› ‹_›", "_ ‹_›", "(by assumption) (by assumption)")]
         alts += [f"(have hfw := {c}{us} ‹_›; first | exact hfw | tauto | linarith)"
@@ -638,6 +660,7 @@ class PaperProver:
                 alts += [f"(intros; {t})" for t in ("linarith", "ring", "nlinarith", "positivity", "norm_num",
                                                     "(field_simp; ring)", "(simp_all; done)")]
         elif shape == "exists":
+            alts += [_from_span(c, k) for c in cites for k in range(1, 6)]  # w ∈ span {v₁, …, v₄}: its coefficients
             alts += [f"(obtain ⟨r, hr⟩ := {c}; exact ⟨r, by first | linarith | (subst_vars; ring) | omega | simp_all⟩)"
                      for c in cites] + ["(exact ⟨_, ‹_›⟩)"]
             if re.match(r"(Even|Odd)\b", lean):  # n odd gives n² odd; a product with an even factor is even
@@ -651,6 +674,7 @@ class PaperProver:
             alts += [f"(exact {c} ‹_›)" for c in cites]
         for c in cites:
             if c.startswith("("):  # a library fact: maybe an 'if and only if', maybe needing rewriting
+                alts += [f"exact ({c}).{d} {h}" for h in cites if not h.startswith("(") for d in ("mp", "mpr")]
                 alts += [f"exact ({c}).mpr ‹_›", f"exact ({c}).mp ‹_›", f"exact ({c}).mpr (by tauto)",
                          f"(rw [{c}]; first | assumption | tauto | (constructor <;> linarith))",
                          f"(simp only [{c}] at *; first | assumption | tauto | linarith)", f"(rw [← {c}]; assumption)"]
@@ -722,11 +746,23 @@ class PaperProver:
             alts += ["(simp [map_add, map_sub, map_smul])", "(simp only [map_add, map_sub, map_smul, map_zero])",
                      f"(simp [map_add, map_sub, map_smul, {cl}])" if cl else "simp", "simp", "(rw [map_sub])",
                      "exact map_zero _", "(simp_all [map_sub, sub_eq_zero])"]
+        if "mat" in kinds or "Matrix" in lean:  # matrices: + and · without commutativity
+            alts += ["abel", "noncomm_ring", "(simp only [Matrix.mul_assoc]; noncomm_ring)", "(rw [Matrix.mul_assoc])",
+                     "(rw [← Matrix.mul_assoc])", "(simp [Matrix.mul_assoc])", "module"]
+            for c in cites:  # A = 1 − A·B gives A + A·B = 1; or put the cited equation in, then expand
+                alts += [f"(rw [← sub_eq_zero] at {c} ⊢; convert {c} using 1; abel)", f"(rw [{c}]; noncomm_ring)",
+                         f"(rw [← {c}]; noncomm_ring)", f"(simp only [{c}]; noncomm_ring)"]
         if "![" in lean or "Matrix" in lean:
-            alts += ["(ext i; fin_cases i <;> simp <;> norm_num)",
+            alts += ["(simp [Matrix.det_fin_two, Matrix.det_fin_three]; ring)",  # det with letters: expand, then algebra
+                     "(norm_num [Matrix.det_fin_two, Matrix.det_fin_three]; ring)",
+                     "(subst_vars; ext i; fin_cases i <;> simp <;> ring)",  # vectors given by hypothesis, entry by entry
+                     *[f"(simp only [{c}]; ext i; fin_cases i <;> simp <;> ring)" for c in cites],  # (U): u₁ = … and …
+"(ext i; fin_cases i <;> simp <;> norm_num)",
                      "(ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> norm_num)",
                      "(simp [Matrix.det_fin_two, Matrix.det_fin_three])", "(norm_num [Matrix.det_fin_two, Matrix.det_fin_three])",
-                     "(simp; norm_num)", "norm_num"]
+                     "(simp; norm_num)", "norm_num",
+                     "(simp [← Matrix.ext_iff, Fin.forall_fin_succ])", "(simp [funext_iff, Fin.forall_fin_succ])",  # ≠ 0
+                     "(ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_succ] <;> norm_num)"]
         if "≡" in lean:
             alts += ["(simp only [Int.ModEq, Nat.ModEq] at *; omega)", "(rw [Int.modEq_iff_dvd]; exact ⟨_, by ring⟩)",
                      "decide"]
@@ -793,6 +829,9 @@ class PaperProver:
         cands = []
         if isinstance(prop, A.Binder) and prop.quant == "some":  # Suppose there is e ∈ ℝ with P
             pat, inner = self._exists_pattern(prop, st, name)
+            if label:  # (H) may also be cited as the 'there is' statement itself: by …iff.mp(H)
+                st.wholes[name] = f"{name}_whole"
+                cands.append(f"(intro {name}_whole; obtain {pat} := id {name}_whole)")
             cands.append(f"rintro {pat}")
         else:
             plean = self.term(prop, st)
@@ -1106,6 +1145,7 @@ class PaperProver:
         for c in cites + ([st.last] if st.last else []):
             for word in re.findall(r"[A-Za-z_][\w']*", c):
                 if word in st.facts or word in st.labels.values() or any(word in v for v in st.parts.values()) \
+                        or word in st.wholes.values() \
                         or re.fullmatch(r"since\d+_\d+", word):  # a 'since' part, proved just before
                     names.add(word)
                     names.update(st.parts.get(word, []))
@@ -1120,7 +1160,7 @@ class PaperProver:
         out: list[str] = []
         if not _has_names(e, st.env):
             tr = self.tr
-            for ty in ("ℝ", tr._literal_type(e, st.env)):
+            for ty in dict.fromkeys(("ℝ", tr._literal_type(e, st.env), "ℚ", "ℤ")):  # the goal's type is among them
                 if not ty:
                     continue
                 tr._ascribe = tr._default_ty = ty
@@ -1588,9 +1628,10 @@ class PaperProver:
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 def _has_names(e, env: dict) -> bool:
-    """Does the formula mention a variable (or anything that isn't a number)?"""
+    """Does the formula mention a variable (or anything that isn't a number)? After Take x = 5, x is a number."""
     if isinstance(e, A.Name):
-        return True
+        value = env.get("__aliases__", {}).get(e.id)
+        return value is None or value is e or _has_names(value, env)
     if isinstance(e, (A.Call, A.Binder, A.Raw, A.SetLit, A.SetBuilder, A.Sum)):
         return True
     return any(_has_names(v, env) for v in vars(e).values() if isinstance(v, A.Expr)) or \
@@ -1652,6 +1693,18 @@ def _relation(prop: str) -> str | None:
         if depth == 0 and ch in _RELATIONS:
             found.append(_RELATIONS[ch])
     return found[0] if len(found) == 1 else None
+
+
+def _from_span(c: str, k: int) -> str:
+    """The coefficients of a vector in the span of k vectors, given by c, as the ∃ that is left to show."""
+    a = [f"a_{i}" for i in range(1, k + 1)]
+    inner = f"⟨{a[-1]}, rfl⟩"
+    for i in range(k - 2, 0, -1):  # z = a • v + z': each z is a fresh name, so rfl puts it in
+        inner = f"⟨{a[i]}, z_{i}, {inner}, rfl⟩"
+    pat = f"⟨{a[0]}, hw⟩" if k == 1 else f"⟨{a[0]}, z_0, {inner}, hw⟩"
+    return (f"(simp only [Submodule.mem_span_insert, Submodule.mem_span_singleton] at {c}; obtain {pat} := {c}; "
+            f"exact ⟨{', '.join(a)}, by first | exact hw | exact hw.symm | (rw [hw]; done) | (rw [hw]; abel) | "
+            f"(rw [← hw]; abel) | (rw [hw]; module) | (rw [← hw]; module)⟩)")
 
 
 def _goal_line(goal: str) -> str:

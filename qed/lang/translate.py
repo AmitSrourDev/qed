@@ -526,6 +526,15 @@ class Translator:
             return T(lean_name(n), ATOM, self.defs[n].kind)
         return T(lean_name(n), ATOM, UNKNOWN)
 
+    def _read_as(self, e: A.Expr, ty: str, env: dict) -> T:
+        """Translate e again with its numbers in ty (a literal vector or matrix has no type of its own)."""
+        saved = self._ascribe, self._default_ty, self._container_typed
+        self._ascribe, self._default_ty, self._container_typed = None, ty, False
+        try:
+            return self._t(e, env)
+        finally:
+            self._ascribe, self._default_ty, self._container_typed = saved
+
     def _chain(self, e: A.Chain, env: dict) -> T:
         """a R b S c  →  a R b ∧ b S c  (each neighbouring pair)."""
         links = []
@@ -546,11 +555,17 @@ class Translator:
         return T(joined, 35, PROP)
 
     def _binop(self, e: A.BinOp, env: dict) -> T:
+        if e.op == "*" and isinstance(e.right, A.Call) and len(e.right.args) == 1 and self._value(e.right.func, env):
+            # a₂a₁(a₃ + x) is (a₂·a₁)·(a₃ + x), as products group from the left (matrices care)
+            e = A.BinOp("*", A.BinOp("*", e.left, A.Name(e.right.func)), e.right.args[0])
         if e.op in ("in", "notin") and isinstance(e.right, A.Range):  # i ∈ 1..n
             l, lo, hi = self._t(e.left, env), self._t(e.right.lo, env), self._t(e.right.hi, env)
             fn = "Set.Icc" if e.right.inclusive else "Set.Ico"
             return T(f"{paren(l, 51)} {OPS[e.op][0]} {fn} {paren(lo, ATOM)} {paren(hi, ATOM)}", 50, PROP)
-        l, r = self._t(e.left, env), self._t(e.right, env)
+        l = self._t(e.left, env)
+        if e.op in LOGIC and self._default_ty:  # 0 = 0 ∧ 5 − 4 = 1: each part needs the number type
+            self._ascribe = self._default_ty
+        r = self._t(e.right, env)
         op = e.op
         if op == "∘" and op not in self.operators:  # g ∘ f: composition, unless you defined ∘ yourself
             return T(f"{paren(l, 91)} ∘ {paren(r, 91)}", 90, Kind("fun", None, l.kind.dims))
@@ -590,6 +605,17 @@ class Translator:
         if op == "^" and l.kind.sort == "type" and isinstance(e.right, (A.Num, A.Name)):  # ℝ³, ℝⁿ
             n = e.right.text if isinstance(e.right, A.Num) else lean_name(e.right.id)
             return T(f"Fin {n} → {l.text}", 25, Kind("type", l.kind.ty, ("vec", int(n) if n.isdigit() else n)))
+        if op == "*" and l.kind.sort == "num" and l.kind.ty and r.kind.sort in ("vec", "mat") and not r.kind.ty:
+            r = self._read_as(e.right, l.kind.ty, env)  # t·[1, −1]: the vector is real like t
+        # A·B and t·v + 0·[1, 2]: Lean can't guess the number type of the second part (a bare [1, 2] in
+        # A·v, v + [1, 2] or v = [1, 2] it can), so it is read in the type of the first
+        bare = lambda x: isinstance(x, (A.VecLit, A.MatLit))  # noqa: E731
+        if op == "*" and l.kind.sort == r.kind.sort == "mat" or op in ("+", "-", "==", "!=") \
+                and l.kind.sort == r.kind.sort and l.kind.sort in ("vec", "mat"):
+            if l.kind.ty and not r.kind.ty and not (op != "*" and bare(e.right)):
+                r = self._read_as(e.right, l.kind.ty, env)
+            elif r.kind.ty and not l.kind.ty and not (op != "*" and bare(e.left)):
+                l = self._read_as(e.left, r.kind.ty, env)
         if op == "*":
             if l.kind.sort == "mat" and r.kind.sort == "vec":
                 return T(f"Matrix.mulVec {paren(l, ATOM)} {paren(r, ATOM)}", ATOM, Kind("vec", l.kind.ty or r.kind.ty))
@@ -626,11 +652,20 @@ class Translator:
             return Kind("num", a.ty or b.ty)
         return a if a.sort != "unknown" else b
 
+    def _value(self, name: str, env: dict) -> bool:
+        """Is `name` a number, vector or matrix (so name(…) multiplies), not a function?"""
+        k = env.get(name)
+        return isinstance(k, Kind) and k.sort in ("num", "vec", "mat", "gelem", "velem") \
+            or name in env.get("__aliases__", {})
+
     def _call(self, e: A.Call, env: dict) -> T:
         f, args = e.func, e.args
+        if len(args) == 1 and self._value(f, env):  # A(1 + B), x(y + 1): a product, not a function applied
+            return self._binop(A.BinOp("*", A.Name(f), args[0]), env)
         if f == "Mat" and len(args) == 3:
             m, n, ty = (self._t(x, env) for x in args)
-            return T(f"Matrix (Fin {m.text}) (Fin {n.text}) {ty.text}", ATOM, Kind("type", ty.kind.ty, ("mat",)))
+            return T(f"Matrix (Fin {paren(m, ATOM)}) (Fin {paren(n, ATOM)}) {ty.text}", ATOM,  # Fin (n + 1)
+                     Kind("type", ty.kind.ty, ("mat",)))
         if f == "Set" and len(args) == 1:
             ty = self._t(args[0], env)
             return T(f"Set {paren(ty, ATOM)}", ATOM, Kind("type", ty.kind.ty, ("set",)))

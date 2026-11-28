@@ -57,3 +57,8 @@ def test_hint_and_search(session):
     ps = report.results[1].proof_state
     assert any(closes for _, closes, _ in session.hint(ps))
     assert any("sq_nonneg" in s for s in session.search(ps))
+
+
+def test_lean_check_of_an_unknown_name_is_an_error(session):
+    report = session.check("lean: #check @Nat.no_such_fact\nlean: #check Nat.add_comm\n")
+    assert report.results[0].status == "error" and report.results[1].status == "ok"

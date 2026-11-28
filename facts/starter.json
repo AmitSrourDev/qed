@@ -12,27 +12,27 @@
  {
   "name": "mul_comm",
   "topic": "arithmetic",
-  "statement": "(a b : G) : a * b = b * a"
+  "statement": "(a b : G) : a · b = b · a"
  },
  {
   "name": "mul_assoc",
   "topic": "arithmetic",
-  "statement": "(a b c : G) : a * b * c = a * (b * c)"
+  "statement": "(a b c : G) : a · b · c = a · (b · c)"
  },
  {
   "name": "mul_add",
   "topic": "arithmetic",
-  "statement": "(a b c : R) : a * (b + c) = a * b + a * c"
+  "statement": "(a b c : R) : a · (b + c) = a · b + a · c"
  },
  {
   "name": "add_mul",
   "topic": "arithmetic",
-  "statement": "(a b c : R) : (a + b) * c = a * c + b * c"
+  "statement": "(a b c : R) : (a + b) · c = a · c + b · c"
  },
  {
   "name": "two_mul",
   "topic": "arithmetic",
-  "statement": "(n : α) : 2 * n = n + n"
+  "statement": "(n : α) : 2 · n = n + n"
  },
  {
   "name": "add_zero",
@@ -47,17 +47,17 @@
  {
   "name": "mul_one",
   "topic": "arithmetic",
-  "statement": "(a : M) : a * 1 = a"
+  "statement": "(a : M) : a · 1 = a"
  },
  {
   "name": "one_mul",
   "topic": "arithmetic",
-  "statement": "(a : M) : 1 * a = a"
+  "statement": "(a : M) : 1 · a = a"
  },
  {
   "name": "mul_zero",
   "topic": "arithmetic",
-  "statement": "(a : M₀) : a * 0 = 0"
+  "statement": "(a : M₀) : a · 0 = 0"
  },
  {
   "name": "sub_self",
@@ -77,27 +77,27 @@
  {
   "name": "add_sq",
   "topic": "arithmetic",
-  "statement": "(a b : α) : (a + b)² = a² + 2 * a * b + b²"
+  "statement": "(a b : α) : (a + b)² = a² + 2 · a · b + b²"
  },
  {
   "name": "sub_sq",
   "topic": "arithmetic",
-  "statement": "(a b : R) : (a - b)² = a² - 2 * a * b + b²"
+  "statement": "(a b : R) : (a - b)² = a² - 2 · a · b + b²"
  },
  {
   "name": "add_pow_two",
   "topic": "arithmetic",
-  "statement": "(a b : α) : (a + b)² = a² + 2 * a * b + b²"
+  "statement": "(a b : α) : (a + b)² = a² + 2 · a · b + b²"
  },
  {
   "name": "mul_self_eq_zero",
   "topic": "arithmetic",
-  "statement": "a * a = 0 ↔ a = 0"
+  "statement": "a · a = 0 ↔ a = 0"
  },
  {
   "name": "pow_two",
   "topic": "arithmetic",
-  "statement": "(a : M) : a² = a * a"
+  "statement": "(a : M) : a² = a · a"
  },
  {
   "name": "sq_eq_zero_iff",
@@ -122,7 +122,7 @@
  {
   "name": "mul_pos",
   "topic": "inequalities",
-  "statement": "(ha : 0 < a) (hb : 0 < b) : 0 < a * b"
+  "statement": "(ha : 0 < a) (hb : 0 < b) : 0 < a · b"
  },
  {
   "name": "pow_pos",
@@ -162,7 +162,7 @@
  {
   "name": "mul_le_mul_of_nonneg_left",
   "topic": "inequalities",
-  "statement": "(hbc : b ≤ c) (ha : 0 ≤ a) : a * b ≤ a * c"
+  "statement": "(hbc : b ≤ c) (ha : 0 ≤ a) : a · b ≤ a · c"
  },
  {
   "name": "abs_add_le",
@@ -172,7 +172,7 @@
  {
   "name": "abs_mul",
   "topic": "inequalities",
-  "statement": "(a b : α) : |a * b| = |a| * |b|"
+  "statement": "(a b : α) : |a · b| = |a| · |b|"
  },
  {
   "name": "sq_abs",
@@ -182,7 +182,7 @@
  {
   "name": "two_mul_le_add_sq",
   "topic": "inequalities",
-  "statement": "(a b : R) : 2 * a * b ≤ a² + b²"
+  "statement": "(a b : R) : 2 · a · b ≤ a² + b²"
  },
  {
   "name": "abs_sub_comm",
@@ -202,12 +202,12 @@
  {
   "name": "dvd_mul_right",
   "topic": "numbers",
-  "statement": "(a b : α) : a ∣ a * b"
+  "statement": "(a b : α) : a ∣ a · b"
  },
  {
   "name": "dvd_mul_left",
   "topic": "numbers",
-  "statement": "(a b : α) : a ∣ b * a"
+  "statement": "(a b : α) : a ∣ b · a"
  },
  {
   "name": "dvd_add",
@@ -227,12 +227,12 @@
  {
   "name": "Int.even_mul",
   "topic": "numbers",
-  "statement": "even (m * n) ↔ even m ∨ even n"
+  "statement": "even (m · n) ↔ even m ∨ even n"
  },
  {
   "name": "Int.odd_mul",
   "topic": "numbers",
-  "statement": "odd (m * n) ↔ odd m ∧ odd n"
+  "statement": "odd (m · n) ↔ odd m ∧ odd n"
  },
  {
   "name": "Nat.Prime.two_le",
@@ -377,17 +377,17 @@
  {
   "name": "Finset.sum_range_succ",
   "topic": "sums",
-  "statement": "(f : ℕ → M) (n : ℕ) : ∑ x ∈ range (n + 1), f x = ∑ x ∈ range n, f x + f n"
+  "statement": "(f : ℕ → M) (n : ℕ) : ∑ₓ₌₀ⁿ f x = ∑ x ∈ 0..<n, f x + f n"
  },
  {
   "name": "Finset.sum_range_zero",
   "topic": "sums",
-  "statement": "(f : ℕ → M) : ∑ k ∈ range 0, f k = 0"
+  "statement": "(f : ℕ → M) : ∑ k ∈ 0..<0, f k = 0"
  },
  {
   "name": "Finset.sum_range_id_mul_two",
   "topic": "sums",
-  "statement": "(n : ℕ) : (∑ i ∈ range n, i) * 2 = n * (n - 1)"
+  "statement": "(n : ℕ) : (∑ i ∈ 0..<n, i) · 2 = n · (n - 1)"
  },
  {
   "name": "Finset.sum_add_distrib",
@@ -397,12 +397,12 @@
  {
   "name": "Finset.mul_sum",
   "topic": "sums",
-  "statement": "(s : Finset ι) (f : ι → R) (a : R) : a * ∑ i ∈ s, f i = ∑ i ∈ s, a * f i"
+  "statement": "(s : Finset ι) (f : ι → R) (a : R) : a · ∑ i ∈ s, f i = ∑ i ∈ s, a · f i"
  },
  {
   "name": "Matrix.det_mul",
   "topic": "linear-algebra",
-  "statement": "(M N : Matrix n n R) : (M * N).det = M.det * N.det"
+  "statement": "(M N : Matrix n n R) : (M · N).det = M.det · N.det"
  },
  {
   "name": "Matrix.det_transpose",
@@ -412,17 +412,17 @@
  {
   "name": "Matrix.det_fin_two",
   "topic": "linear-algebra",
-  "statement": "(A : Matrix (Fin 2) (Fin 2) R) : A.det = A 0 0 * A 1 1 - A 0 1 * A 1 0"
+  "statement": "(A : Matrix (Fin 2) (Fin 2) R) : A.det = A 0 0 · A 1 1 - A 0 1 · A 1 0"
  },
  {
   "name": "Matrix.mul_assoc",
   "topic": "linear-algebra",
-  "statement": "(L : Matrix l m α) (M : Matrix m n α) (N : Matrix n o α) : L * M * N = L * (M * N)"
+  "statement": "(L : Matrix l m α) (M : Matrix m n α) (N : Matrix n o α) : L · M · N = L · (M · N)"
  },
  {
   "name": "Matrix.transpose_mul",
   "topic": "linear-algebra",
-  "statement": "(M : Matrix m n α) (N : Matrix n l α) : (M * N).transpose = N.transpose * M.transpose"
+  "statement": "(M : Matrix m n α) (N : Matrix n l α) : (M · N).transpose = N.transpose · M.transpose"
  },
  {
   "name": "Matrix.mulVec_add",
@@ -437,12 +437,17 @@
  {
   "name": "Matrix.det_smul",
   "topic": "linear-algebra",
-  "statement": "(A : Matrix n n R) (c : R) : (c • A).det = c ^ Fintype.card n * A.det"
+  "statement": "(A : Matrix n n R) (c : R) : (c • A).det = c ^ Fintype.card n · A.det"
  },
  {
   "name": "Matrix.transpose_transpose",
   "topic": "linear-algebra",
   "statement": "(M : Matrix m n α) : M.transpose.transpose = M"
+ },
+ {
+  "name": "Matrix.exists_mulVec_eq_zero_iff",
+  "topic": "linear-algebra",
+  "statement": "(∃ v, v ≠ 0 ∧ M.mulVec v = 0) ↔ M.det = 0"
  },
  {
   "name": "LinearIndependent.pair_iff",

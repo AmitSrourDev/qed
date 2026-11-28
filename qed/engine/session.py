@@ -473,6 +473,7 @@ def _decide_tactics(prop: str, tr: Translator | None) -> list[str]:
         tactics += [f"intros; {t}" for t in ("nlinarith", "linarith", "positivity", "omega", "simp")]
     if "![" in prop:  # vectors / matrices: compare entry by entry
         tactics.append("ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> norm_num")
+        tactics.append("ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_succ] <;> norm_num")
     return tactics
 
 

@@ -19,5 +19,5 @@ Function.Injective.comp Function.Surjective.comp Function.LeftInverse.injective 
 Finset.sum_range_succ Finset.sum_range_zero Finset.sum_range_id_mul_two Finset.sum_add_distrib Finset.mul_sum
 ## linear-algebra
 Matrix.det_mul Matrix.det_transpose Matrix.det_fin_two Matrix.mul_assoc Matrix.transpose_mul Matrix.mulVec_add
-Matrix.mulVec_smul Matrix.det_smul Matrix.transpose_transpose LinearIndependent.pair_iff Submodule.mem_span_pair
+Matrix.mulVec_smul Matrix.det_smul Matrix.transpose_transpose Matrix.exists_mulVec_eq_zero_iff LinearIndependent.pair_iff Submodule.mem_span_pair
 Submodule.subset_span

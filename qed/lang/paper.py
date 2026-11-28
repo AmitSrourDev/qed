@@ -137,7 +137,8 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
         if m:
             r.refs.append((f"line {m.group(1)}", []))
             continue
-        if re.match(r"^[A-Za-z][\w.']*(?:\(.*\))?$", part) and ("_" in part or "." in part.split("(")[0]):
+        if re.match(r"^[A-Za-z][\w.']*(?:\(.*\))?$", part) and ("_" in part or "." in part.split("(")[0]
+                                                                or part.endswith(")")):  # e3(a, b): an earlier claim
             try:
                 r.terms.append(parse_expr(part))  # a library fact: abs_nonneg(x), Finset.sum_range_succ
             except QedSyntaxError:
@@ -639,7 +640,7 @@ class PaperBuilder:
         except QedSyntaxError as e:
             return [A.Problem(self.lineno, self.raw, e.message, 0)]
         claim = A.PaperClaim(self.lineno, self.raw, self.name, params, statement, nest(self.flat),
-                             self.proof_line, self.end_line, self.header_lines)
+                             self.proof_line, self.end_line, self.header_lines, len(self.problems))
         return [claim, *self.problems]
 
 
@@ -919,6 +920,9 @@ def _and(items: list[A.Expr]) -> A.Expr:
 def _conjuncts(e: A.Expr) -> list[A.Expr]:
     if isinstance(e, A.BinOp) and e.op == "and":
         return _conjuncts(e.left) + _conjuncts(e.right)
+    if isinstance(e, A.Chain) and e.modulus is not None:  # a ≡ b (mod n) is one statement; ≡ needs its modulus
+        return [e] if len(e.terms) == 2 else [A.Chain([a, b], [op], e.modulus) for a, op, b in
+                                              zip(e.terms, e.ops, e.terms[1:])]
     if isinstance(e, A.Chain):
         return [A.BinOp(op, a, b) for a, op, b in zip(e.terms, e.ops, e.terms[1:])]
     return [e]

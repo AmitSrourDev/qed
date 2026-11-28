@@ -130,8 +130,13 @@ says what a line follows from, at the end (`… by (H).`) or the start (`By (H),
 | `by the case` | the assumption of the case you are in |
 | `by the triangle inequality` · `by the distributive law` · `by linearity` · `by commutativity` · `by associativity` · `by transitivity` · `by the archimedean property` · `by uniqueness of inverses` · `by definition of absolute value` · `by squares are nonnegative` | the standard fact of that name |
 | `by abs_nonneg(x)` · `by Finset.sum_range_succ` | a fact from Lean's library, by name |
+| `by isUnit_iff_ne_zero.mpr(H)` · `by Matrix.nonsing_inv_mul and isUnit_iff_ne_zero.mpr(3)` | a library fact applied to your line (H) or (3); several facts may feed each other |
+| `by e3(a, b)` | your earlier claim e3, with its letters filled in |
 | `by line 7` | the fact stated on line 7 |
 | `by assumption` · `by algebra` | (nothing specific — said for the reader) |
+
+After `Suppose there is x ∈ ℝ³ with x ≠ 0 and M x = 0. (H)`, (H) is both what was said about x
+(`by (H)` gives x ≠ 0) and the whole 'there is' statement (`by Matrix.exists_mulVec_eq_zero_iff.mp(H)`).
 
 Without a reason, a sentence follows from the line above it (and anything qed can combine
 with it — see 5). `Space =` (or `:format`) lines the reasons up in a column, as in a

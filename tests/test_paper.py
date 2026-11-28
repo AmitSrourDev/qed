@@ -430,3 +430,18 @@ def test_an_empty_proof_is_not_verified(session):
     report = session.check("Claim (find n). ∃ n ∈ ℕ such that n + 5 = 12.\nProof.\n\n∎\n")
     assert report.results[0].status == "pending" and "empty" in report.results[0].inline
     assert report.results[3].status == "pending"
+
+
+@pytest.mark.lean
+def test_reported_linear_algebra_proofs_are_verified(session):
+    text = (ROOT / "tests" / "paper" / "reported.qed").read_text()
+    report = session.check(text)
+    claims = [i for i in parse_document(text) if isinstance(i, A.PaperClaim)]
+    assert len(claims) == 31
+    assert not [c.name for c in claims if report.results[c.lineno].status != "done"]
+
+
+@pytest.mark.lean
+def test_a_sentence_that_cant_be_read_is_not_an_empty_proof(session):
+    report = session.check("Claim (c). 1 = 1.\nProof.\n  Then 1 = 1 by (,).\n∎\n")
+    assert "fix the line" in report.results[0].inline

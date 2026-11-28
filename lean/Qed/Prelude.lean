@@ -29,11 +29,13 @@ import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.LinearAlgebra.Matrix.Rank
+import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv  -- det M = 0 ↔ M v = 0 for some v ≠ 0
 import Mathlib.LinearAlgebra.LinearIndependent.Lemmas
 import Mathlib.LinearAlgebra.Span.Basic
 import Mathlib.Data.Set.Basic
 import Mathlib.Tactic.Group
 import Mathlib.Tactic.Abel
+import Mathlib.Tactic.NoncommRing  -- matrices: (1 − B)(1 + B) = 1 − B²
 import Mathlib.Algebra.Group.Subgroup.Basic
 import Mathlib.Algebra.Group.Subgroup.Lattice
 import Mathlib.Algebra.Group.Subgroup.Ker

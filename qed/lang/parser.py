@@ -337,8 +337,8 @@ class ExprParser:
         if self.no_juxt:
             return False
         t = self.peek()
-        if isinstance(left, A.Name) and (left.id in RESERVED or left.id in KEYWORDS):
-            return False  # ℝ t is a binder's domain and a statement, not a product
+        if isinstance(left, A.Name) and (left.id in RESERVED and left.id != "C" or left.id in KEYWORDS):
+            return False  # ℝ t is a binder's domain and a statement, not a product (C A is: C is often a matrix or set)
         if t.kind == "raw":
             return True
         if t.kind == "name":
@@ -346,6 +346,8 @@ class ExprParser:
                 return False
             if _wordlike(t.text) and t.text not in PREFIX_FUNS or isinstance(left, A.Name) and _wordlike(left.id):
                 raise QedSyntaxError(f"`{getattr(left, 'id', '…')} {t.text}` reads as words, not mathematics", t.col)
+            return True
+        if t.text == "[":  # x₁[1, 1], B [t; t]: a number or matrix times a vector or matrix
             return True
         if t.text != "(" or self.peek(1).text == "mod":  # a ≡ b (mod n) is not a product
             return False
@@ -774,7 +776,7 @@ def parse_top(lineno: int, body: str, raw: str) -> A.Line:
     if body == "qed":
         raise QedSyntaxError("qed without an open claim")
     if body.startswith("lean:"):
-        return A.RawCommand(lineno, raw, body[5:].strip())
+        return A.RawCommand(lineno, raw, raw.strip()[5:].strip())  # from raw: # is Lean's here (#check, #eval)
     m = _CLAIM.match(body)
     if m:
         name = m.group(1) or f"claim_{lineno + 1}"
