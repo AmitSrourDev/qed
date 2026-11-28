@@ -111,8 +111,9 @@ step whose statement is your sentence's own formula — what you read is what Le
 | `…` | sentences still to write | open gap (⚠); the next line is accepted for now |
 | `` `any Lean tactic` `` | anything qed can't say | as written |
 
-A sentence that states exactly what was left to show finishes it. `Let k ∈ ℕ and suppose P.`
-is two sentences on one line. The last line of a block should state what the block proves.
+A sentence that states exactly what was left to show finishes it, also with the numbers worked out
+differently (`2·3 < 2x` for `2x > 6`) or for all letters at once (`Then ∀ a, b ∈ ℝ, …` after `Let a, b ∈ ℝ`).
+`Let k ∈ ℕ and suppose P.` and `Suppose P, then Q.` are two sentences on one line. The last line of a block should state what the block proves.
 
 ## 4. Labels and reasons
 

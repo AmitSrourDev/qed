@@ -627,6 +627,9 @@ class PaperProver:
                      "(refine ⟨?_, ?_⟩ <;> simp_all)", "(constructor <;> norm_num)", "(constructor <;> nlinarith)"]
         elif shape == "logic":
             alts += ["tauto", "(simp_all; done)", "(intro hh; linarith)", "(intro hh; simp_all)", "(push_neg; linarith)"]
+            if lean.startswith("∀"):  # Then ∀ x < 1, 3 − x > 2: take the letters, then the usual steps
+                alts += [f"(intros; {t})" for t in ("linarith", "ring", "nlinarith", "positivity", "norm_num",
+                                                    "(field_simp; ring)", "(simp_all; done)")]
         elif shape == "exists":
             alts += [f"(obtain ⟨r, hr⟩ := {c}; exact ⟨r, by first | linarith | (subst_vars; ring) | omega | simp_all⟩)"
                      for c in cites] + ["(exact ⟨_, ‹_›⟩)"]
@@ -813,6 +816,11 @@ class PaperProver:
             elif "→" not in goal and "⇒" not in goal and not goal.startswith("¬"):
                 msg = (f"There's nothing to suppose here: what's left to show isn't 'if … then …' — it is:  {goal}. "
                        f"To argue by contradiction, write: Suppose, for contradiction, <the opposite>.")
+            elif isinstance(prop, A.BinOp) and prop.op == "=>" and " ⇒ " in goal \
+                    and not errors_of(self.s._tac(f"show {plean}", ps_before)):  # Suppose P ⇒ Q: the whole goal
+                hyp, concl = goal.split(" ⇒ ", 1)
+                msg = (f"That is the whole 'if … then …' you are proving, so it can't be supposed. "
+                       f"Suppose only the 'if' part, then show the rest:  Suppose {hyp}, then {concl}.")
             else:
                 msg = f"This isn't the 'if' part of what's left to show:  {goal}"
             self._fail(s, st, msg, before, ps_before, errs[0] if errs else "")
@@ -1066,9 +1074,15 @@ class PaperProver:
         node_list = self._pending + [Node(tac)] + (self._split_and(prop, name, st) if not chain else [])
         links = getattr(self, "_chain_links", None)
         self._chain_links = None
+        # the sentence states what was left to show (or one side of an `or`), maybe with the numbers
+        # worked out differently (2·3 < 2x for 2x > 6), or for all letters at once (Then ∀ a, b ∈ ℝ, …)
+        target = _raw_target(st.goals[0]) if st.goals else ""
+        same = not chain and _relation(target) is not None and _relation(target) == _relation(plean)
+        letters = (("", " _", " _ _", " _ _ _") if plean.startswith("∀") else ("",)) if same else ()
         closer, resp, _ = self._send([f"exact {name}", f"exact Or.inl {name}", f"exact Or.inr {name}"]
-                                     + ([f"exact {links}"] if links else []), st)  # the
-        # sentence states what was left to show (or one side of an `or`)
+                                     + ([f"exact {links}"] if links else [])
+                                     + [f"(convert {name}{us} using 2 <;> first | (norm_num; done) | (ring_nf; done))"
+                                        for us in letters], st)
         if closer is not None and len(resp.get("goals", [])) < len(st.goals):
             st.done_ps = st.ps
             self._advance(st, resp)
@@ -1614,6 +1628,23 @@ def _shape(e: A.Expr | None, lean: str) -> str:
     if isinstance(e, A.Call) and e.func in ("even", "odd"):
         return "exists"
     return "arith"
+
+
+_RELATIONS = {"=": "=", "≠": "≠", "<": "<", ">": "<", "≤": "≤", "≥": "≤"}
+
+
+def _relation(prop: str) -> str | None:
+    """The one comparison a statement makes (x > y counts as y < x), for all its letters at once
+    too; None for anything else (and, or, if, False, …)."""
+    prop = re.sub(r"^∀[^,]*,\s*", "", prop.strip())
+    depth, found = 0, []
+    for ch in prop:
+        depth += (ch in "([{") - (ch in ")]}")
+        if depth == 0 and ch in "∧∨→↔⇒¬∃∀":
+            return None
+        if depth == 0 and ch in _RELATIONS:
+            found.append(_RELATIONS[ch])
+    return found[0] if len(found) == 1 else None
 
 
 def _goal_line(goal: str) -> str:

@@ -288,6 +288,12 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
         elif rest_:
             s.args["prop"] = parse_expr(_strip_period(rest_))
         return s
+    # compound: Suppose x > 3, then 2x > 6.  (the label and reason, if any, belong to the Then)
+    m = re.match(r"^((?:suppose|assume)\s+.+?)\s*[,.]\s+(then\s+.+)$", body, re.I)
+    if m:
+        first = parse_sentence(lineno, " " * indent + m.group(1))
+        first.then, first.text = parse_sentence(lineno, " " * indent + m.group(2)), raw
+        return first
     head = _strip_period(body)
     without, label = split_label(head)
     if label and not re.search(r"(?:^|\s)(?:by|since|because|and)$|,$", without):  # `by (*)`, `(1) and (2)`: reasons

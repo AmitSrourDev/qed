@@ -110,6 +110,11 @@ def test_compound_let_and_suppose():
     assert s.kind == "let" and s.then.kind == "suppose" and s.then.label == "IH"
 
 
+def test_compound_suppose_then():
+    s = parse_sentence(0, "  Suppose x > 3, then 2·x > 6.  (A)")
+    assert s.kind == "suppose" and s.then.kind == "fact" and s.then.label == "A"
+
+
 def test_unknown_sentences_say_how_to_start():
     with pytest.raises(QedSyntaxError, match="starts with one of"):
         parse_sentence(0, "  Obviously we win here.")
@@ -395,3 +400,26 @@ def test_a_wrong_contrapositive_is_refused(session):
             "  We prove the contrapositive: if x < 2 then 3x = 3.\n  …\n∎\n")
     rep = session.check(text)
     assert rep.results[3].status == "error" and "contrapositive" in rep.results[3].inline
+
+
+STRICT_CLAIM = "# qed: strict\nClaim (c). ∀ x ∈ ℝ, if x > 3 then 2x > 6.\nProof.\n  Let x ∈ ℝ\n"
+
+
+@pytest.mark.lean
+@pytest.mark.parametrize("proof, done", [
+    ("  Suppose x > 3.\n  Then 2·3 < 2·x\n∎", True),  # the goal, with its numbers worked out differently
+    ("  Suppose x > 3, then 2·x > 6.\n∎", True),
+    ("  Suppose x > 3.\n  Then x > 3\n∎", False),  # strict: the step to 2x > 6 is still unsaid
+])
+def test_the_last_line_may_state_the_goal_in_other_numbers(session, proof, done):
+    report = session.check(STRICT_CLAIM + proof)
+    assert (report.results[1].status == "done") == done
+
+
+@pytest.mark.lean
+def test_then_for_all_letters_proves_and_finishes(session):
+    text = ("Claim (sq). ∀ a, b ∈ ℝ, (a + b)² = a² + 2ab + b².\nProof.\n  Let a, b ∈ ℝ\n"
+            "  Then ∀ a b ∈ ℝ, (a + b)² = a² + 2·(a·b) + b².\n∎\n\n"
+            "Claim (flips). ∀ x ∈ ℝ, if x < 1 then 3 - x > 2.\nProof.\n  Then ∀ x < 1, 3 - x > 2.\n∎\n")
+    report = session.check(text)
+    assert report.results[0].status == "done" and report.results[6].status == "done"
