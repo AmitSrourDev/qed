@@ -11,6 +11,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -47,6 +48,7 @@ class LeanRepl:
             [lake, "env", str(REPL_BIN)],
             cwd=self.lean_dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, text=True, env=env, bufsize=1,
+            start_new_session=True,  # its own process group: closing kills `lake` AND the repl under it
         )
         self._lines = queue.Queue()
         threading.Thread(target=self._pump, args=(self.proc, self._lines), daemon=True).start()
@@ -70,7 +72,10 @@ class LeanRepl:
 
     def close(self) -> None:
         if self.proc and self.proc.poll() is None:
-            self.proc.kill()
+            try:
+                os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                self.proc.kill()
         self.proc = None
 
     def restart(self) -> None:

@@ -47,14 +47,13 @@ OPENERS_HELP = ("Let …, Suppose …, Suppose, for contradiction, …, Take x =
 
 
 def label_name(label: str) -> str:
-    """A label as a Lean name: (*) → star, (**) → star2, (1) → h1, (H) → H, (IH') → IH'."""
+    """A label as a Lean name, in its own namespace so (H) never clashes with a subgroup H:
+    (*) → L_star, (**) → L_star2, (1) → L_1, (H) → L_H."""
     if set(label) == {"*"}:
-        return "star" + (str(len(label)) if len(label) > 1 else "")
+        return "L_star" + (str(len(label)) if len(label) > 1 else "")
     if label in ("★", "†", "‡"):
-        return {"★": "bigstar", "†": "dagger", "‡": "ddagger"}[label]
-    if label.isdigit():
-        return f"h{label}"
-    return label
+        return {"★": "L_bigstar", "†": "L_dagger", "‡": "L_ddagger"}[label]
+    return f"L_{label}"
 
 
 def _depth_at(text: str, pos: int) -> int:
@@ -349,7 +348,8 @@ def parse_sentence(lineno: int, raw: str) -> A.Sentence:
     try:
         s.args["prop"] = parse_expr(head if r is None else r)
     except QedSyntaxError as e:
-        if r is None and not re.match(r"^[^A-Za-z]", head) and head.split()[0].lower() not in ("if", "for", "there"):
+        if r is None and head.strip() and not re.match(r"^[^A-Za-z]", head) \
+                and head.split()[0].lower() not in ("if", "for", "there"):
             raise QedSyntaxError(f"I can't read this sentence. A sentence starts with one of: {OPENERS_HELP}") from e
         raise
     if re.match(r"^in particular", head, re.I):
@@ -553,10 +553,15 @@ class PaperBuilder:
         return True
 
     def _sentence(self, lineno: int, code: str) -> None:
+        if not _strip_period(code.strip()):
+            self.problems.append(A.Problem(lineno, code, "an empty sentence: write one, or delete the line", 0))
+            return
         try:
             self.flat.append(parse_sentence(lineno, code))
         except QedSyntaxError as e:
             self.problems.append(A.Problem(lineno, code, e.message, e.col))
+        except Exception as e:  # never let one line stop the whole file
+            self.problems.append(A.Problem(lineno, code, f"I can't read this sentence ({type(e).__name__}).", 0))
 
     def finish(self) -> list[A.Line]:
         try:
@@ -575,7 +580,7 @@ _SHOW_OP = {"==": "=", "!=": "≠", "<=": "≤", ">=": "≥", "in": "∈", "noti
             "mod": "mod"}
 _PREC = {"<=>": 10, "=>": 20, "or": 30, "and": 40, "+": 60, "-": 60, "cup": 60, "*": 70, "/": 70, "cap": 70,
          "mod": 70, "^": 85}
-_TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ"}
+_TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ", "ℕ": "ℕ", "ℤ": "ℤ", "ℚ": "ℚ", "ℝ": "ℝ", "ℂ": "ℂ"}
 _SUP = str.maketrans("0123456789n+-", "⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁺⁻")
 _VARS: set[str] = set()  # names the claim declares (a set called C is C, not ℂ)
 

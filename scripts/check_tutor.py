@@ -176,7 +176,8 @@ def words_used(text: str) -> tuple[set[str], set[str]]:
         code = re.sub(r"^(\s*(?:Claim|Theorem|Lemma|Proposition|Corollary|Exercise|Example))\s*\([^)]*\)", r"\1",
                       code)  # a claim's name is prose
         try:
-            words.update(t.text for t in tokenize(code) if t.text in WATCHED)
+            toks = [{"ℕ": "N", "ℤ": "Z", "ℚ": "Q", "ℝ": "R", "ℂ": "C"}.get(t.text, t.text) for t in tokenize(code)]
+            words.update(t for t in toks if t in WATCHED)
         except Exception:
             pass
     return verbs, words

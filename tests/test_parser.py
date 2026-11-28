@@ -8,7 +8,7 @@ from qed.lang.parser import parse_document, parse_expr
 def test_unicode_and_ascii_tokens_agree():
     ascii_toks = [t.text for t in tokenize("all x in R: x >= 0 => x != -1")]
     uni_toks = [t.text for t in tokenize("∀ x ∈ ℝ: x ≥ 0 → x ≠ -1")]
-    assert ascii_toks == uni_toks
+    assert ascii_toks == [{"ℝ": "R"}.get(t, t) for t in uni_toks]  # ℝ stays its own token: it can't be shadowed
 
 
 def test_precedence_and_associativity():

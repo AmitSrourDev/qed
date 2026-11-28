@@ -32,7 +32,14 @@ from ..lang.translate import Kind, Translator, lean_name, OPS, TYPES
 from ..lang.pretty import pretty_expr
 from .errors import friendly
 from .repl import errors_of, warnings_of
+from .session import STRICT, rests_on
 
+LEAN_KEYWORDS = {"show", "have", "calc", "example", "theorem", "lemma", "def", "by", "fun", "let", "in", "at",
+                 "from", "do", "then", "else", "if", "match", "with", "where", "open", "namespace", "section", "end",
+                 "variable", "universe", "instance", "class", "structure", "inductive", "import", "alias", "axiom",
+                 "abbrev", "mutual", "deriving", "private", "protected", "noncomputable", "partial", "unsafe",
+                 "macro", "syntax", "notation", "infix", "prefix", "attribute", "local", "export", "suffices",
+                 "obtain", "sorry", "this", "Type", "Sort", "Prop", "forall", "exists", "using", "only", "for"}
 BUDGET = "set_option maxHeartbeats 60000 in "  # each attempt; a slow one fails instead of hanging
 GOAL_FORMS = ["rw [LinearIndependent.pair_iff]", "rw [independent3_iff]", "rw [even_iff_exists_two_mul]",
               "unfold Function.Injective", "unfold Function.Surjective", "rw [Set.subset_def]",
@@ -67,10 +74,25 @@ class State:
     after_gap: bool = False  # the line before was …: the next one may rest on it
     done_ps: int | None = None  # the state just before a line finished the goal (a restatement is checked there)
     parts: dict[str, list[str]] = field(default_factory=dict)  # an 'and' line → its two parts
+    target: int = 0  # the current block is finished when this many goals are left
 
     @property
     def last(self) -> str | None:
         return self.facts[-1] if self.facts else None
+
+    def scope(self) -> dict:
+        """What a block may change but must give back: names, labels, facts, aliases."""
+        return {"env": {**self.env, "__aliases__": dict(self.env.get("__aliases__", {}))},
+                "labels": dict(self.labels), "facts": list(self.facts), "by_line": dict(self.by_line),
+                "shown": dict(self.shown), "parts": dict(self.parts), "target": self.target,
+                "done_ps": self.done_ps, "ih": dict(self.ih), "after_gap": self.after_gap}
+
+    def restore(self, saved: dict) -> None:
+        for k, v in saved.items():
+            setattr(self, k, v)
+
+    def bound(self, name: str) -> bool:
+        return isinstance(self.env.get(name), Kind) or name in self.env.get("__aliases__", {})
 
 
 class PaperProver:
@@ -117,18 +139,20 @@ class PaperProver:
         labels: dict[str, str] = {}
         shown: dict[str, str] = {}
         try:
+            tr.notes = []
             binders = self._params(claim.params, st_env, labels, shown)
             stmt = tr.expr(claim.statement, st_env).text
+            self._notes = list(dict.fromkeys(tr.notes))
         except QedSyntaxError as e:
             self._result(claim.lineno, "error", "✘ " + e.message, e.message)
             return env
-        name = lean_name(claim.name)
+        name = f"«{lean_name(claim.name)}»"  # quoted: any name works, even a Lean keyword like show or scoped
         for attempt in range(3):
             header = f"theorem {name}{binders} : {stmt} := by sorry"
-            r = self.s._cmd(header, env)
+            r = self.s._cmd(STRICT + header, env)
             errs = errors_of(r)
             if errs and "already been declared" in errs[0]:
-                name += "'"
+                name = name[:-1] + "'»" if name.endswith("»") else name + "'"
                 continue
             break
         if errs:
@@ -185,19 +209,28 @@ class PaperProver:
     def _kernel(self, claim, name, binders, stmt, script, env, head, st) -> int:
         body = _emit(script, 2)
         full = f"set_option maxHeartbeats 1000000 in\ntheorem {name}{binders} : {stmt} := by\n{body}"
-        r = self.s._cmd(full, env)
+        r = self.s._cmd(STRICT + full, env)
         errs = errors_of(r)
         if errs:
             head.status, head.inline = "error", "✘ the final Lean check failed"
             head.detail, head.raw = friendly(errs[0]), errs[0]
             return env
         self.lean_parts.append(full)
+        trouble = rests_on(self.s, name, r["env"])  # what the proof rests on, as Lean reports it
         if any("sorry" in w for w in warnings_of(r)):
             head.status, head.inline = "warn", "⚠ proved, except the … gaps"
             head.detail = "Lean accepted every sentence, but the … lines are still open."
+        elif trouble:
+            head.status = "warn"
+            head.inline = ("⚠ rests on an unproved step: a sorry in a definition or lean: line it uses"
+                           if trouble[1] == "sorry" else trouble[1])
+            head.detail = head.inline + ". Lean checked this proof, but not everything it relies on."
         else:
             head.status, head.inline = "done", "∎ verified by Lean"
-            head.detail = "Lean's kernel checked the whole proof."
+            head.detail = "Lean's kernel checked the whole proof, and it rests only on Lean's standard axioms."
+            if getattr(self, "_notes", None):
+                head.inline += "  · note: " + "; ".join(self._notes)
+                head.detail += " Note: " + "; ".join(self._notes) + "."
         if claim.end_line is not None:
             from .session import LineResult
 
@@ -327,10 +360,11 @@ class PaperProver:
         if st.failed:
             self._blocked(s)
             return None
-        if not st.goals and st.done_ps is not None and s.kind in ("fact", "that_is", "done") and not s.children:
+        finished = len(st.goals) <= st.target  # this block's goal is already proved
+        if finished and st.done_ps is not None and s.kind in ("fact", "that_is", "done") and not s.children:
             return self._restatement(s, st)
-        if not st.goals:
-            msg = "Nothing is left to prove here: the claim (or this part) was already finished above."
+        if finished:
+            msg = "Nothing is left to prove here: this part was already finished on a line above."
             self._result(s.lineno, "error", "✘ not needed — already proved above", msg, st=st, kind=s.kind)
             st.failed = True
             return None
@@ -396,14 +430,8 @@ class PaperProver:
             if tac in seen:
                 continue
             seen.add(tac)
-            sent = tac
-            if budget:
-                sent = _with_budget(tac)
-            try:
-                resp = self.s._tac(sent, st.ps)
-            except Exception as e:  # Lean timed out: count it as a failed attempt
-                errors.append(str(e))
-                continue
+            sent = _with_budget(tac)  # every attempt gets a budget, so a slow one fails instead of hanging
+            resp = self.s._tac(sent, st.ps)  # a Lean timeout (ReplError) stops the whole pass: Lean restarted
             errs = errors_of(resp)
             if not errs and "proofState" in resp:
                 if close and len(resp.get("goals", [])) >= len(st.goals):
@@ -627,8 +655,16 @@ class PaperProver:
         before, ps_before = list(st.goals), st.ps
         groups, cond = s.args["groups"], s.args["cond"]
         if st.ih and all(n == st.ih.get("var") for g in groups for n in g.names) and cond is None:
+            declared = [self.tr.type_term(g.domain, st.env).text for g in groups if g.domain is not None]
+            if any(d != "ℕ" for d in declared):
+                raise QedSyntaxError(f"In an induction step, {groups[0].names[0]} is a natural number: write "
+                                     f"Let {groups[0].names[0]} ∈ ℕ.")
             self._ok(s, st, None, before, ps_before, "✔", "the induction variable")
             return None  # Induction step: Let k ∈ ℕ.  (k is already there)
+        for g in groups:
+            for n in g.names:
+                if st.bound(n):
+                    raise QedSyntaxError(f"{n} already names something above. Choose a new letter.")
         env_before = dict(st.env)
         parts: list[str] = []
         for g in groups:
@@ -681,7 +717,14 @@ class PaperProver:
                 cands.append(f"have {name} : {plean} := {st.ih['ih']}")
             cands.append(f"intro ({name} : {plean})")
             if contra:
-                cands += [f"by_contra! {name} : {plean}", f"(by_contra {name}; push_neg at {name})"]
+                opposite = self._opposite_of_goal(st, plean)
+                if opposite is not None and opposite[0] is False:
+                    raise QedSyntaxError(f"That isn't the opposite of what's left. The opposite of "
+                                         f"{_goal_line(before[0])} is {opposite[1]}: suppose that.")
+                if opposite is not None:  # equivalent: keep exactly the sentence's P as the hypothesis
+                    cands.append(f"(by_contra hneg; have {name} : {plean} := "
+                                 f"(show (¬ ({_raw_target(before[0])})) ↔ ({plean}) by ({EQUIV})).mp hneg; "
+                                 f"clear hneg)")
             cands += [f"({pf}; intro ({name} : {plean}))" for pf in GOAL_FORMS]
         won, resp, errs = self._send(cands, st)
         if won is None:
@@ -715,6 +758,23 @@ class PaperProver:
         st.parts[name] = [f"{name}_l", f"{name}_r"]
         return [Node(won)]
 
+    def _opposite_of_goal(self, st: State, plean: str) -> tuple[bool, str] | None:
+        """Is P the opposite (negation) of what's left? (True, …) yes; (False, the real opposite) no;
+        None when Lean can't read the goal back (then the ordinary checks decide)."""
+        target = _raw_target(st.goals[0])
+        if target.startswith("¬"):
+            return None  # a 'not' goal: Suppose P is checked to be exactly what is negated
+        probe = self.s._tac(_with_budget(f"have _eqv : (¬ ({target})) ↔ ({plean}) := by {EQUIV}"), st.ps)
+        errs = errors_of(probe)
+        if not errs and "proofState" in probe:
+            return True, ""
+        if any(w in (errs[0] if errs else "") for w in ("unknown", "expected", "unexpected", "elaborat")):
+            return None
+        neg = self.s._tac("(by_contra hneg; push_neg at hneg)", st.ps)
+        shown = next((line.split(":", 1)[1].strip() for g in neg.get("goals", [])[:1] for line in g.splitlines()
+                      if line.startswith("hneg :")), None)
+        return False, pretty_expr(shown) if shown else "its negation"
+
     def _s_contra(self, s: A.Sentence, st: State) -> Node | None:
         if s.args["prop"] is None:  # Suppose not.
             before, ps_before = list(st.goals), st.ps
@@ -735,19 +795,30 @@ class PaperProver:
         for g in prop.groups:
             if g.domain is not None and self.tr._is_type(g.domain, st.env):
                 k = self.tr._kind_of_type(g.domain, st.env)
+                ty = self.tr.type_term(g.domain, st.env).text
                 for n in g.names:
                     st.env[n] = k
-                    pieces.append(lean_name(n))
-            else:
+                    pieces.append(f"({lean_name(n)} : {ty})")  # the declared type is checked
+            elif g.domain is not None:
+                dom = self.term(g.domain, st)
                 for n in g.names:
                     st.env[n] = Kind("num", "ℝ")
-                    pieces += [lean_name(n), f"h{lean_name(n)}"]
+                    pieces += [lean_name(n), f"(h{lean_name(n)} : {lean_name(n)} ∈ {dom})"]
+            else:
+                op, bound = g.pred
+                for n in g.names:
+                    st.env[n] = self.tr._pred_kind(g, st.env)
+                    pieces += [lean_name(n), f"(h{lean_name(n)} : {lean_name(n)} {OPS[op][0]} {self.term(bound, st)})"]
         pieces.append(f"({name} : {self.term(body, st)})")
         return "⟨" + ", ".join(pieces) + "⟩", body
 
     def _s_take(self, s: A.Sentence, st: State) -> Node | None:
         before, ps_before = list(st.goals), st.ps
         name, value = s.args["name"], s.args["value"]
+        for n, _ in s.args.get("pairs") or [(name, value)]:
+            if st.bound(n):
+                raise QedSyntaxError(f"{n} already names something above, so it can't name your choice too. "
+                                     f"Use a new letter, e.g. Take m = … .")
         v = self.term(value, st)
         raw_goal = next((l[1:].strip() for l in reversed(before[0].splitlines()) if l.startswith("⊢")), "")
         goal = _goal_line(before[0])
@@ -792,6 +863,10 @@ class PaperProver:
         self._pending: list[Node] = []
         cites, _ = self._cites(s, st)
         names, domain = s.args["names"], s.args["domain"]
+        for n in names:
+            if st.bound(n):
+                raise QedSyntaxError(f"{n} already names something above. Name the new one differently, "
+                                     f"e.g. There is m ∈ … with … .")
         env_before = dict(st.env)
         k = None
         if domain is not None and self.tr._is_type(domain, st.env):
@@ -802,9 +877,10 @@ class PaperProver:
         plean = self.term(s.args["prop"], st)
         member = domain is not None and k is None
         dom = self.term(domain, st) if domain is not None else None
-        pieces = [lean_name(n) for n in names]
+        ty = self.tr.type_term(domain, st.env).text if k else None
+        pieces = [f"({lean_name(n)} : {ty})" if ty else lean_name(n) for n in names]  # the declared type is checked
         if member:
-            pieces = [p for n in names for p in (lean_name(n), f"h{lean_name(n)}")]
+            pieces = [p for n in names for p in (lean_name(n), f"(h{lean_name(n)} : {lean_name(n)} ∈ {dom})")]
         pat = "⟨" + ", ".join(pieces + [f"({hyp} : {plean})"]) + "⟩"
         cands = [f"obtain {pat} := {c}" for c in cites]
         cands += [f"(rw [{pf}] at {c}; obtain {pat} := {c})" for c in cites if re.fullmatch(r"[\w']+", c)
@@ -841,12 +917,15 @@ class PaperProver:
                 return None
         else:
             variants, first_err = [], None  # 2·(7/2) = 7: as ℕ, 7/2 would be 3
-            for v in self._number_variants(prop, st):
+            readings = self._number_variants(prop, st)
+            for v in readings:
                 errs = errors_of(self.s._tac(f"have {name} : {v} := by sorry", st.ps))
                 if errs:
                     first_err = first_err or errs[0]
                 else:
                     variants.append(v)
+                    if len(readings) > 1 and v != readings[-1]:
+                        break  # an exact reading elaborates: the as-written (ℕ) reading is not used
             if not variants:
                 self._fail(s, st, friendly(first_err), before, ps_before, first_err)
                 return None
@@ -878,8 +957,11 @@ class PaperProver:
         return _seq(node_list)
 
     def _number_variants(self, e: A.Expr, st: State) -> list[str]:
-        """How to read a formula: as written, and, if it has no variables, also over ℝ and ℚ."""
-        out = [self.term(e, st)]
+        """How to read a formula. With no variables: over ℝ, then in its exact literal type (ℤ, ℚ) —
+        never first as natural numbers, where 2 − 3 = 0 and 7/2 = 3 would be 'true'. The reading
+        as written comes last, for things that have no ℝ reading (matrices, sets)."""
+        plain = self.term(e, st)
+        out: list[str] = []
         if not _has_names(e, st.env):
             tr = self.tr
             for ty in ("ℝ", tr._literal_type(e, st.env)):
@@ -893,7 +975,7 @@ class PaperProver:
                     pass
                 finally:
                     tr._ascribe = tr._default_ty = None
-        return list(dict.fromkeys(out))
+        return list(dict.fromkeys(out + [plain]))
 
     def _chain(self, s, prop: A.Chain, cites, defs, st: State, name, before, ps_before) -> str | None:
         """Then a = b ≤ c: each link by its own standard step, then calc gives a ≤ c."""
@@ -984,10 +1066,12 @@ class PaperProver:
         self._advance(st, resp)
         self._ok(s, st, won, before, ps_before, "✔", "proved by the indented lines below")
         target = len(st.goals) - 1
+        saved = st.scope()  # what the block introduces stays inside it
+        st.target, st.done_ps = target, None
         inner = self._block(s.children, st)
-        if st.failed:
-            return None
-        if not self._finish_part(s, st, target, inner):
+        ok = not st.failed and self._finish_part(s, st, target, inner)
+        st.restore(saved)
+        if not ok:
             return None
         self._remember(st, name)
         return Node(f"have {name} : {plean} := by", [inner])
@@ -1175,14 +1259,16 @@ class PaperProver:
             if st.failed:
                 self._blocked(c)
                 continue
-            if k:
-                st.facts = [f for f in st.facts if f not in names]  # each case has only its own assumption
+            saved = st.scope()  # each case has only its own assumption, and keeps its names to itself
             self._remember(st, names[k])
             self._ok(c, st, won if k == 0 else None, before if k == 0 else list(st.goals),
                      ps_before if k == 0 else st.ps, "✔", f"in this case: {props[k]}")
             target = len(st.goals) - 1
+            st.target, st.done_ps = target, None
             inner = self._block(c.children, st)
-            if st.failed or not self._finish_part(c, st, target, inner):
+            ok = not st.failed and self._finish_part(c, st, target, inner)
+            st.restore(saved)
+            if not ok:
                 return None
             blocks.append(inner)
         while len(blocks) < len(names):
@@ -1217,6 +1303,7 @@ class PaperProver:
             if st.failed:
                 self._blocked(part)
                 continue
+            saved = st.scope()
             if idx == 1:
                 st.ih = {"var": k_name, "ih": ih}
                 st.labels[ih_label] = ih
@@ -1224,12 +1311,13 @@ class PaperProver:
             self._ok(part, st, None, list(st.goals), st.ps, "✔",
                      "show the claim for the first value" if idx == 0 else "show it for k + 1, using it for k")
             target = len(st.goals) - 1
+            st.target, st.done_ps = target, None
             inner = self._block(part.children, st)
-            if st.failed or not self._finish_part(part, st, target, inner):
-                st.ih = {}
+            ok = not st.failed and self._finish_part(part, st, target, inner)
+            st.restore(saved)
+            if not ok:
                 return None
             blocks.append(inner)
-            st.ih = {}
         return Node(won, blocks, bullets=True)
 
 
@@ -1243,6 +1331,15 @@ def _has_names(e, env: dict) -> bool:
         return True
     return any(_has_names(v, env) for v in vars(e).values() if isinstance(v, A.Expr)) or \
         any(_has_names(x, env) for v in vars(e).values() if isinstance(v, list) for x in v if isinstance(x, A.Expr))
+
+
+EQUIV = ("first | (push_neg; rfl) | (push_neg; exact Iff.rfl) | (simp only [not_le, not_lt, ne_eq, not_not]) | "
+         "(constructor <;> intro hh <;> push_neg at * <;> first | exact hh | linarith | omega | tauto) | tauto")
+
+
+def _raw_target(goal: str) -> str:
+    """The ⊢ part of a goal exactly as Lean printed it (to send back to Lean)."""
+    return next((line[1:].strip() for line in reversed(goal.strip().splitlines()) if line.startswith("⊢")), "")
 
 
 def _with_budget(tac: str) -> str:

@@ -105,6 +105,12 @@ class Session:
             except ReplError as e:
                 rep.results[item.lineno] = LineResult("error", "✘ Lean timed out", str(e))
                 break  # Lean restarted: environments are gone, stop this pass
+            except RecursionError:
+                rep.results[item.lineno] = LineResult("error", "✘ this line refers to itself (a name defined by itself)",
+                                                      "A name seems to be defined in terms of itself. Use a new name.")
+            except Exception as e:  # a bug in qed must not stop the rest of the file
+                rep.results[item.lineno] = LineResult("error", f"✘ qed could not check this ({type(e).__name__})",
+                                                      f"Internal error: {e}. Please report it with this line.")
             if on_update:
                 on_update(rep)
         rep.final_env = env
@@ -143,6 +149,12 @@ class Session:
             rep.results[item.lineno] = LineResult("error", "✘ " + friendly(errs[0]), friendly(errs[0]), errs[0], lean=code)
             return env
         new_env = r["env"]
+        if any("sorry" in w for w in warnings_of(r)):
+            msg = "⚠ uses sorry: this definition is not proved, and nothing that uses it will be ∎"
+            rep.results[item.lineno] = LineResult("warn", msg, msg, lean=code)
+            rep.defs[item.name] = item.lineno
+            lean.append(code)
+            return new_env
         info = infos_of(self._cmd(f"#check {item.name}", new_env))
         sig = pretty_expr(info[0]) if info else item.name
         if isinstance(item, A.Define) and item.symbol:
@@ -160,6 +172,11 @@ class Session:
             rep.results[item.lineno] = LineResult("error", "✘ " + friendly(errs[0]), errs[0], errs[0], lean=item.lean)
             return env
         infos = infos_of(r)
+        if any("sorry" in w for w in warnings_of(r)) or re.match(r"\s*(axiom|opaque)\b", item.lean):
+            msg = "⚠ unproved (sorry or axiom): anything that uses it won't be ∎"
+            rep.results[item.lineno] = LineResult("warn", msg, msg, lean=item.lean)
+            lean.append(item.lean)
+            return r.get("env", env)
         rep.results[item.lineno] = LineResult("ok", ("ℹ " + infos[0].splitlines()[0]) if infos else "✔",
                                               "\n".join(infos), lean=item.lean)
         lean.append(item.lean)
@@ -241,7 +258,7 @@ class Session:
     def _claim(self, item: A.Claim, tr: Translator, env: int, rep: Report, lean: list[str]) -> int:
         stmt, cenv = tr.claim_statement(item)
         header = f"theorem {item.name} : {stmt} := by sorry"
-        r = self._cmd(header, env)
+        r = self._cmd(STRICT + header, env)
         errs = errors_of(r)
         if errs:
             rep.results[item.lineno] = LineResult("error", "✘ " + friendly(errs[0]), friendly(errs[0]), errs[0], lean=header)
@@ -341,7 +358,7 @@ class Session:
                       lean: list[str], head_res: LineResult, fallback_env: int) -> int:
         body = "\n".join(indent(tac, 2) for _, tac in tactics)
         full = f"theorem {item.name} : {stmt} := by\n{body}"
-        r = self._cmd(LINT + full, env)
+        r = self._cmd(STRICT + LINT + full, env)
         errs = errors_of(r)
         if errs:
             head_res.status, head_res.inline = "error", "✘ final Lean check failed"
@@ -356,6 +373,12 @@ class Session:
         else:
             head_res.status, head_res.inline = "done", "∎ verified by Lean"
             head_res.detail = f"Lean's kernel checked the whole proof of {item.name}."
+            trouble = rests_on(self, item.name, r["env"])
+            if trouble:
+                head_res.status = "warn"
+                head_res.inline = ("⚠ rests on an unproved step (a sorry in a definition or lean: line it uses)"
+                                   if trouble[1] == "sorry" else trouble[1])
+                head_res.detail = head_res.inline
         self._unused(warns, tactics, rep)
         if item.qed_line is not None:
             rep.results[item.qed_line] = LineResult(head_res.status, head_res.inline, head_res.detail, goals=[])
@@ -401,6 +424,28 @@ class Session:
             return None
         infos = infos_of(r)
         return infos[0] if infos and not errors_of(r) else None
+
+
+STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+STRICT = "set_option autoImplicit false in\n"  # an undeclared name is an error, never a hidden variable
+
+
+def rests_on(session, name: str, env: int) -> tuple[str, str] | None:
+    """After a proof is accepted: does it depend on anything Lean did not prove?
+    None when it rests only on Lean's three standard axioms; else (status, message)."""
+    try:
+        infos = infos_of(session._cmd(f"#print axioms {name}", env))
+    except ReplError:
+        return None
+    text = " ".join(infos)
+    m = re.search(r"depends on axioms: \[(.*?)\]", text)
+    axioms = {a.strip() for a in m.group(1).split(",")} if m else set()
+    if "sorryAx" in axioms:
+        return "warn", "sorry"
+    extra = sorted(axioms - STANDARD_AXIOMS)
+    if extra:
+        return "warn", f"⚠ rests on {', '.join(extra)}, which Lean assumes without proof"
+    return None
 
 
 def _defs_in(term: str, tr: Translator | None) -> list[str]:

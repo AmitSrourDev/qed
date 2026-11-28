@@ -28,7 +28,8 @@ def type_keys(text: str, ascii: bool = False) -> str:
 @pytest.mark.parametrize("entry", [n for n in CATALOG if n.typed in symbols.WORDS], ids=lambda n: n.typed)
 def test_every_word_in_the_catalog_types_its_symbol(entry):
     assert type_keys("(" + entry.typed + " ") == "(" + entry.symbol + " "  # mid-line: verbs keep line starts
-    assert [t.text for t in tokenize(entry.symbol)] == [t.text for t in tokenize(entry.typed)]
+    same = {"ℕ": "N", "ℤ": "Z", "ℚ": "Q", "ℝ": "R", "ℂ": "C"}  # ℝ is always the reals; R unless a variable is called R
+    assert [same.get(t.text, t.text) for t in tokenize(entry.symbol)] == [t.text for t in tokenize(entry.typed)]
 
 
 @pytest.mark.parametrize("query, symbol", [

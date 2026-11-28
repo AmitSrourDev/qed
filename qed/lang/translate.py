@@ -15,7 +15,14 @@ from .lexer import QedSyntaxError, canonical_name
 from .parser import CUSTOM_OPS, parse_expr
 from .symbols import GREEK_WORDS, SUB_NAME_CHARS, UNSUB
 
-TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ"}
+TYPES = {"N": "ℕ", "Z": "ℤ", "Q": "ℚ", "R": "ℝ", "C": "ℂ", "ℕ": "ℕ", "ℤ": "ℤ", "ℚ": "ℚ", "ℝ": "ℝ", "ℂ": "ℂ"}
+# The symbol ℝ always means the reals. The typed letter R does too, unless the proof declared
+# something called R (a set R, a bound N): then the letter is that thing.
+
+
+def _declared(name: str, env: dict | None) -> bool:
+    k = (env or {}).get(name)
+    return name.isascii() and isinstance(k, Kind) and k.sort != "type"
 NONCOMPUTABLE_TYPES = {"ℝ", "ℂ"}
 
 # Lean operator, precedence, associativity ("l", "r", "n").
@@ -121,6 +128,7 @@ class Translator:
     def __init__(self) -> None:
         self.defs: dict[str, Definition] = {}
         self.operators: dict[str, str] = {}  # ⊕ → the Lean name of its definition
+        self.notes: list[str] = []  # things worth saying about the statement (ℕ subtraction …)
         self._ascribe: str | None = None  # consumed by the first number literal
         self._default_ty: str | None = None  # literal type for the whole expression
         self._vec_depth = 0
@@ -141,7 +149,7 @@ class Translator:
 
     def type_term(self, e: A.Expr, env: dict) -> T:
         """A domain after ∈: ℕ ℤ ℚ ℝ ℂ mean the number systems even where a variable is called N."""
-        if isinstance(e, A.Name) and e.id in TYPES:
+        if isinstance(e, A.Name) and e.id in TYPES and not _declared(e.id, env):
             return T(TYPES[e.id], ATOM, Kind("type", TYPES[e.id]))
         return self._t(e, env)
 
@@ -568,6 +576,11 @@ class Translator:
                 lit = e.left.operand if isinstance(e.left, A.UnOp) and e.left.op == "-" else e.left
                 if isinstance(lit, A.Num) and r.kind.ty and ":" not in l.text:  # 0·v: the 0 is a real, not a natural number
                     l = T(f"({l.text} : {r.kind.ty})", ATOM, Kind("num", r.kind.ty))
+        if op == "/" and isinstance(e.right, A.Num) and e.right.text in ("0", "0.0"):
+            raise QedSyntaxError("division by 0: Lean defines x/0 = 0, so this would say nothing. Divide by something nonzero.")
+        tys = {l.kind.ty, r.kind.ty}
+        if op in ("-", "/") and "ℕ" in tys and tys <= {"ℕ", None}:  # natural numbers stop at 0 and round down
+            self.notes.append("− and / on ℕ round down (5 − 7 = 0, 7/2 = 3)")
         sym, prec, assoc = OPS[op]
         need_l = prec if assoc == "l" else prec + 1
         need_r = prec if assoc == "r" else prec + 1
@@ -635,6 +648,9 @@ class Translator:
             ty = self._field_of(args[0], ts[0], env) if ts else "ℝ"
             fam = ts[0].text if isinstance(args[0], A.VecLit) else paren(ts[0], ATOM)
             return T(f"LinearIndependent {ty} {fam}", ATOM, PROP)
+        if f in ("even", "odd") and ts and ts[0].kind.sort == "num" and ts[0].kind.ty in ("ℝ", "ℚ", "ℂ"):
+            raise QedSyntaxError(f"{f} is about whole numbers, but this is in {ts[0].kind.ty}: there every number would "
+                                 f"count as {f}. Use ℤ or ℕ.")
         if f in BUILTINS:
             head, sort = BUILTINS[f]
             ty = None
@@ -759,7 +775,9 @@ class Translator:
     def _is_type(self, e: A.Expr, env: dict | None = None) -> bool:
         env = env or {}
         if isinstance(e, A.Name):
-            return e.id in TYPES or e.id in STRUCTURES or (e.id in env and env[e.id].sort in ("group", "vspace"))
+            if _declared(e.id, env):  # a set called C is a set
+                return env[e.id].sort in ("group", "vspace")
+            return e.id in TYPES or e.id in STRUCTURES
         if isinstance(e, A.BinOp):
             if e.op == "^":
                 return self._is_type(e.left, env) and isinstance(e.right, (A.Num, A.Name))
@@ -845,7 +863,7 @@ def _paper_skeleton(tr: Translator, claim: A.PaperClaim) -> str:
     env: dict = {"__aliases__": {}}
     binders = PaperProver(None, tr, None, [])._params(claim.params, env, {}, {})
     stmt = tr.expr(claim.statement, env).text
-    lines = [f"theorem {lean_name(claim.name)}{binders} : {stmt} := by"]
+    lines = [f"theorem «{lean_name(claim.name)}»{binders} : {stmt} := by"]
 
     def walk(sentences: list[A.Sentence]) -> None:
         for s in sentences:

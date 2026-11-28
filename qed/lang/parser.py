@@ -89,7 +89,9 @@ def check_chain(ops: list[str], col: int) -> None:
         raise QedSyntaxError(f"these relations don't chain together ({shown}). Write the parts with and", col)
 # Letters with a fixed meaning. Using one as a variable name would silently change the math.
 RESERVED = {"N": "ℕ (natural numbers)", "Z": "ℤ (integers)", "Q": "ℚ (fractions)",
-            "R": "ℝ (real numbers)", "C": "ℂ (complex numbers)", "pi": "π (3.14159…)",
+            "R": "ℝ (real numbers)", "C": "ℂ (complex numbers)",
+            "ℕ": "the natural numbers", "ℤ": "the integers", "ℚ": "the fractions", "ℝ": "the real numbers",
+            "ℂ": "the complex numbers", "pi": "π (3.14159…)",
             "empty": "∅ (the empty set)", "top": "⊤ (the whole group or space)",
             "bot": "⊥ (the trivial subgroup {1} or the zero subspace {0})"}
 
@@ -185,10 +187,14 @@ def _are(out: list[Token], toks: list[Token], i: int) -> int:
             seq += ([T("op", ",")] if k else []) + [n]
         seq.append(T("op", "]"))
     elif word in ("equal", "distinct", "different"):
-        pairs = [(a, b) for k, a in enumerate(names) for b in names[k + 1:]] if word != "equal" else list(zip(names, names[1:]))
+        same = (word == "equal") != neg  # "not equal" means distinct, "not distinct" means equal
+        if neg and len(names) > 2:
+            raise QedSyntaxError(f"`are not {word}` with {len(names)} names is ambiguous: say which ones, e.g. "
+                                 f"{names[0].text} ≠ {names[1].text}", col)
+        pairs = list(zip(names, names[1:])) if same else [(a, b) for k, a in enumerate(names) for b in names[k + 1:]]
         seq.append(T("op", "("))
         for k, (a, b) in enumerate(pairs):
-            seq += ([T("name", "and")] if k else []) + [a, T("op", "==" if word == "equal" else "!="), b]
+            seq += ([T("name", "and")] if k else []) + [a, T("op", "==" if same else "!="), b]
         seq.append(T("op", ")"))
     elif word in ADJ_CALL or word in ADJ_ZERO:
         seq.append(T("op", "("))
@@ -234,7 +240,7 @@ class ExprParser:
 
     def ident(self, allow_reserved: bool = False) -> str:
         t = self.peek()
-        if t.kind == "name" and t.text in RESERVED and not (allow_reserved and len(t.text) == 1):
+        if t.kind == "name" and t.text in RESERVED and not (allow_reserved and len(t.text) == 1 and t.text.isascii()):
             raise QedSyntaxError(reserved_message(t.text), t.col)
         if t.kind != "name" or t.text in KEYWORDS:
             raise QedSyntaxError(f"expected a name, found {t.text!r}", t.col)
