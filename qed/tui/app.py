@@ -6,12 +6,17 @@ answers make that instant except for the lines you actually changed.
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import threading
 import time
 from pathlib import Path
 
 from prompt_toolkit.application import Application
 from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.clipboard import ClipboardData, InMemoryClipboard
+from prompt_toolkit.selection import SelectionType
 from prompt_toolkit.document import Document
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.filters import Condition
@@ -42,6 +47,24 @@ WELCOME = """\
 # :help for keys · :tutor for lessons · Esc then :q to quit
 2 + 2
 """
+
+
+class SystemClipboard(InMemoryClipboard):
+    """What y and d copy is pasted by p as usual, and also goes to the system clipboard, so
+    Cmd-V pastes it in other programs (vim's clipboard=unnamed)."""
+
+    COMMANDS = (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"])
+
+    def set_data(self, data: ClipboardData) -> None:
+        super().set_data(data)
+        cmd = next((c for c in self.COMMANDS if shutil.which(c[0])), None)
+        if cmd is None or os.environ.get("QED_NO_SYSTEM_CLIPBOARD"):
+            return
+        text = data.text + ("\n" if data.type == SelectionType.LINES else "")  # yy: whole lines, ending in a newline
+        try:
+            subprocess.run(cmd, input=text, text=True, timeout=2)
+        except (OSError, subprocess.SubprocessError):
+            pass  # no clipboard program: copying inside qed still works
 
 
 class QedApp:
@@ -136,6 +159,7 @@ class QedApp:
         ])
         return Application(layout=Layout(root, focused_element=editor), key_bindings=build_key_bindings(self),
                            editing_mode=EditingMode.VI, full_screen=True, style=panes.STYLE,
+                           clipboard=SystemClipboard(),
                            mouse_support=False)
 
     def goal_title(self) -> str:

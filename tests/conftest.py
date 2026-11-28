@@ -1,9 +1,11 @@
+import os
 import shutil
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+os.environ["QED_NO_SYSTEM_CLIPBOARD"] = "1"  # tests that yank must not overwrite your clipboard
 REPL_BIN = ROOT / "lean" / ".lake" / "packages" / "REPL" / ".lake" / "build" / "bin" / "repl"
 
 

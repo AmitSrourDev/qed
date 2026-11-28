@@ -270,3 +270,16 @@ def test_K_explains_every_word_qed_knows(tmp_path):
         if ui.message.startswith("looking up") or not ui.message:
             unexplained.append(w)
     assert not unexplained
+
+
+def test_yanked_lines_reach_the_system_clipboard(tmp_path, monkeypatch):
+    from qed.tui import app
+
+    sent = []
+    monkeypatch.delenv("QED_NO_SYSTEM_CLIPBOARD")
+    monkeypatch.setattr(app.shutil, "which", lambda cmd: cmd == "pbcopy")
+    monkeypatch.setattr(app.subprocess, "run", lambda cmd, input, **kw: sent.append((cmd, input)))
+    ui = make_ui(tmp_path, "one\ntwo\nthree\n")
+    press(ui, "V", "j", "y", "G", "p")
+    assert sent == [(["pbcopy"], "one\ntwo\n")]
+    assert ui.buffer.text == "one\ntwo\nthree\n\none\ntwo"  # p pastes every line, as before
