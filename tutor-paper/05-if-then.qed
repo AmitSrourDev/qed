@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 5 · If … then
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: => Suppose label by
 #
 # THE IDEA
@@ -26,6 +27,8 @@
 #                                 Lean checks it follows (by adding up the known
 #                                 facts, multiplying by numbers, algebra).
 #   Without a reason, "Then …" follows from the line just above.
+#   (The line  # qed: strict  at the top of every chapter from here on makes
+#    this exact: Lean may use only the line above and the lines you cite.)
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
 # │ READ the main symbol → OPEN → USE what you know → CLOSE. Repeat.        │

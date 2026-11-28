@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 0 · Start here
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: ==
 #
 # By the end of this tutor you will write real mathematical proofs the way
@@ -14,8 +15,10 @@
 #   Lines that start with # are notes for you. Lean ignores them.
 #   Every other line is checked by Lean while you type. The verdict appears
 #   at the right end of the line:
-#       ✔  correct        ∎  proof complete       false  Lean says it's false
-#       ✘  a problem      ⚠  unfinished (a … still to fill in)
+#       ✔  correct        ∎  proof complete       ✘  a problem
+#       true ✔    a statement Lean checked is TRUE
+#       false ✔   a statement Lean checked is FALSE (the ✔ means Lean is sure)
+#       ⚠  unfinished (a … still to fill in)
 #   A chapter is done when nothing is false, ✘ or ⚠ any more.
 #   Then qed congratulates you, and  :next  opens the next chapter.
 #

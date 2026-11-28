@@ -116,19 +116,22 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
                     return None
             r.refs.append((m.group(1), bindings))
             continue
-        m = re.match(r"^(?:the\s+)?(?:definition|def\.?)(?:\s+of\s+(.+))?$", part, re.I)
-        if m:
-            r.definitions.append((m.group(1) or "").strip())
-            continue
         plain = PLAIN_FACTS.get(re.sub(r"^the\s+", "", part.lower()).rstrip("."))
         if plain:  # by the triangle inequality, by linearity, …
             r.terms += [parse_expr(name) for name in plain]
+            continue
+        m = re.match(r"^(?:the\s+)?(?:definition|def\.?)(?:\s+of\s+(.+))?$", part, re.I)
+        if m:
+            r.definitions.append((m.group(1) or "").strip())
             continue
         if re.match(r"^(?:the\s+)?(?:assumptions?|hypothes[ie]s|givens?|algebra|arithmetic|computation|"
                     r"calculation|simplifying|expanding|the above)$", part, re.I):
             continue
         if re.match(r"^(?:the\s+)?induction hypothesis$|^IH$", part, re.I):
             r.refs.append(("IH", []))
+            continue
+        if re.match(r"^(?:the|this)\s+case(?:\s+assumption)?$", part, re.I):
+            r.refs.append(("the case", []))  # the assumption of the case we are in
             continue
         m = re.match(r"^line\s+(\d+)$", part, re.I)
         if m:
@@ -415,6 +418,15 @@ def _obtain(s: A.Sentence, r: str) -> A.Sentence:
     if not m:
         raise QedSyntaxError("write it as:  There is k ∈ ℤ with n = 2k")
     s.kind = "obtain"
+    pm = re.match(r"^(?:an?\s+)?primes?\s+(.+)$", r[: m.start()].strip(), re.I)
+    if pm:  # There is a prime p with p ∣ n.
+        s.args["names"] = [canonical_name(x.strip()) for x in re.split(r"\s*,\s*|\s+and\s+", pm.group(1))]
+        s.args["domain"] = A.Name("ℕ")
+        prop = parse_expr(r[m.end():])
+        for n in reversed(s.args["names"]):
+            prop = A.BinOp("and", A.Call("prime", [A.Name(n)]), prop)
+        s.args["prop"] = prop
+        return s
     s.args["names"], s.args["domain"] = _names_domain(r[: m.start()])
     s.args["prop"] = parse_expr(r[m.end():])
     return s

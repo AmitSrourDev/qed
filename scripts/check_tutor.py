@@ -32,7 +32,8 @@ TUTOR_PAPER = ROOT / "tutor-paper"
 PAPER_WORDS = {"let": "Let", "suppose": "Suppose", "contra": "Suppose-for-contradiction", "take": "Take",
                "obtain": "There-is", "fact": "Then", "block": "First", "case": "Case", "otherwise": "Case",
                "induction": "induction", "base": "induction", "step": "induction", "contradiction": "Contradiction",
-               "done": "Done", "show": "show", "suffices": "suffices", "that_is": "That-is", "gap": "…"}
+               "done": "Done", "show": "show", "suffices": "suffices", "that_is": "That-is", "gap": "…",
+               "define": "Let=", "contrapositive": "contrapositive", "similarly": "Similarly"}
 PARAM_WORDS = {"space": "VectorSpace", "group": "Group", "subgroup": "Subgroup", "subspace": "Subspace",
                "linmap": "Lin", "sets": "Set", "var": "Let", "hyp": "Suppose"}
 # words whose first use must be taught (proof verbs are checked separately, from the parse)
@@ -173,6 +174,7 @@ def words_used(text: str) -> tuple[set[str], set[str]]:
         if not code.strip() or code.lstrip().startswith("lean:"):
             continue
         code = re.sub(r"(?<!\.)\.(?=\s|$)", " ", code)  # sentences' full stops (not 0..n)
+        code = re.sub(r"(?i)\bit is not (?:true|the case) that\b", "not", code)  # the phrase, not the word true
         code = re.sub(r"^(\s*(?:Claim|Theorem|Lemma|Proposition|Corollary|Exercise|Example))\s*\([^)]*\)", r"\1",
                       code)  # a claim's name is prose
         try:
@@ -189,7 +191,9 @@ def paper_words(sentences) -> set[str]:
         if s.kind in PAPER_WORDS:
             out.add(PAPER_WORDS[s.kind])
         if s.args.get("opener") and s.args["opener"] not in ("Then", "First"):
-            out.add(s.args["opener"])  # So, Hence, Next, Finally, Also … are words to teach too
+            out.add(s.args["opener"].replace(" ", "-"))  # So, Hence, Next, In particular … are words to teach too
+        if s.args.get("strong"):
+            out.add("strong")
         if s.kind == "otherwise":
             out.add("Otherwise")
         if s.label:

@@ -518,6 +518,11 @@ class PaperProver:
                 if label == "IH" and "IH" not in st.labels and st.ih.get("ih"):
                     cites.append(st.ih["ih"])
                     continue
+                if label == "the case":
+                    if "the case" not in st.labels:
+                        raise QedSyntaxError("'by the case' is for a line inside a Case: … or Otherwise: block")
+                    cites.append(st.labels["the case"])
+                    continue
                 if label not in st.labels:
                     raise QedSyntaxError(f"no line is labelled ({label}) yet. Put ({label}) at the end of the line "
                                          "you mean")
@@ -691,6 +696,10 @@ class PaperProver:
                 alts += [f"exact {S}.mul_mem (by tauto) (by tauto)", f"exact {S}.add_mem (by tauto) (by tauto)",
                          f"exact {S}.sub_mem (by tauto) (by tauto)", f"exact {S}.smul_mem _ (by tauto)",
                          f"exact {S}.inv_mem (by tauto)", f"exact {S}.neg_mem (by tauto)"]
+                if "⊔" in S:  # U + W: a sum u + w, or something already in U or in W
+                    alts += ["exact Submodule.add_mem_sup ‹_› ‹_›", "exact Submodule.add_mem_sup (by tauto) (by tauto)",
+                             "exact Submodule.mem_sup_left ‹_›", "exact Submodule.mem_sup_right ‹_›",
+                             "exact Subgroup.mul_mem_sup ‹_› ‹_›", "exact Subgroup.mul_mem_sup (by tauto) (by tauto)"]
                 alts += [f"exact {c} ‹_›" for c in cites] + [f"exact {c} (by tauto)" for c in cites]
         if isinstance(e, (A.BinOp, A.Chain)) and ("≤" in lean or "⊆" in lean or "<" in lean) \
                 and (kinds & {"subgroup", "subspace", "group", "vspace"} or "span" in lean or "closure" in lean):
@@ -903,7 +912,8 @@ class PaperProver:
         vs = ", ".join(self.term(x, st) for _, x in pairs)
         if not wants_witness:  # a definition may hide a 'there is' (span, divides): try opening it
             use = f"use (discharger := skip) {vs}"
-            won, resp, _ = self._send([f"({pf}; {use})" for pf in GOAL_FORMS], st)
+            counter = [f"(push_neg; {use})"] if raw_goal.startswith("¬") else []  # not every x …: a counterexample
+            won, resp, _ = self._send(counter + [f"({pf}; {use})" for pf in GOAL_FORMS], st)
             if won is not None:
                 for n, x in pairs:
                     st.env["__aliases__"][n] = x
@@ -997,6 +1007,13 @@ class PaperProver:
         self._advance(st, resp)
         self._remember(st, hyp)
         parts = self._split_and(s.args["prop"], hyp, st)
+        vs = ", ".join(lean_name(n) for n in names)
+        closer, cresp, _ = self._send([f"exact ⟨{vs}, {hyp}⟩"] + ([f"exact ⟨{vs}, h{lean_name(names[0])}, {hyp}⟩"]
+                                      if member and len(names) == 1 else []), st)
+        if closer is not None and len(cresp.get("goals", [])) < len(st.goals):  # it was what's left to show
+            st.done_ps = st.ps
+            self._advance(st, cresp)
+            parts.append(Node(closer))
         self._ok(s, st, won, before, ps_before)
         return _seq(self._pending + [Node(won)] + parts)
 
@@ -1014,6 +1031,9 @@ class PaperProver:
         else:
             variants, first_err = [], None  # 2·(7/2) = 7: as ℕ, 7/2 would be 3
             readings = self._number_variants(prop, st)
+            if len(readings) > 1 and st.goals:  # restating what's left: read the numbers as the goal does
+                fits = [v for v in readings if not errors_of(self.s._tac(f"show {v}", st.ps))]
+                readings = fits[:1] or readings
             for v in readings:
                 errs = errors_of(self.s._tac(f"have {name} : {v} := by sorry", st.ps))
                 if errs:
@@ -1064,7 +1084,8 @@ class PaperProver:
         names = set()
         for c in cites + ([st.last] if st.last else []):
             for word in re.findall(r"[A-Za-z_][\w']*", c):
-                if word in st.facts or word in st.labels.values() or any(word in v for v in st.parts.values()):
+                if word in st.facts or word in st.labels.values() or any(word in v for v in st.parts.values()) \
+                        or re.fullmatch(r"since\d+_\d+", word):  # a 'since' part, proved just before
                     names.add(word)
                     names.update(st.parts.get(word, []))
         keep = " ".join(sorted(names))
@@ -1390,6 +1411,7 @@ class PaperProver:
                 continue
             saved = st.scope()  # each case has only its own assumption, and keeps its names to itself
             self._remember(st, names[k])
+            st.labels["the case"] = names[k]
             self._ok(c, st, won if k == 0 else None, before if k == 0 else list(st.goals),
                      ps_before if k == 0 else st.ps, "✔", f"in this case: {props[k]}")
             target = len(st.goals) - 1
@@ -1451,8 +1473,10 @@ class PaperProver:
             if not (isinstance(prop, A.BinOp) and prop.op == "=>"):
                 raise QedSyntaxError("Write the contrapositive as  if … then … .")
             a, b = self.term(prop.left, st), self.term(prop.right, st)
-            from_a = "first | exact ha | (push_neg; exact ha) | (push_neg; linarith) | (push_neg; omega) | linarith | omega"
-            to_b = "first | exact hb | (push_neg at hb ⊢; first | exact hb | linarith | omega) | tauto"
+            parity = "simp only [Int.not_odd_iff_even, Int.not_even_iff_odd, Nat.not_odd_iff_even, Nat.not_even_iff_odd]"
+            from_a = (f"first | exact ha | (push_neg; exact ha) | (push_neg; linarith) | (push_neg; omega) | linarith | "
+                      f"omega | ({parity} at ha ⊢; exact ha)")
+            to_b = f"first | exact hb | (push_neg at hb ⊢; first | exact hb | linarith | omega) | tauto | ({parity} at hb ⊢; exact hb)"
             cands = [f"suffices hcp : ({a}) → ({b}) by {closer}" for closer in (
                 "tauto", "(intro hp; by_contra hq; exact absurd hp (hcp hq))",
                 f"(contrapose!; intro ha; have hb := hcp (by {from_a}); {to_b})")]

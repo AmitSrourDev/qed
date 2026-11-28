@@ -1,7 +1,8 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 6 · Calculating: substitution, chains, steps
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: since First So Hence Thus Also
+# qed: strict
+# @teaches: since First So Hence Thus Also In-particular with
 #
 # THE IDEA
 #   Most proofs on paper are calculations. Three habits make them clear:
@@ -25,6 +26,8 @@
 #   First, P.                   a stepping stone that needs its own proof: the
 #     <indented lines>          lines indented under it prove P. Then the
 #                               proof goes on, and P is known.
+#   In particular, P, by (H) with t = 1.
+#                               (H) says something for EVERY t: use it at t = 1.
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
 # │ READ → OPEN → USE → CLOSE. Repeat.                                       │
@@ -99,6 +102,22 @@ Proof.
   …
 ∎
 #
+# ── Worked example 4: use a 'for every' at one value ──────────────────────
+# (H) holds for every t, so in particular for t = 1: a·1 ≥ 0, that is a ≥ 0.
+Claim (scaled). Let a ∈ ℝ. If a·t ≥ 0 for every t ∈ ℝ, then a ≥ 0.
+Proof.
+  Suppose a·t ≥ 0 for every t ∈ ℝ.  (H)
+  In particular, a·1 ≥ 0, by (H) with t = 1.     # USE (H) at t = 1
+  So a ≥ 0.
+∎
+#
+# ── Exercise 5: the same (H), another value ───────────────────────────────
+# Which t turns a·t ≥ 0 into a ≤ 0?
+Claim (scaled minus). Let a ∈ ℝ. If a·t ≥ 0 for every t ∈ ℝ, then a ≤ 0.
+Proof.
+  …
+∎
+#
 # ════ Answers (only when stuck) ════
 # @answer substitute_again
 #   Let x, y ∈ ℝ.
@@ -118,3 +137,7 @@ Proof.
 #   Suppose x = y + 2.  (H1)
 #   Suppose y = 5.  (H2)
 #   Then x = y + 2 = 5 + 2 = 7, by (H1) and (H2).
+# @answer scaled_minus
+#   Suppose a·t ≥ 0 for every t ∈ ℝ.  (H)
+#   In particular, a·(−1) ≥ 0, by (H) with t = −1.
+#   So a ≤ 0.

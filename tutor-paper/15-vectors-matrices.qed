@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 15 · Vectors, matrices, subscripts
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: det span
 #
 # THE IDEA
@@ -139,9 +140,9 @@ Proof.
 #   Then (−1)·[1, 1] + 1·[1, 2] = [0, 1].
 # @answer three_terms
 #   Suppose uᵢ ≥ 1 for every i ∈ ℕ.  (H)
-#   Then u₁ ≥ 1 and u₂ ≥ 1, by (H).
+#   Then u₁ ≥ 1 and u₂ ≥ 1, by (H).  (1)
 #   Also u₃ ≥ 1, by (H).
-#   So u₁ + u₂ + u₃ ≥ 3.
+#   So u₁ + u₂ + u₃ ≥ 3, by (1).
 # @answer all_nonnegative
 #   Suppose uᵢ ≥ 1 for every i ∈ 1..n.  (H)
 #   Let v ∈ {u₁, …, uₙ}.

@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 16 · Groups
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: Group CommGroup Subgroup closure
 #
 # THE IDEA
@@ -46,7 +47,7 @@ Proof.
 # The same in one sentence: "Then" combines the rules itself.
 Claim (cancel on the right, short). Let G be a group. Let a, b ∈ G. Then a·b·b⁻¹ = a.
 Proof.
-  Done.
+  Then a·b·b⁻¹ = a.
 ∎
 #
 # ── Exercise 1: cancel on the left ───────────────────────────────────────
@@ -97,7 +98,7 @@ Claim (closed under a b inverse). Let G be a group. Let H be a subgroup of G. Le
 Proof.
   Suppose a ∈ H and b ∈ H.  (H1)
   Then b⁻¹ ∈ H.                 # inverses stay in H
-  So a·b⁻¹ ∈ H.                 # products stay in H
+  So a·b⁻¹ ∈ H, by (H1).        # products stay in H: a ∈ H (from (H1)) and b⁻¹ ∈ H (the line above)
 ∎
 #
 # ── Exercise 4: one fact ─────────────────────────────────────────────────
@@ -149,14 +150,16 @@ Proof.
 # closure {a} is the smallest subgroup containing a, so a is in it.
 Claim (in the closure). Let G be a group. Let a ∈ G. Then a ∈ closure {a}.
 Proof.
-  Done.
+  Then a ∈ {a}.
+  So a ∈ closure {a}, by Subgroup.subset_closure.
 ∎
 #
 # ════ Answers (only when stuck) ════
 # @answer cancel_on_the_left
 #   Then a⁻¹·(a·b) = (a⁻¹·a)·b = 1·b = b.
 # @answer socks_and_shoes
-#   Done.
+#   Then (a·b)·(b⁻¹·a⁻¹) = a·(b·b⁻¹)·a⁻¹ = a·a⁻¹ = 1.  (1)
+#   So (a·b)⁻¹ = b⁻¹·a⁻¹, by (1) and the uniqueness of inverses.
 # @answer solve_on_the_right
 #   Suppose x·a = b.  (H)
 #   Then x = (x·a)·a⁻¹ = b·a⁻¹, by (H).

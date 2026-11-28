@@ -127,9 +127,24 @@ def _spoken(toks: list[Token]) -> list[Token]:
             and t.text.lower() in _SENTENCE_WORDS else t for t in toks]  # If …, There is …, For every …
     out: list[Token] = []
     i = 0
+    closing = 0
     while i < len(toks):
         t = toks[i]
         nxt = toks[i + 1] if i + 1 < len(toks) else None
+        words = [x.text.lower() for x in toks[i:i + 6]]
+        for phrase in (["it", "is", "not", "true", "that"], ["it", "is", "not", "the", "case", "that"]):
+            if words[:len(phrase)] == phrase:  # it is not true that P = not (P), up to the end
+                out += [Token("name", "not", t.col), Token("op", "(", t.col)]
+                closing += 1
+                i += len(phrase)
+                break
+        else:
+            phrase = None
+        if phrase:
+            continue
+        if t.kind == "end" and closing:
+            out += [Token("op", ")", t.col)] * closing
+            closing = 0
         if t.kind == "name" and t.text in _QUANT_AFTER and nxt and nxt.text in _QUANT_AFTER[t.text]:
             if t.text == "there" and i + 2 < len(toks) and toks[i + 2].text == "no":  # there is no x … = not ∃ x …
                 out += [Token("name", "not", t.col), Token("name", "some", t.col)]
@@ -529,6 +544,24 @@ class ExprParser:
             return A.SetLit(items)
 
     def binder(self, quant: str) -> A.Expr:
+        k = self.i + (1 if self.peek().text in ("a", "an") else 0)
+        if k + 1 < len(self.toks) and self.toks[k].text == "prime" and self.toks[k + 1].kind == "name" \
+                and self.toks[k + 1].text not in KEYWORDS:  # there is a prime p with …  /  for every prime p, …
+            self.i = k + 1
+            names = [self.ident()]
+            while self.at(",") and self.i + 2 < len(self.toks) and self.toks[self.i + 1].kind == "name" \
+                    and self.toks[self.i + 2].text in (",", ":", "with", "where"):  # primes p, q with …
+                self.next()
+                names.append(self.ident())
+            if self.at(":") or self.at(",") or self.peek().text in ("with", "where"):
+                self.next()
+            body = self.postfix_binder(self.expr(0))
+            primes = [A.Call("prime", [A.Name(n)]) for n in names]
+            cond = primes[0]
+            for c in primes[1:]:
+                cond = A.BinOp("and", cond, c)
+            return A.Binder(quant, [A.BinderGroup(names, A.Name("ℕ"))],
+                            A.BinOp("and" if quant == "some" else "=>", cond, body))
         groups = self.groups()
         if self.at(":") or self.at(",") or self.peek().text in ("with", "where"):
             self.next()

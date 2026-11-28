@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 3 · Variables and "for all"
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: all in N Z R
 #
 # THE IDEA
@@ -17,7 +18,9 @@
 #
 #   A "for all" statement is FALSE as soon as ONE value breaks it.
 #   That value is called a COUNTEREXAMPLE. When a ∀ is false, Lean hunts for
-#   one and shows it on the right.
+#   one and shows it on the right:   false — counterexample n = 0
+#   Sometimes Lean proves the statement false without naming a value. Then
+#   you see only  false ✔  and finding the value is up to you.
 #
 # THE WORDS (say it → what you see)
 #   for all x in R: …   /  for every x in R, …     ∀ x ∈ ℝ: …

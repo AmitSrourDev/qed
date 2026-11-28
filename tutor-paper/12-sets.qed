@@ -1,7 +1,8 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 12 · Sets and functions
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: Set sub cap cup injective definition
+# qed: strict
+# @teaches: Set sub cap cup notin injective definition surjective
 #
 # THE IDEA
 #   A SET is a collection of things, its MEMBERS. x ∈ A means x is a member of A.
@@ -23,6 +24,11 @@
 #   A subset B · A cap B · A union B     A ⊆ B · A ∩ B · A ∪ B
 #   x in A · x not in A             x ∈ A · x ∉ A
 #   f is injective                  the definition above
+#   A setminus B · A^c              A ∖ B (in A, not in B) · Aᶜ (not in A)
+#   g circ f                        g ∘ f: first f, then g:  (g ∘ f)(x) = g(f(x))
+#   f(A) · f^-1(B)                  the IMAGE {f(x) | x ∈ A} · the PREIMAGE {x | f(x) ∈ B}
+#   f is surjective                 every y is an output: for every y, there is x with f(x) = y
+#   Let f: ℝ → ℝ.                   a function, as a given of a claim
 #   …, by definition of f.          a reason: f's definition, written out
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
@@ -117,6 +123,72 @@ Proof.
   …
 ∎
 #
+# ── Worked example 6: De Morgan ──────────────────────────────────────────
+#   Not in A ∪ B means: not in A, and not in B.
+Claim (de morgan). Let A, B be sets. Then (A ∪ B)ᶜ = Aᶜ ∩ Bᶜ.
+Proof.
+  First, (A ∪ B)ᶜ ⊆ Aᶜ ∩ Bᶜ.
+    Let x ∈ (A ∪ B)ᶜ.
+    Then x ∉ A and x ∉ B.
+    Hence x ∈ Aᶜ ∩ Bᶜ.
+  Next, Aᶜ ∩ Bᶜ ⊆ (A ∪ B)ᶜ.
+    Let x ∈ Aᶜ ∩ Bᶜ.
+    Then x ∉ A and x ∉ B.
+    Hence x ∈ (A ∪ B)ᶜ.
+∎
+#
+# ── Exercise 6: a difference ─────────────────────────────────────────────
+Claim (difference). Let A, B, C be sets. Then A ∖ (B ∪ C) ⊆ A ∖ B.
+Proof.
+  …
+∎
+#
+# ── Worked example 7: composing injective functions ──────────────────────
+Claim (composition). Let f, g: ℝ → ℝ. If f is injective and g is injective, then g ∘ f is injective.
+Proof.
+  Suppose f is injective and g is injective.  (H)
+  Let a, b ∈ ℝ with (g ∘ f)(a) = (g ∘ f)(b).  (1)
+  Then g(f(a)) = g(f(b)), by (1).          # what g ∘ f means
+  So f(a) = f(b), by (H).                  # g is injective
+  Hence a = b, by (H).                     # f is injective
+∎
+#
+# ── Worked example 8: a surjective function ──────────────────────────────
+#   READ surjective = "for every y there is x with f(x) = y": Let y, then Take x.
+Claim (surjective double). Let f: ℝ → ℝ. If f(x) = 2x for every x ∈ ℝ, then f is surjective.
+Proof.
+  Suppose f(x) = 2x for every x ∈ ℝ.  (H)
+  Let y ∈ ℝ.
+  Take x = y/2.                            # solve 2x = y
+  Then f(y/2) = 2(y/2) = y, by (H).
+∎
+#
+# ── Exercise 7: another surjective function ──────────────────────────────
+Claim (surjective shift). Let f: ℝ → ℝ. If f(x) = x + 1 for every x ∈ ℝ, then f is surjective.
+Proof.
+  …
+∎
+#
+# ── Worked example 9: the image of a union ───────────────────────────────
+Claim (image of a union). Let f: ℝ → ℝ. Let A, B be subsets of ℝ. Then f(A ∪ B) ⊆ f(A) ∪ f(B).
+Proof.
+  Let y ∈ f(A ∪ B).
+  There is x with x ∈ A ∪ B and f(x) = y.  (X)    # what being in an image means
+  Case x ∈ A:
+    Then y ∈ f(A), by (X).
+    So y ∈ f(A) ∪ f(B).
+  Case x ∈ B:
+    Then y ∈ f(B), by (X).
+    So y ∈ f(A) ∪ f(B).
+∎
+#
+# ── Exercise 8: a preimage ───────────────────────────────────────────────
+# x ∈ f⁻¹(A) means f(x) ∈ A.
+Claim (preimage). Let f: ℝ → ℝ. Let A, B be subsets of ℝ. If A ⊆ B, then f⁻¹(A) ⊆ f⁻¹(B).
+Proof.
+  …
+∎
+#
 # ════ Answers (only when stuck) ════
 # @answer intersection_right
 #   Let x ∈ A ∩ B.
@@ -147,3 +219,19 @@ Proof.
 #   Let a, b ∈ ℝ with g(a) = g(b).  (H)
 #   Then 5a − 1 = 5b − 1, by definition of g.
 #   So a = b.
+# @answer difference
+#   Let x ∈ A ∖ (B ∪ C).
+#   Then x ∈ A and x ∉ B ∪ C.
+#   So x ∈ A and x ∉ B.
+#   Hence x ∈ A ∖ B.
+# @answer surjective_shift
+#   Suppose f(x) = x + 1 for every x ∈ ℝ.  (H)
+#   Let y ∈ ℝ.
+#   Take x = y − 1.
+#   Then f(y − 1) = (y − 1) + 1 = y, by (H).
+# @answer preimage
+#   Suppose A ⊆ B.  (H)
+#   Let x ∈ f⁻¹(A).
+#   Then f(x) ∈ A.
+#   So f(x) ∈ B, by (H).
+#   Hence x ∈ f⁻¹(B).

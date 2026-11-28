@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 9 · Even, odd, divides, congruences
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: even odd dvd equiv There-is That-is
 #
 # THE IDEA
@@ -23,6 +24,9 @@
 #   There is k ∈ ℤ with n = 2k, by (H).     (H) says "there is …": name the k it gives
 #   That is, P.                             the line above, with its definition
 #                                           written out (Lean checks they agree)
+#   Every There is … names something NEW. Two even numbers need two letters:
+#   There is x … for a, There is y … for b — never k twice. A letter that
+#   already names something is refused ("x already names something above").
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
 # │ READ → OPEN → USE → CLOSE.                                               │

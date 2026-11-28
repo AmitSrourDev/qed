@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 8 · And, or, if and only if
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: <=> Case Next Finally Otherwise
 #
 # THE IDEA
@@ -25,6 +26,8 @@
 #   Case Q:                  The cases must cover everything: cite the line
 #     <lines>                that says "P or Q", or use  Otherwise:  for the last.
 #   P iff Q  /  P <=> Q      shows as  P ⇔ Q
+#   …, by the case.          a reason: the assumption of the case you are in
+#   |x|                      absolute value: x when x ≥ 0, and −x otherwise
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
 # │ READ → OPEN → USE → CLOSE.                                               │
@@ -132,6 +135,35 @@ Proof.
   …
 ∎
 #
+# ── Worked example 6: absolute value, by cases ───────────────────────────
+#   |x| is x when x ≥ 0, and −x otherwise: so a proof about |x| splits there.
+Claim (abs by cases). For every x ∈ ℝ, |x| ≥ x.
+Proof.
+  Let x ∈ ℝ.
+  Case x ≥ 0:
+    Then |x| = x.                  # what |x| is in this case
+    So |x| ≥ x.
+  Otherwise:
+    Then x < 0.  (2)               # the case says: not x ≥ 0
+    So |x| = −x.
+    Hence |x| ≥ x, by (2).
+∎
+#
+# ── Exercise 6: the other inequality ─────────────────────────────────────
+# Same two cases. In the first, −x ≤ 0 ≤ x: cite the case with  by the case.
+Claim (abs neg). For every x ∈ ℝ, |x| ≥ −x.
+Proof.
+  …
+∎
+#
+# ── Exercise 7: three cases ──────────────────────────────────────────────
+# Case x > 0: …  Case x = 0: …  Otherwise: …  (Otherwise means: none of the
+# cases above, so here x < 0.)
+Claim (three cases). For every x ∈ ℝ, x² ≥ 0.
+Proof.
+  …
+∎
+#
 # ════ Answers (only when stuck) ════
 # @answer both_parts_again
 #   Let x ∈ ℝ.
@@ -164,3 +196,24 @@ Proof.
 #   Next, if x > 3 then 2x > 6.
 #     Suppose x > 3.  (H2)
 #     Then 2x > 6, by (H2).
+# @answer abs_neg
+#   Let x ∈ ℝ.
+#   Case x ≥ 0:
+#     Then |x| = x.
+#     So |x| ≥ −x, by the case.
+#   Otherwise:
+#     Then x < 0.
+#     So |x| = −x.
+#     Hence |x| ≥ −x.
+# @answer three_cases
+#   Let x ∈ ℝ.
+#   Case x > 0:
+#     Then x² > 0.
+#     So x² ≥ 0.
+#   Case x = 0:
+#     Then x² = 0.
+#     So x² ≥ 0.
+#   Otherwise:
+#     Then x < 0.
+#     So x² > 0.
+#     Hence x² ≥ 0.

@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 11 · Inequalities, facts, and getting unstuck
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: fact
 #
 # THE IDEA
@@ -117,4 +118,4 @@ Proof.
 #   Let x, y ∈ ℝ.
 #   Suppose 0 ≤ x.  (H1)
 #   Suppose 0 ≤ y.  (H2)
-#   Then 0 ≤ xy, by mul_nonneg.
+#   Then 0 ≤ xy, by mul_nonneg, (H1) and (H2).

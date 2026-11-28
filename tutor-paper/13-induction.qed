@@ -1,7 +1,8 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 13 · Sums and induction
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: sum induction
+# qed: strict
+# @teaches: sum induction strong
 #
 # THE IDEA: SUMS
 #   ∑ᵢ₌₀ⁿ i  means  0 + 1 + 2 + … + n.  The ∑ (sigma) says "add up", the bottom
@@ -30,6 +31,9 @@
 #   Induction step: Let k ∈ ℕ and suppose <P(k)>.  (IH)
 #     <indented lines>                    prove it for k + 1, using (IH)
 #   A sum up to k + 1 is the sum up to k plus the last term; "Then" knows that.
+#   By strong induction on n.             (see the end of the chapter)
+#   Suppose for every m < n, P(m).  (IH)  P for EVERY smaller number
+#   …, by (IH) with m = n − 2.            use it at one smaller number
 #
 # ┌─ THE PROOF LOOP ─────────────────────────────────────────────────────────┐
 # │ A statement for every n ∈ ℕ that builds on the previous n → induction.   │
@@ -69,6 +73,36 @@ Proof.
   …
 ∎
 #
+# THE IDEA: STRONG INDUCTION
+#   Sometimes the claim for n follows not from n − 1 but from a smaller case,
+#   say n − 2. Strong induction lets you use the claim for EVERY m < n:
+#       show it for n, supposing it for every m < n.
+#   There is no separate base case: the small n are a case where (IH) isn't
+#   needed. The lines after  By strong induction on n.  are not indented.
+#
+# ── Worked example 3: halves ─────────────────────────────────────────────
+# Every n is 2a + b with b = 0 or 1. Small n: a = 0. Otherwise n − 2 is
+# smaller, so n − 2 = 2c + d, and n = 2(c + 1) + d.
+Claim (halves). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 2a + b and b < 2.
+Proof.
+  Let n ∈ ℕ.
+  By strong induction on n.
+  Suppose for every m < n, there are a, b ∈ ℕ with m = 2a + b and b < 2.  (IH)
+  Case n < 2:
+    Take a = 0 and b = n.
+    Then n = 2·0 + n and n < 2.
+  Otherwise:
+    There are c, d ∈ ℕ with n − 2 = 2c + d and d < 2, by (IH) with m = n − 2.  (1)
+    Take a = c + 1 and b = d.
+    Then n = 2(c + 1) + d and d < 2, by (1) and the case.
+∎
+#
+# ── Exercise 5: thirds ───────────────────────────────────────────────────
+Claim (thirds). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 3a + b and b < 3.
+Proof.
+  …
+∎
+#
 # ════ Answers (only when stuck) ════
 # @answer odd_sum
 #   Let n ∈ ℕ.
@@ -88,3 +122,14 @@ Proof.
 #   Base case (n = 0): 2^0 ≥ 0 + 1.
 #   Induction step: Let k ∈ ℕ and suppose 2^k ≥ k + 1.  (IH)
 #     Then 2^(k + 1) = 2·2^k ≥ 2(k + 1) ≥ k + 2, by (IH).
+# @answer thirds
+#   Let n ∈ ℕ.
+#   By strong induction on n.
+#   Suppose for every m < n, there are a, b ∈ ℕ with m = 3a + b and b < 3.  (IH)
+#   Case n < 3:
+#     Take a = 0 and b = n.
+#     Then n = 3·0 + n and n < 3.
+#   Otherwise:
+#     There are c, d ∈ ℕ with n − 3 = 3c + d and d < 3, by (IH) with m = n − 3.  (1)
+#     Take a = c + 1 and b = d.
+#     Then n = 3(c + 1) + d and d < 3, by (1) and the case.

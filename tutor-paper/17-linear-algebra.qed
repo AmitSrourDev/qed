@@ -1,6 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 17 · Linear algebra: spaces, subspaces, linear maps
 # ══════════════════════════════════════════════════════════════════════════
+# qed: strict
 # @teaches: VectorSpace Subspace Lin ker im
 #
 # THE IDEA
@@ -24,7 +25,9 @@
 #   a u  /  a·u  /  a(u + v)        a number times a vector
 #   Let U, W be subspaces of V.     U ≤ W: U is inside W
 #   {0}    V                        next to subspaces: the zero subspace, the whole space
-#   U ∩ W      U + W                intersection and sum of subspaces
+#   U ∩ W      U + W                intersection and sum of subspaces: U + W is all
+#                                   u + w with u ∈ U and w ∈ W (the smallest subspace
+#                                   containing both)
 #   Let T: V → W be linear.         a linear map      T(v)   T applied to v
 #   ker T      im T                 kernel and image  (v ∈ ker T  means  T(v) = 0)
 #
@@ -39,7 +42,7 @@
 # ── Worked example 1: a rule of every vector space ───────────────────────
 Claim (scaling a sum). Let V be a vector space. Let a ∈ ℝ and u, v ∈ V. Then a(u + v) = au + av.
 Proof.
-  Done.
+  Then a(u + v) = au + av, by the distributive law.
 ∎
 #
 # ── Exercise 1: the other distributive rule ──────────────────────────────
@@ -80,7 +83,7 @@ Proof.
 # ── Worked example 4: linear maps respect differences ────────────────────
 Claim (differences of images). Let V, W be vector spaces. Let T: V → W be linear. Let u, v ∈ V. Then T(u − v) = T(u) − T(v).
 Proof.
-  Done.
+  Then T(u − v) = T(u) − T(v), by linearity.
 ∎
 #
 # ── Exercise 4: a combination ────────────────────────────────────────────
@@ -137,9 +140,22 @@ Proof.
   …
 ∎
 #
+# ── Worked example 8: sums of subspaces ──────────────────────────────────
+Claim (sum of subspaces). Let V be a vector space. Let U, W be subspaces of V. Let u, w ∈ V. If u ∈ U and w ∈ W, then u + w ∈ U + W.
+Proof.
+  Suppose u ∈ U and w ∈ W.  (H)
+  Then u + w ∈ U + W, by (H).            # a vector of U plus a vector of W
+∎
+#
+# ── Exercise 8: U sits inside U + W ──────────────────────────────────────
+Claim (in the sum). Let V be a vector space. Let U, W be subspaces of V. Let u ∈ V. If u ∈ U, then u ∈ U + W.
+Proof.
+  …
+∎
+#
 # ════ Answers (only when stuck) ════
 # @answer a_sum_of_scalars
-#   Done.
+#   Then (a + b)u = au + bu, by the distributive law.
 # @answer differences_stay_inside
 #   Suppose u ∈ U and v ∈ U.  (H)
 #   Then u − v ∈ U.
@@ -157,4 +173,8 @@ Proof.
 #   First, {0} ≤ im T.
 #   Next, im T ≤ W.
 # @answer zero_to_zero
-#   Done.
+#   Then T(0) = T(0 + 0) = T(0) + T(0), by linearity.  (1)
+#   So T(0) = 0, by (1).
+# @answer in_the_sum
+#   Suppose u ∈ U.  (H)
+#   Then u ∈ U + W, by (H).

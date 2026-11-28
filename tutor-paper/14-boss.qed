@@ -1,7 +1,8 @@
 # ══════════════════════════════════════════════════════════════════════════
 #   qed paper tutor · Chapter 14 · Boss level
 # ══════════════════════════════════════════════════════════════════════════
-# @teaches: Done show
+# qed: strict
+# @teaches: Done show prime
 #
 # You now know every sentence. Real proofs are chains of them, and the loop
 # handles any length: READ the main symbol, OPEN, USE what you know, CLOSE,
@@ -12,7 +13,9 @@
 #   We must show P.   restate what's left in your own words. Lean checks it
 #                     matches. Useful in long proofs: it tells the reader
 #                     where you are. (We show P. · It remains to show P.)
-#   Done.             what's left follows from the lines above.
+#   Done.             after the line that finished the proof: says so (optional).
+#                     In this tutor  Done.  never proves anything by itself —
+#                     strict mode makes every sentence say what it uses.
 #
 # AND ONE KEY
 #   Space o           on a claim with an empty proof: qed writes the OUTLINE —
@@ -31,7 +34,7 @@
 # │   a = b       substitute, by (H)    P and Q      use either part          │
 # │   P or Q      Case P: … Case Q: …   ∃ / even     There is k with …, by (H) │
 # │   {x | …}     Then <its property>.  definitions  …, by definition of f    │
-# │ CLOSE:  Then <what's left>. — a chain · …, since … · …, by a fact · Done. │
+# │ CLOSE:  Then <what's left>. — a chain · …, since … · …, by a fact.        │
 # │ Stuck? ? and Space s.   Not sure the claim is true? Try numbers first.     │
 # │ Prove by contradiction:  Suppose, for contradiction, <the opposite>.      │
 # └──────────────────────────────────────────────────────────────────────────┘
@@ -79,6 +82,22 @@ Proof.
   …
 ∎
 #
+# ── Worked example 2: primes ─────────────────────────────────────────────
+# "p is prime", "there is a prime p with …". Facts about primes are in Lean's
+# library: put the cursor on a … and press Space s to search for them.
+Claim (prime square). Let p, n ∈ ℕ. If p is prime and p ∣ n², then p ∣ n.
+Proof.
+  Suppose p is prime and p ∣ n².  (H)
+  Then p ∣ n, by Nat.Prime.dvd_of_dvd_pow and (H).
+∎
+#
+# ── Boss 6: a prime factor ────────────────────────────────────────────────
+# The library fact Nat.exists_prime_and_dvd needs n ≠ 1. Get that first.
+Claim (prime factor). For every n ∈ ℕ, if n ≥ 2 then there is a prime p with p ∣ n.
+Proof.
+  …
+∎
+#
 # ════ Answers (only when stuck) ════
 # @answer divides_transitive
 #   Let a, b, c ∈ ℤ.
@@ -101,9 +120,9 @@ Proof.
 #     Let x ∈ A ∩ B.
 #     Then x ∈ A.
 #   Next, A ⊆ A ∩ B.
-#     Let x ∈ A.
+#     Let x ∈ A.  (1)
 #     Then x ∈ B, by (H).
-#     So x ∈ A ∩ B.
+#     So x ∈ A ∩ B, by (1).
 # @answer squares_bound
 #   Let a, b ∈ ℝ.
 #   Then a² + b² − (2(a + b) − 2) = (a − 1)² + (b − 1)² ≥ 0.
@@ -111,3 +130,8 @@ Proof.
 # @answer even_or_odd
 #   Let n ∈ ℤ.
 #   Then n is even or n is odd, by Int.even_or_odd(n).
+# @answer prime_factor
+#   Let n ∈ ℕ.
+#   Suppose n ≥ 2.  (H)
+#   Then n ≠ 1, by (H).
+#   So there is a prime p with p ∣ n, by Nat.exists_prime_and_dvd.
