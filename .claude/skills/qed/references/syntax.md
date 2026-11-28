@@ -129,7 +129,7 @@ Written as `word x` (one argument, no brackets needed) or `word(x, y)`:
 | Word | Lean | Word | Lean |
 |---|---|---|---|
 | `even n`, `odd n` | `Even n`, `Odd n` (∃ in disguise) | `prime p` | `Nat.Prime p` (ℕ) |
-| `abs(x)` | `\|x\|` | `sqrt x` | `Real.sqrt x` |
+| `abs(x)`, `\|A\|` (matrix: det) | `\|x\|`, `Matrix.det A` | `sqrt x` | `Real.sqrt x` |
 | `gcd(a, b)`, `lcm(a, b)` | `gcd`, `lcm` | `choose(n, k)`, `factorial(n)`, `n!` | `Nat.choose`, `Nat.factorial` |
 | `max(a, b)`, `min(a, b)` | `max`, `min` | `floor x`, `ceil x` | `⌊x⌋`, `⌈x⌉` |
 | `fib n` | `Nat.fib n` | `injective f`, `surjective f`, `bijective f` | `Function.Injective f` … |

@@ -28,6 +28,7 @@ def test_golden_translation(path):
     ("independent [[1,0],[0,1]]", "LinearIndependent ℚ ![![(1 : ℚ), 0], ![0, 1]]"),
     ("not (a and b)", "¬(a ∧ b)"),
     ("(sum i in 0..n: i)", "∑ i ∈ Finset.range (n + 1), i"),
+    ("|[1, 2; 3, 4]|", "Matrix.det !![(1 : ℚ), 2; 3, 4]"),                     # |A| is det A
     ("[[1,0]] * [[0],[1]] == [[0]]", "!![(1 : ℚ), 0] * !![(0 : ℚ); 1] = !![0]"),  # A·B: one number type
     ("0 = 0 and 5 - 4 = 1", "(0 : ℤ) = 0 ∧ (5 : ℤ) - 4 = 1"),                            # every part typed
 ])

@@ -72,7 +72,7 @@ words.
 | `a, b are positive`, `u, v, w are distinct` | | each one / every pair |
 | `2k`, `s v1 + t v2`, `t1u1`, `3(x + 1)`, `x^2` | `2k`, `s v₁ + t v₂`, `t₁u₁`, `3(x + 1)`, `x²` | multiplication by juxtaposition, powers |
 | `v1`, `u_n`, `alpha`, `epsilon` | `v₁`, `uₙ`, `α`, `ε` | subscripts, Greek |
-| `abs(x)` · `|x|` | `|x|` | absolute value |
+| `abs(x)` · `|x|` | `|x|` | absolute value; for a matrix, `|A|` is `det A` |
 | `sum i in 0..n: (2i + 1)` | `∑ᵢ₌₀ⁿ (2i + 1)` | a sum (it takes the product after it: write `∑ᵢ₌₀ⁿ (2i + 1)`) |
 | `a (+) b` · `a oplus b` | `a ⊕ b` | your own operation (also ⊗ ⊙ ⋆ ∘ △), after `define` |
 | `R N Z Q`, `RR … CC` | `ℝ ℕ ℤ ℚ`, `ℂ` | number sets (after ∈ or →; a set called C stays C) |

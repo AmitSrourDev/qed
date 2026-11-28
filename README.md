@@ -137,7 +137,7 @@ A * A                     = [5, 5; 5, 10]  ✔
 ```
 
 With the cursor on a line that has a matrix (written or computed), the insight pane
-draws it with real brackets (⎡ ⎤ ⎣ ⎦). `I_3` is the identity, `A^T`, `A^-1`, `det A`.
+draws it with real brackets (⎡ ⎤ ⎣ ⎦). `I_3` is the identity, `A^T`, `A^-1`, `det A` (or `|A|`).
 
 **Subscripts and sequences.** `u_1` shows as `u₁` (also `x_n`, `alpha_2` → `α₂`); one-letter
 and Greek names only, so `find_n` and `sq_nonneg` stay as typed. Declare a sequence with

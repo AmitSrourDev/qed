@@ -335,7 +335,8 @@ class Translator:
             elif isinstance(x, A.Call):
                 if x.func in NAT_ONLY:
                     flags.add("N")
-                if x.func in ("det", "span", "independent", "transpose", "trace", "rank"):
+                if x.func in ("det", "span", "independent", "transpose", "trace", "rank") \
+                        or x.func == "abs" and x.args and isinstance(x.args[0], A.MatLit):  # |[1, 2; 3, 4]|
                     flags.add("Q")
                 if x.func not in BUILTINS and x.func not in ("span", "independent", "abs", "floor", "ceil"):
                     names.add(x.func)
@@ -695,6 +696,8 @@ class Translator:
         if f in ("independent", "span") and args and isinstance(args[0], A.MatLit):
             args = [A.VecLit([A.VecLit(r) for r in args[0].rows])]  # a list of vectors
         ts = [self._t(x, env) for x in args]
+        if f == "abs" and ts[0].kind.sort == "mat":  # |A|: the determinant, as many books write it
+            return T(f"Matrix.det {paren(ts[0], ATOM)}", ATOM, Kind("num", ts[0].kind.ty))
         if f == "abs":
             return T(f"|{ts[0].text}|", ATOM, ts[0].kind)
         if f in ("floor", "ceil"):
