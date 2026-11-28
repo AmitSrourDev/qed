@@ -423,3 +423,10 @@ def test_then_for_all_letters_proves_and_finishes(session):
             "Claim (flips). ∀ x ∈ ℝ, if x < 1 then 3 - x > 2.\nProof.\n  Then ∀ x < 1, 3 - x > 2.\n∎\n")
     report = session.check(text)
     assert report.results[0].status == "done" and report.results[6].status == "done"
+
+
+@pytest.mark.lean
+def test_an_empty_proof_is_not_verified(session):
+    report = session.check("Claim (find n). ∃ n ∈ ℕ such that n + 5 = 12.\nProof.\n\n∎\n")
+    assert report.results[0].status == "pending" and "empty" in report.results[0].inline
+    assert report.results[3].status == "pending"

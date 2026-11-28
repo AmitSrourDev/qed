@@ -210,6 +210,13 @@ class PaperProver:
             head = self.rep.results[claim.lineno]
             head.inline = "… write  Proof.  and the sentences under it (Space o writes the outline)"
             return env
+        if not claim.sentences:  # Proof. ∎ with nothing between: ∎ alone would let Lean find the whole proof
+            head = self.rep.results[claim.lineno]
+            head.inline = "… the proof is empty: write its sentences under  Proof.  (Space o writes the outline)"
+            if claim.end_line is not None:
+                self._result(claim.end_line, "pending", "… nothing proved yet",
+                             "Write the sentences of the proof between Proof. and ∎.", st=st)
+            return env
 
         self._looks_false = getattr(self, "_looks_false", None)
         script = self._block(claim.sentences, st)
