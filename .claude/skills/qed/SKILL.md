@@ -123,13 +123,17 @@ Proof.
   Let x ∈ ℝ.   Let s, t ∈ ℝ with s u + t v = 0.  (1)   Let ε > 0.   Let x ∈ A ∩ C.
   Suppose P.  (H)        Suppose there is e ∈ ℝ with P.   Suppose, for contradiction, P.   Suppose not.
   Take n = 7.            Take a = 1 and b = 2.            Take m = … .   (a choice still open)
+  Let m = n! + 1.        (a new name for a value, never a choice)        Take x = 0.  (on a ¬∀: the counterexample)
   There is k ∈ ℤ with n = 2k, by (H).                     Choose N ∈ ℕ with N > 1/ε, by exists_nat_gt(1/ε).
-  Then P.   So P.   Hence P.   In particular, P.   By (H), P.   P, since Q.   That is, P.
+  Then P.   So P.   Hence P.   In particular, P.   Similarly, P.   By (H), P.   P, since Q.   That is, P.
   Then a = b ≤ c < d, by (H) and (1).                     # a chain
   First, P.                                               # a block: the indented lines prove P
     …
-  Case x ≥ 0:            Otherwise:                       # cases, each with an indented block
+  Case x ≥ 0:            Case x = 0:      Otherwise:      # cases, each with an indented block
+    Similarly.                                            # a whole case, like the one before
+  We prove the contrapositive: if x ≥ 2 then 3x ≠ 3.      By contraposition, suppose x ≥ 2.
   By induction on n.     Base case (n = 0): … .           Induction step: Let k ∈ ℕ and suppose … .  (IH)
+  By strong induction on n.   Suppose for every m < n, P(m).  (IH)   (then the lines for n, not indented)
   We must show P.        It suffices to show P.           Done.        Contradiction.
   …                                                       # a gap: sentences still to write (⚠)
   `exact_mod_cast h`                                      # a raw Lean step
@@ -139,8 +143,14 @@ Proof.
 Formulas are written with symbols or as you'd say them: `for all x in R`, `there is n in
 N such that`, `there is no e in R with`, `if P then Q`, `P iff Q`, `n is even`, `x is
 positive`, `n is divisible by 3`, `v1, v2 are independent`, `|x|`, `2k`, `s v1 + t v2`,
-`x^2`, `v1` → v₁, `sum i in 0..n: (2i + 1)`, `{u1, ..., un}`, `a ≡ b (mod n)`. The full
-table is in `references/paper.md` §5.
+`x^2`, `v1` → v₁, `sum i in 0..n: (2i + 1)`, `{u1, ..., un}`, `a ≡ b (mod n)`, `A setminus B`,
+`A^c`, `g circ f`, `f(A)`, `f^-1(B)`, `f is surjective`, `there is a prime p with …`, `it is
+not true that P`. Reasons may name a fact in words: `by the triangle inequality`, `by the
+distributive law`, `by linearity`, `by the case`. The full table is in `references/paper.md` §5.
+
+**Strict mode.** A file with the line `# qed: strict` lets each sentence use only the line
+above and the lines it cites, and refuses a `Done.` that would do work. Write strictly when
+the proof is for a person to read (the paper tutor is strict): cite every line you use.
 
 ## Pitfalls that cost the most time
 
@@ -161,14 +171,16 @@ table is in `references/paper.md` §5.
 - **∑ takes the product after it**: write `∑ i in 0..n: (2i + 1)` with brackets.
 - **ℕ subtraction truncates**; bind in ℤ or ℝ when you subtract.
 - **A gap is not a proof.** `…` and lines "accepted for now" are ⚠; ∎ appears only without them.
-- **"Similarly, …" is not understood**: write the case out.
+- **The opposite must be the real opposite.** "Suppose, for contradiction" is checked: the
+  opposite of `x ≤ 1` is `x > 1`, not `x ≥ 1`; of "for every x, P" it is "there is x with ¬P".
+- **`Let x = e` names a value; `Take x = e` chooses one** for a "there is". Use Take for a witness.
 
 ## When qed's words aren't enough
 
 - **Library facts** (Mathlib) by name: `…, by fact(args).`, `There is … with …, by fact(args).`
   `qed suggest` finds them; `references/domains.md` lists the useful ones per area.
 - **A raw Lean step** in backticks on its own line, for the one step that needs it
-  (`interval_cases`, `push_neg`, strong induction, unusual casts).
+  (`interval_cases`, `push_neg`, unusual casts).
 - **A raw Lean command**: a line `lean: <command>`.
 - **Topics outside the loaded library** (derivatives, integrals, …): add the Mathlib module
   to `lean/Qed/Prelude.lean` in the qed repository and run `lake build Qed` (`references/tool.md`).

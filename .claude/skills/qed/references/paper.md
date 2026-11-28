@@ -47,10 +47,12 @@ renames it. Without a name: `claim_<line>`.
 | `Suppose P.  (H)` · `Suppose there is e ∈ ℝ with P.` | if P then …; not (there is …) | `intro` / `rintro` |
 | `Suppose, for contradiction, P.  (*)` · `Suppose not.` | anything; P is the opposite of the goal | `intro` / `by_contra!` |
 | `Take n = 7.` · `Take a = 1 and b = 2.` · `Take m = … .` (a choice still open) | there is …, even, odd, a ∣ b, a ≡ b (mod n), w ∈ span{u, v} | `use` — afterwards the name means the value |
-| `Let x = e.` (no ∃ to show) | — | x is a name for e |
-| `There is k ∈ ℤ with n = 2k, by (H).` · `Choose N ∈ ℕ with N > 1/ε, by exists_nat_gt(1/ε).` | a known line (or fact) says there is … | `obtain` |
+| `Take x = 0.` | not (for every x, P): x is the counterexample | `push_neg; use` |
+| `Let m = n! + 1.` · `Set m = …` · `Define m = …` | anything | m is a new name for the value (never a choice) |
+| `There is k ∈ ℤ with n = 2k, by (H).` · `Choose N ∈ ℕ with N > 1/ε, by exists_nat_gt(1/ε).` · `There is a prime p with p ∣ n, by …` | a known line (or fact) says there is … | `obtain` (finishes the goal if it is what's left) |
 | `Then P.` · `So P.` · `Hence P.` · `Thus P.` · `Therefore P.` · `We get P.` · `Also P.` · `But P.` · a bare `P.` | P follows from the line above (and everything qed can combine) | `have h : P := by <a standard step>` |
 | `In particular, P.` | P is the line above (or a cited line) with its "for every" filled in | same |
+| `Similarly, P.` | P follows the way the line above did | same, the last step tried first |
 | `By (H), P.` · `P, by (H).` · `Since Q, P.` · `P, since Q.` | P follows from what is cited | same, using it |
 | `Then a = b ≤ c < d.` | each link follows (cites apply to every link) | `calc`; the line states a < d **and** each link |
 | `That is, P.` | the line above with its definition written out | same |
@@ -58,9 +60,12 @@ renames it. Without a name: `claim_<line>`.
 | `We must show P.` · `We show P.` · `It remains to show P.` | P is exactly what's left (restates it, Lean checks) | `show` |
 | `It suffices to show P.` | P would give what's left | `suffices` |
 | `First, P.` + indented lines · `Next, P.` · `Finally, P.` (same, or plain facts without indentation) | a step that needs its own proof; the parts of an "and" or a chain | `have h : P := by …` |
-| `Case P:` + lines · `Case Q:` + lines · `Otherwise:` + lines | cases that cover everything (cite the "or" line, or end with Otherwise) | `obtain h \| h : P ∨ Q` |
+| `Case P:` + lines · `Case Q:` + lines · `Otherwise:` + lines | cases that cover everything (any number; cite the "or" line, or end with Otherwise = none of the above, split into parts) | `obtain h \| h : P ∨ Q` |
+| `Similarly.` as the only line of a case | the case goes like the one before | the previous case replayed with this case's assumption |
+| `We prove the contrapositive: if ¬Q then ¬P.` · `We prove the contrapositive.` · `By contraposition, suppose ¬Q.` | if P then Q | `contrapose!`, checked to be the contrapositive |
 | `By induction on n.` / `Base case (n = 0): …` / `Induction step: Let k ∈ ℕ and suppose P(k).  (IH)` + indented lines | a statement about every n ∈ ℕ (n introduced with Let) | `induction'` |
-| `Done.` · `This proves the claim.` | what's left follows from the lines above | closes the goal |
+| `By strong induction on n.` / `Suppose for every m < n, P(m).  (IH)` / the lines for n, not indented (no base case) | P(n) follows from smaller cases | `induction' n using Nat.strong_induction_on` |
+| `Done.` · `This proves the claim.` | what's left follows from the lines above (refused under `# qed: strict` unless the line above finished) | closes the goal |
 | `…` | sentences still to write | open gap ⚠ (the next line is accepted for now) |
 | `` `any Lean tactic` `` | anything qed can't say | as written |
 
@@ -81,10 +86,14 @@ number). Reasons at the end (`…, by (H).`) or the start (`By (H), …`):
 | `since x² ≥ 0` · `because …` | Lean proves the formula first (from what's known), then uses it |
 | `by definition of f` · `by definition of ⊕` | unfold your definition |
 | `by the induction hypothesis` · `by IH` | the line labelled (IH) |
+| `by (IH) with m = n − 2` | the (IH) at one smaller number (its "m < n" is checked on the way) |
+| `by the case` | the assumption of the case you are in |
+| `by the triangle inequality` · `by the distributive law` · `by linearity` · `by commutativity` · `by associativity` · `by transitivity` · `by the archimedean property` · `by uniqueness of inverses` · `by definition of absolute value` | the standard fact of that name |
 | `by sq_nonneg(a − b)` · `by mul_nonneg` · `by Int.even_or_odd(n)` | a Mathlib fact by name (with or without arguments; it is fed the known lines) |
 | `by line 7` | the fact on line 7 |
 
 Without a reason, the line above is cited (arithmetic steps use every known fact anyway).
+Under `# qed: strict` nothing else is used: only the line above and what the reason cites.
 
 ## 4. What "then" can do
 
@@ -147,7 +156,11 @@ from …". Add the line in between, or a reason. Lean never accepts what it didn
   The step's `Let k ∈ ℕ and suppose P(k). (IH)` names the variable and the hypothesis.
 - **`…` is a gap**, shown ⚠. A line right after a gap is "accepted for now". Never report a
   proof with a gap as finished; the claim shows ∎ only when there is none.
-- **"Similarly, …" is not understood.** Write the second case out.
+- **"Similarly" only replays what is right before it**: `Similarly, P.` tries the step of the
+  line above first; `Similarly.` as a whole case replays the case before. A symmetry it
+  can't replay must be written out.
+- **Under `# qed: strict`, cite every line you use** except the one just above, including
+  the case you are in (`by the case`) and a `Let x ∈ A.` line (label it).
 - **Claim names** that Mathlib already uses are renamed automatically; still prefer
   specific names.
 
@@ -253,6 +266,61 @@ Proof.
 ∎
 ```
 
+```qed
+Claim (contrapositive). For every x ∈ ℝ, if 3x = 3 then x < 2.
+Proof.
+  Let x ∈ ℝ.
+  We prove the contrapositive: if x ≥ 2 then 3x ≠ 3.
+  Suppose x ≥ 2.
+  Then 3x ≥ 6.
+  So 3x ≠ 3.
+∎
+
+Claim (counterexample). It is not true that for every n ∈ ℕ, n² ≥ 2n.
+Proof.
+  Take n = 1.
+  Then 1² < 2·1.
+∎
+
+Claim (three cases). For all x ∈ ℝ, x² ≥ 0.
+Proof.
+  Let x ∈ ℝ.
+  Case x > 0:
+    Then x² > 0.
+    So x² ≥ 0.
+  Case x = 0:
+    Then x² = 0.
+    So x² ≥ 0.
+  Otherwise:
+    Then x < 0.
+    So x² > 0.
+    Hence x² ≥ 0.
+∎
+
+Claim (similar case). For all x ∈ ℝ, if x ≠ 0 then x² > 0.
+Proof.
+  Let x ∈ ℝ.
+  Suppose x ≠ 0.
+  Case x > 0:
+    Then x·x > 0.
+    So x² > 0.
+  Otherwise:
+    Similarly.
+∎
+
+Claim (abs by cases). For every x ∈ ℝ, |x| ≥ −x.
+Proof.
+  Let x ∈ ℝ.
+  Case x ≥ 0:
+    Then |x| = x.
+    So |x| ≥ −x, by the case.
+  Otherwise:
+    Then x < 0.
+    So |x| = −x.
+    Hence |x| ≥ −x.
+∎
+```
+
 ### Number theory: even, odd, divides, congruences
 
 ```qed
@@ -287,6 +355,39 @@ Claim (even or odd). For every n ∈ ℤ, n is even or n is odd.
 Proof.
   Let n ∈ ℤ.
   Then n is even or n is odd, by Int.even_or_odd(n).
+∎
+```
+
+```qed
+Claim (odd square root). For every n ∈ ℤ, if n² is odd then n is odd.
+Proof.
+  Let n ∈ ℤ.
+  We prove the contrapositive: if n is even then n² is even.
+  Suppose n is even.  (H)
+  There is k ∈ ℤ with n = 2k, by (H).  (K)
+  Take m = 2k².
+  Then n² = (2k)² = 2(2k²), by (K).
+∎
+
+Claim (prime square). Let p, n ∈ ℕ. If p is prime and p ∣ n², then p ∣ n.
+Proof.
+  Suppose p is prime and p ∣ n².  (H)
+  Then p ∣ n, by Nat.Prime.dvd_of_dvd_pow and (H).
+∎
+
+Claim (prime factor). For every n ∈ ℕ, if n ≥ 2 then there is a prime p with p ∣ n.
+Proof.
+  Let n ∈ ℕ.
+  Suppose n ≥ 2.  (H)
+  Then n ≠ 1, by (H).
+  So there is a prime p with p ∣ n, by Nat.exists_prime_and_dvd.
+∎
+
+Claim (define). For every n ∈ ℕ, n! + 1 > n!.
+Proof.
+  Let n ∈ ℕ.
+  Let m = n! + 1.
+  Then m > n!.
 ∎
 ```
 
@@ -330,6 +431,58 @@ Proof.
 ∎
 ```
 
+```qed
+Claim (de morgan). Let A, B be sets. Then (A ∪ B)ᶜ = Aᶜ ∩ Bᶜ.
+Proof.
+  First, (A ∪ B)ᶜ ⊆ Aᶜ ∩ Bᶜ.
+    Let x ∈ (A ∪ B)ᶜ.
+    Then x ∉ A and x ∉ B.
+    Hence x ∈ Aᶜ ∩ Bᶜ.
+  Next, Aᶜ ∩ Bᶜ ⊆ (A ∪ B)ᶜ.
+    Let x ∈ Aᶜ ∩ Bᶜ.
+    Then x ∉ A and x ∉ B.
+    Hence x ∈ (A ∪ B)ᶜ.
+∎
+
+Claim (composition). Let f, g: ℝ → ℝ. If f is injective and g is injective, then g ∘ f is injective.
+Proof.
+  Suppose f is injective and g is injective.  (H)
+  Let a, b ∈ ℝ with (g ∘ f)(a) = (g ∘ f)(b).  (1)
+  Then g(f(a)) = g(f(b)), by (1).
+  So f(a) = f(b), by (H).
+  Hence a = b, by (H).
+∎
+
+Claim (surjective double). Let f: ℝ → ℝ. If f(x) = 2x for every x ∈ ℝ, then f is surjective.
+Proof.
+  Suppose f(x) = 2x for every x ∈ ℝ.  (H)
+  Let y ∈ ℝ.
+  Take x = y/2.
+  Then f(y/2) = 2(y/2) = y, by (H).
+∎
+
+Claim (image of a union). Let f: ℝ → ℝ. Let A, B be subsets of ℝ. Then f(A ∪ B) ⊆ f(A) ∪ f(B).
+Proof.
+  Let y ∈ f(A ∪ B).
+  There is x with x ∈ A ∪ B and f(x) = y.  (X)
+  Case x ∈ A:
+    Then y ∈ f(A), by (X).
+    So y ∈ f(A) ∪ f(B).
+  Case x ∈ B:
+    Then y ∈ f(B), by (X).
+    So y ∈ f(A) ∪ f(B).
+∎
+
+Claim (preimage). Let f: ℝ → ℝ. Let A, B be subsets of ℝ. If A ⊆ B, then f⁻¹(A) ⊆ f⁻¹(B).
+Proof.
+  Suppose A ⊆ B.  (H)
+  Let x ∈ f⁻¹(A).
+  Then f(x) ∈ A.
+  So f(x) ∈ B, by (H).
+  Hence x ∈ f⁻¹(B).
+∎
+```
+
 ### Induction and sums
 
 ```qed
@@ -349,6 +502,22 @@ Proof.
   Base case (n = 0): 2^0 ≥ 0 + 1.
   Induction step: Let k ∈ ℕ and suppose 2^k ≥ k + 1.  (IH)
     Then 2^(k + 1) = 2·2^k ≥ 2(k + 1) ≥ k + 2, by (IH).
+∎
+```
+
+```qed
+Claim (halves). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 2a + b and b < 2.
+Proof.
+  Let n ∈ ℕ.
+  By strong induction on n.
+  Suppose for every m < n, there are a, b ∈ ℕ with m = 2a + b and b < 2.  (IH)
+  Case n < 2:
+    Take a = 0 and b = n.
+    Then n = 2·0 + n and n < 2.
+  Otherwise:
+    There are c, d ∈ ℕ with n − 2 = 2c + d and d < 2, by (IH) with m = n − 2.  (1)
+    Take a = c + 1 and b = d.
+    Then n = 2(c + 1) + d and d < 2, by (1) and the case.
 ∎
 ```
 
@@ -464,6 +633,26 @@ Proof.
   So u − v ∈ ker T.
   Hence u − v = 0, by (H).
   So u = v.
+∎
+```
+
+```qed
+Claim (socks and shoes). Let G be a group. Let a, b ∈ G. Then (a·b)⁻¹ = b⁻¹·a⁻¹.
+Proof.
+  Then (a·b)·(b⁻¹·a⁻¹) = a·(b·b⁻¹)·a⁻¹ = a·a⁻¹ = 1.  (1)
+  So (a·b)⁻¹ = b⁻¹·a⁻¹, by (1) and the uniqueness of inverses.
+∎
+
+Claim (zero to zero). Let V, W be vector spaces. Let T: V → W be linear. Then T(0) = 0.
+Proof.
+  Then T(0) = T(0 + 0) = T(0) + T(0), by linearity.  (1)
+  So T(0) = 0, by (1).
+∎
+
+Claim (sum of subspaces). Let V be a vector space. Let U, W be subspaces of V. Let u, w ∈ V. If u ∈ U and w ∈ W, then u + w ∈ U + W.
+Proof.
+  Suppose u ∈ U and w ∈ W.  (H)
+  Then u + w ∈ U + W, by (H).
 ∎
 ```
 

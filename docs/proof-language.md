@@ -14,7 +14,7 @@ Proof.
 ```
 
 Contents: 1 the shape · 2 formulas · 3 sentences · 4 labels and reasons · 5 what "then" may
-skip · 6 the outline · 7 what qed answers · 8 limits.
+skip · 6 strict mode · 7 the outline · 8 what qed answers · 9 limits.
 
 ## 1. The shape
 
@@ -59,8 +59,12 @@ words.
 | `P iff Q` · `P if and only if Q` · `P <=> Q` | `P ⇔ Q` | if and only if |
 | `P and Q`, `P or Q`, `not P` | (unchanged) | and, or, not |
 | `x in A`, `x not in A`, `A subset B`, `A cap B`, `A union B` | `x ∈ A`, `x ∉ A`, `A ⊆ B`, `A ∩ B`, `A ∪ B` | sets |
+| `A setminus B`, `A^c` | `A ∖ B`, `Aᶜ` | difference, complement |
+| `g circ f`, `f(A)`, `f^-1(B)` | `g ∘ f`, `f(A)`, `f⁻¹(B)` | composition, image, preimage |
+| `it is not true that P` · `it is not the case that P` | `¬(P)` | not, for a whole statement |
+| `there is a prime p with …` · `for every prime p, …` | | p ∈ ℕ and p is prime |
 | `>=  <=  !=` | `≥ ≤ ≠` | relations; chains `a = b ≤ c` |
-| `n is even`, `n is odd`, `p is prime`, `f is injective` | | predicates |
+| `n is even`, `n is odd`, `p is prime`, `f is injective`, `f is surjective` | | predicates |
 | `x is positive / negative / nonzero / non-negative` | | `x > 0`, `x < 0`, `x ≠ 0`, `x ≥ 0` |
 | `n is divisible by 3`, `n is a multiple of 3`, `a divides b` | `3 ∣ n`, `a ∣ b` | divisibility |
 | `x is at least 2`, `x is greater than y`, `A is a subset of B` | | comparisons |
@@ -85,10 +89,12 @@ step whose statement is your sentence's own formula — what you read is what Le
 | `Suppose there is e ∈ ℝ with P.` | if (there is …) then … , or not (there is …) | `rintro ⟨e, h⟩` |
 | `Suppose, for contradiction, P.  (*)` · `Suppose not.` | anything (most often a "not") | `intro` / `by_contra!` |
 | `Take s = t + 1.` · `Choose N = 5.` | there is s … (even: n = 2k; divides: b = a·c) | `use t + 1` — from then on s means t + 1 |
-| `Let x = e.` (no "there is" to show) | — | x is a name for e |
-| `There is k ∈ ℤ with n = 2k, by (H).` · `Choose N ∈ ℕ with N > 1/ε, by fact(…)` | (a line says there is …) | `obtain ⟨k, h⟩ := H` |
+| `Take x = 0.` | not (for every x, P): x is the counterexample | `push_neg; use 0` |
+| `Let m = n! + 1.` · `Set m = …` · `Define m = …` | (anything) | m is a new name for n! + 1 — never a choice |
+| `There is k ∈ ℤ with n = 2k, by (H).` · `Choose N ∈ ℕ with N > 1/ε, by fact(…)` · `There is a prime p with p ∣ n, by …` | (a line says there is …) | `obtain ⟨k, h⟩ := H` (and it finishes the goal if that is what's left) |
 | `Then P.` · `So P.` · `Hence P.` · `Thus P.` · `Therefore P.` · `We get P.` · bare `P.` | anything: P follows from the lines above | `have h : P := by <a standard step>` |
 | `In particular, P.` | P is a special case of the line above (or of the cited one) | the same, filling in its "for all" |
+| `Similarly, P.` | P follows the way the line above did | the same, trying the last step first |
 | `By (H), P.` · `P, by (H).` · `Since Q, P.` · `P, since Q.` | P follows from (H), or from Q | the same, using what you cite |
 | `Then a = b = c ≥ d.` (a chain) | each link follows | `calc` — gives a ≥ d |
 | `That is, P.` | P is the line above with its definition written out | the same |
@@ -96,9 +102,12 @@ step whose statement is your sentence's own formula — what you read is what Le
 | `We show P.` · `We must show P.` · `It remains to show P.` | P is exactly what's left (restating) | `show P` |
 | `It suffices to show P.` | P would give what's left | `suffices h : P` |
 | `First, P.` + indented lines · `Next, P.` · `Finally, P.` | a step that needs its own proof | `have h : P := by …` |
-| `Case P:` + indented lines · `Case Q:` … · `Otherwise:` | split into cases that cover everything | `obtain h \| h : P ∨ Q`, one block each |
+| `Case P:` + indented lines · `Case Q:` … · `Otherwise:` | split into cases that cover everything (any number; Otherwise = none of the above) | `obtain h \| h : P ∨ Q`, one block each |
+| `Similarly.` (the only line of a case) | this case goes like the one before | the case before, replayed with this case's assumption |
+| `We prove the contrapositive: if ¬Q then ¬P.` · `We prove the contrapositive.` · `By contraposition, suppose ¬Q.` | if P then Q | `contrapose!` (checked to be the contrapositive) |
 | `By induction on n.` then `Base case: …` and `Induction step: Let k ∈ ℕ and suppose P(k). (IH)` + lines | statements about every n ∈ ℕ | `induction' n with k IH` |
-| `Done.` · `This proves the claim.` | it follows from the lines above | closes the goal |
+| `By strong induction on n.` then `Suppose for every m < n, P(m). (IH)` and the lines for n (not indented) | P(n) follows from smaller cases | `induction' n using Nat.strong_induction_on` |
+| `Done.` · `This proves the claim.` | it follows from the lines above (refused in strict mode, unless the line above finished) | closes the goal |
 | `…` | sentences still to write | open gap (⚠); the next line is accepted for now |
 | `` `any Lean tactic` `` | anything qed can't say | as written |
 
@@ -117,6 +126,8 @@ says what a line follows from, at the end (`… by (H).`) or the start (`By (H),
 | `since Q` · `because Q` | Lean first proves Q from the lines above, then uses it |
 | `by definition of ⊕` · `by the definition` | unfold your definition |
 | `by the induction hypothesis` · `by IH` | the line labelled (IH) |
+| `by the case` | the assumption of the case you are in |
+| `by the triangle inequality` · `by the distributive law` · `by linearity` · `by commutativity` · `by associativity` · `by transitivity` · `by the archimedean property` · `by uniqueness of inverses` · `by definition of absolute value` · `by squares are nonnegative` | the standard fact of that name |
 | `by abs_nonneg(x)` · `by Finset.sum_range_succ` | a fact from Lean's library, by name |
 | `by line 7` | the fact stated on line 7 |
 | `by assumption` · `by algebra` | (nothing specific — said for the reader) |
@@ -138,7 +149,15 @@ A step is too big when none of these closes it. Then qed says *"I can't see why 
 follows from …"* — write the line in between, or give the reason. Lean never accepts a step
 it didn't prove; the list only decides how big a step may be.
 
-## 6. The outline (Space o, `:outline`, `qed outline FILE --line N`)
+## 6. Strict mode
+
+A file with the line `# qed: strict` is checked strictly: each sentence may use only the
+line just above it and the lines it cites — nothing else Lean happens to know from earlier
+lines — and `Done.` may not do work of its own. A reason that doesn't suffice is refused
+instead of silently helped, which is how a reader of a written proof judges it. The paper
+tutor runs in strict mode.
+
+## 7. The outline (Space o, `:outline`, `qed outline FILE --line N`)
 
 Put the cursor on a claim with an empty proof and press `Space o`: qed writes the opening of
 every proof of it — the givens, spelled out, and what is left to show — with `…` where your
@@ -158,7 +177,7 @@ mathematics goes. Lean checks the outline at once (only the gaps are open).
 | a given "n is even" / "a ∣ b" | `There is k ∈ ℤ with n = 2k, by (H).` |
 | a given "u, v are independent" / "A ⊆ B" | `That is, ∀ s, t ∈ ℝ: s·u + t·v = 0 ⇒ s = 0 and t = 0.` |
 
-## 7. What qed answers
+## 8. What qed answers
 
 | At the end of a line | Means |
 |---|---|
@@ -175,11 +194,12 @@ mathematics goes. Lean checks the outline at once (only the gaps are open).
 The goal pane shows what you know (with your labels) and what's left, and the opener that
 fits: *for every … → Let x ∈ … .*
 
-## 8. Limits
+## 9. Limits
 
 - The grammar is fixed, not free English: a sentence starts with one of the openers above.
 - Two words side by side are prose, not a product (`Obviously we win` is refused).
-- "Similarly, …" is not understood yet: write the second case out.
+- "Similarly" reuses the step or the case just before; a symmetry it can't replay must be
+  written out.
 - What "then" may skip is the list in 5; deeper library facts are cited by name.
 - Lean's library is loaded in part (for start-up speed); see the README to add more.
 
@@ -229,5 +249,44 @@ Proof.
     Then |x| = x.
   Otherwise:
     Then x < 0 ≤ |x|.
+∎
+
+Claim (odd square root). For every n ∈ ℤ, if n² is odd then n is odd.
+Proof.
+  Let n ∈ ℤ.
+  We prove the contrapositive: if n is even then n² is even.
+  Suppose n is even.  (H)
+  There is k ∈ ℤ with n = 2k, by (H).  (K)
+  Take m = 2k².
+  Then n² = (2k)² = 2(2k²), by (K).
+∎
+
+Claim (not always bigger). It is not true that for every x ∈ ℝ, x² > x.
+Proof.
+  Take x = 0.
+  Then 0² ≤ 0.
+∎
+
+Claim (halves). For every n ∈ ℕ, there are a, b ∈ ℕ with n = 2a + b and b < 2.
+Proof.
+  Let n ∈ ℕ.
+  By strong induction on n.
+  Suppose for every m < n, there are a, b ∈ ℕ with m = 2a + b and b < 2.  (IH)
+  Case n < 2:
+    Take a = 0 and b = n.
+    Then n = 2·0 + n and n < 2.
+  Otherwise:
+    There are c, d ∈ ℕ with n − 2 = 2c + d and d < 2, by (IH) with m = n − 2.  (1)
+    Take a = c + 1 and b = d.
+    Then n = 2(c + 1) + d and d < 2, by (1) and the case.
+∎
+
+Claim (composition). Let f, g: ℝ → ℝ. If f is injective and g is injective, then g ∘ f is injective.
+Proof.
+  Suppose f is injective and g is injective.  (H)
+  Let a, b ∈ ℝ with (g ∘ f)(a) = (g ∘ f)(b).  (1)
+  Then g(f(a)) = g(f(b)), by (1).
+  So f(a) = f(b), by (H).
+  Hence a = b, by (H).
 ∎
 ```

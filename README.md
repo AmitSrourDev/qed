@@ -33,13 +33,24 @@ Proof.
 ∎
 ```
 
-One sentence per line, each starting with an opener you'd write on paper (Let, Suppose,
-Take, Then, There is, Contradiction, Case, By induction …), labels like `(H)` and reasons
-like `by (H)` or `since |x| ≥ 0`. Type what you'd say (`for all n in Z, if n is even then …`)
-and it appears in symbols. `Space o` writes the outline of a claim (givens and what to
-show); `Space =` lines the reasons up in a column. Lean checks every sentence and the
-whole proof. The full language: [docs/proof-language.md](docs/proof-language.md);
-examples: `examples/09-paper-proofs.qed`; lessons: `qed tutor --paper`.
+One sentence per line, each starting with an opener you'd write on paper, labels like
+`(H)` and reasons like `by (H)`, `since |x| ≥ 0` or `by the triangle inequality`. Type what
+you'd say (`for all n in Z, if n is even then …`) and it appears in symbols. `Space o`
+writes the outline of a claim (givens and what to show); `Space =` lines the reasons up in
+a column. Lean checks every sentence and the whole proof. With `# qed: strict` in the
+file, a sentence may use only the line above and what it cites, as a reader of a written
+proof would judge it.
+
+The words: **Let** x ∈ ℝ · **Let** m = n! + 1 · **Suppose** P · **Suppose, for
+contradiction,** P · **Take** x = … · **There is** k ∈ ℤ with … · **Then / So / Hence /
+Thus** P · **In particular** · **Similarly** · **Since** Q, P · **That is** · **First /
+Next / Finally** (blocks) · **Case** P: / **Otherwise:** · **By induction on** n /
+**Base case** / **Induction step** · **By strong induction on** n · **We prove the
+contrapositive** · **Contradiction.** / **This contradicts** (*) · **We must show** ·
+**It suffices to show** · **Done.** · `…` (a gap to fill later).
+
+The full language: [docs/proof-language.md](docs/proof-language.md); examples:
+`examples/09-paper-proofs.qed`; lessons: `qed tutor --paper`.
 
 ## Quick start
 
@@ -65,6 +76,11 @@ Lean loads once per session (a few seconds; longer on a machine short of memory)
 that each line answers in milliseconds, because Lean's answers are cached per line.
 
 ## The language
+
+This section is the short-move language (`claim … qed`, one Lean tactic per line). Proofs
+written as on paper use the sentences above instead; there `=` is equality, `⇒` is
+"implies", `define a ⊕ b = |a + b| for a, b ∈ ℝ` defines an operation, and a matrix is
+written `[1, 2; 3, 4]`. See [docs/proof-language.md](docs/proof-language.md).
 
 | You type | Means | Lean |
 |---|---|---|
@@ -218,9 +234,11 @@ loop reads READ → OPEN (the sentence the main symbol asks for: Let, Suppose, T
 USE what you know (There is …, by (H)) → CLOSE (Then <what's left>.). Chapter by chapter it
 teaches `Claim.`/`Proof.`/`∎`, `Let`, `Then`, `…` (4) · `Suppose`, labels, `by (H)` (5) ·
 chains, `since`, `First,` blocks (6) · `Take` (7) · cases (8) · `There is`, `That is` (9) ·
-`Contradiction` (10) · library facts by name (11) · `by induction` (13) · `We must show`,
-`Done`, `Space o` (14). Answers fill the `…` gaps; `scripts/check_tutor.py --paper` checks
-it all, including the teaching order.
+`Contradiction`, opposites, counterexamples, the contrapositive (10) · library facts by
+name (11) · sets and functions: ∖ ᶜ ∘, images, surjective (12) · `by induction`, `by strong
+induction` (13) · `We must show`, primes, `Space o` (14). Every chapter runs in strict
+mode, so each sentence says what it follows from. Answers fill the `…` gaps;
+`scripts/check_tutor.py --paper` checks it all, including the teaching order.
 
 ## Editor keys
 

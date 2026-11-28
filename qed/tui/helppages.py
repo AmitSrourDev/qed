@@ -183,16 +183,23 @@ SENTENCES (each opener means one thing; the goal pane says which fits)
   Suppose P.                                           if P then …
   Suppose, for contradiction, P.   Suppose not.        not … (or anything)
   Take s = t + 1.                                      there is s …   (even: n = 2k)
+  Take x = 0.                                          not for every x: the counterexample
+  Let m = n! + 1.                                      a new name for a value
   There is k ∈ ℤ with n = 2k, by (H).                  use a line that says "there is"
   Then P.  So P.  Hence P.  In particular, P.          P follows from the line above
+  Similarly, P.                                        … the way the line above did
   By (H), P.   P, by (1) with a = 2.   Since Q, P.     … from what you cite
+  P, by the case.   P, by the triangle inequality.     the case you're in; a fact by its name
   Then a = b ≤ c.                                      a chain: each link is checked
   That is, P.                                          the line above, definition written out
   Contradiction.   This contradicts (*).              two lines clash
   We must show P.   It suffices to show P.             restate / reduce what's left
   First, P.  (indented lines prove it)                 a step with its own proof
   Case P:  … Case Q: …  Otherwise: …                   cases that cover everything
+    Similarly.                                         a case like the one before
+  We prove the contrapositive: if ¬Q then ¬P.          for if P then Q
   By induction on n.  Base case: …  Induction step: Let k ∈ ℕ and suppose … (IH).
+  By strong induction on n.  Suppose for every m < n, P(m). (IH)   then the lines for n
   Done.                                                it follows
   …                                                    sentences still to write (⚠)
 
@@ -201,7 +208,13 @@ TYPE AS YOU SAY IT
   implies, =>  → ⇒      iff, <=> → ⇔   x not in A → x ∉ A    A subset B → A ⊆ B
   v1 → v₁   2k, s v1 + t v2 (products)   n is even   v1, v2 are independent   |x|
   a (+) b → a ⊕ b, after  define a ⊕ b = |a + b| for a, b ∈ ℝ
+  A setminus B → A ∖ B   A^c → Aᶜ   g circ f → g ∘ f   f^-1(B) → f⁻¹(B)   f is surjective
+  it is not true that P → ¬(P)     there is a prime p with …
   Words of the sentence stay words: Let, and, In particular, there is.
+
+STRICT MODE
+  A line  # qed: strict  in the file: each sentence may use only the line above and
+  the lines it cites, as a reader would judge it. The paper tutor is strict.
 
 KEYS
   Space o   outline: the givens and what to show, with … gaps      (:outline)

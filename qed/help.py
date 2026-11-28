@@ -100,11 +100,12 @@ PAPER_HELP = {
     "Claim": "Claim (name). Givens. Statement. — what you will prove. The proof follows: Proof. … ∎",
     "Proof": "Proof. — the sentences start on the next line, one per line; the proof ends with ∎.",
     "Let": "Let x ∈ ℝ. — what's left says 'for every x' (also ⊆, ≤, independent, injective): name an arbitrary one."
-           "\n   Let x ∈ ℝ with P.  also gives P.     Let x = e.  names e for the rest of the proof.",
+           "\n   Let x ∈ ℝ with P.  also gives P.     Let m = n! + 1.  names a value (never a choice: that is Take).",
     "Suppose": "Suppose P.  (H) — what's left is 'if P then …': now you know P, labelled (H)."
                "\n   Suppose, for contradiction, P. — P is the exact opposite of what's left; then reach Contradiction.",
     "Take": "Take x = 7. — what's left says 'there is x' (also even, ∣, ≡, span): you choose x, then show what's "
-            "left for your choice.  Take a = 1 and b = 2.  chooses two.",
+            "left for your choice.  Take a = 1 and b = 2.  chooses two."
+            "\n   On 'not for every x': Take x = 0. names the counterexample.",
     "Choose": "Choose N ∈ ℕ with N > 1/ε, by fact. — name a value a fact says exists (like There is … with …).",
     "Then": "Then P. — P follows from the line above (and what you cite: by (H), since Q)."
             "\n   Then a = b ≤ c.  a chain: each step is checked, and the line gives a ≤ c.",
@@ -117,15 +118,20 @@ PAPER_HELP = {
     "This": "This contradicts (H). — the line above clashes with (H).",
     "Case": "Case P: + indented lines, then Case Q: … (or Otherwise:) — split into cases that cover everything; "
             "each case proves what's left.",
-    "Otherwise": "Otherwise: + indented lines — the last case: none of the cases above holds.",
+    "Otherwise": "Otherwise: + indented lines — the last case: none of the cases above holds (one fact per case).",
+    "Similarly": "Similarly, P. — P follows the way the line above did.   Similarly. (alone in a case) — "
+                 "this case goes like the one before.",
     "First": "First, P. + indented lines — a step that needs its own proof (the indented lines prove P). "
              "Next, … and Finally, … for the following parts.",
     "Next": "Next, P. — the next part (see First,).", "Finally": "Finally, P. — the last part (see First,).",
-    "By": "By (H), P. — P follows from line (H).   By induction on n. — then Base case: … and Induction step: …",
+    "By": "By (H), P. — P follows from line (H).   By induction on n. — then Base case: … and Induction step: …"
+          "\n   By strong induction on n. — then Suppose for every m < n, P(m). (IH) and the lines for n."
+          "\n   By contraposition, suppose ¬Q. — for 'if P then Q': prove 'if ¬Q then ¬P' instead.",
     "Base": "Base case (n = 0): … — the claim for the first value.",
     "Induction": "Induction step: Let k ∈ ℕ and suppose P(k). (IH) — then show P(k + 1), citing (IH).",
-    "Done": "Done. — what's left follows from the lines above.",
-    "We": "We must show P. — restates what's left; Lean checks that it matches.",
+    "Done": "Done. — what's left follows from the lines above (under # qed: strict, only after the finishing line).",
+    "We": "We must show P. — restates what's left; Lean checks that it matches."
+          "\n   We prove the contrapositive: if ¬Q then ¬P. — for 'if P then Q'; then prove that.",
     "That": "That is, P. — the line above, with its definition written out (Lean checks they agree).",
     "In": "In particular, P. — the line above (or the cited one) with its 'for every' filled in.",
     "Since": "Since Q, P. — Lean checks Q first, then uses it for P.",
