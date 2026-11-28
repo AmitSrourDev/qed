@@ -200,3 +200,30 @@ def test_paper_tutor_opens_first_unfinished_chapter(tmp_path, monkeypatch):
     assert commands.tutor_chapter(paper=True).name.startswith("01")  # then the first unfinished one
     assert commands.tutor_chapter(7, paper=True).name.startswith("07")
     assert commands.is_tutor(first)
+
+
+def press(ui: QedApp, *keys: str) -> None:
+    """Type keys starting in NORMAL mode, as the key processor would see them."""
+    from prompt_toolkit.application.current import set_app
+    from prompt_toolkit.key_binding.key_processor import KeyPress
+    from prompt_toolkit.key_binding.vi_state import InputMode
+    from prompt_toolkit.keys import Keys
+
+    named = {"<esc>": Keys.Escape, "<c-r>": Keys.ControlR, "<tab>": Keys.Tab, "<s-tab>": Keys.BackTab}
+    ui.app.timeoutlen = None  # no flush timer: there is no event loop here
+    with set_app(ui.app):
+        ui.app.vi_state.input_mode = InputMode.NAVIGATION
+        ui.app.key_processor.feed_multiple([KeyPress(named.get(k, k)) for k in keys])
+        ui.app.key_processor.process_keys()
+
+
+def test_dot_repeats_the_last_change(tmp_path):
+    ui = make_ui(tmp_path, "one two three four\n")
+    press(ui, "d", "w", "j", "k", ".")  # motions in between don't count
+    assert ui.buffer.text == "three four\n"
+    ui = make_ui(tmp_path, "a\nb\n")
+    press(ui, "A", "!", "<esc>", "j", ".")
+    assert ui.buffer.text == "a!\nb!\n"
+    ui = make_ui(tmp_path, "abcdef\n")
+    press(ui, "x", "u", "2", ".")  # undo isn't a change; a count repeats it
+    assert ui.buffer.text == "cdef\n"

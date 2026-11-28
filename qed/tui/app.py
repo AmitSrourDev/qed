@@ -81,6 +81,9 @@ class QedApp:
         self.palette = Palette(self)
         self.viewer = Viewer(self)
         self.app = self._build_app()
+        from .keys import DotRepeat
+
+        self.dot = DotRepeat(self.app)  # vim's `.`
         if cfg.problems:
             self.say("config: " + "; ".join(cfg.problems), error=True)
         if start_lean:

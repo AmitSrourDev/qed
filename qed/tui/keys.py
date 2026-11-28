@@ -23,6 +23,36 @@ if TYPE_CHECKING:
 PROBLEMS = ("error", "warn", "false")
 
 
+class DotRepeat:
+    """Remembers the keys of the last change, for `.`: prompt_toolkit's vi mode has no repeat.
+
+    Keys are collected from NORMAL mode until NORMAL mode is idle again (no operator waiting for
+    its motion, no count, no selection, not typing); if the text changed meanwhile, they were a change.
+    """
+
+    def __init__(self, app):
+        self.app, self.last, self._keys, self._before = app, [], [], None
+        kp = app.key_processor
+        self._call = kp._call_handler
+        kp._call_handler = self._recording
+
+    def _recording(self, handler, key_sequence) -> None:
+        buf = self.app.current_buffer
+        if not self._keys:
+            self._before = (buf, buf.text)
+        self._call(handler, key_sequence)
+        self._keys += key_sequence
+        vi = self.app.vi_state
+        if vi.input_mode != InputMode.NAVIGATION or vi.operator_func or self.app.key_processor.arg \
+                or buf.selection_state:
+            return
+        keys, self._keys = self._keys, []
+        if self._before == (buf, buf.text) or self._before[0] is not buf:
+            return  # a motion, or something outside this buffer
+        if keys[0].key not in ("u", "c-r", ":"):  # undo, redo and : commands aren't changes to repeat
+            self.last = keys
+
+
 def build_key_bindings(ui: "QedApp") -> KeyBindings:
     kb = KeyBindings()
     in_cmd = Condition(lambda: ui.command_mode)
@@ -104,6 +134,10 @@ def build_key_bindings(ui: "QedApp") -> KeyBindings:
         ui.viewer.close()
 
     # ── chapters ──
+    @kb.add(".", filter=normal)
+    def _(event):  # vim's repeat: replay the keys of the last change (`3.` replays it three times)
+        event.app.key_processor.feed_multiple(ui.dot.last * event.arg, first=True)
+
     @kb.add("g", "t", filter=normal)
     def _(event):
         from .commands import step
