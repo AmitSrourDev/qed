@@ -208,8 +208,8 @@ footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--mute
   <div class="facts">
     <span><b>1</b> Lean step per sentence</span>
     <span><b>2</b> tutors of <b>18</b> chapters</span>
-    <span><b>34</b> verified recipes for an AI assistant</span>
-    <span><b>314</b> tests, real Lean included</span>
+    <span><b>52</b> verified recipes for an AI assistant</span>
+    <span><b>337</b> tests, real Lean included</span>
     <span>Mathlib <b>v4.35.0</b></span>
   </div>
   <figure class="board" style="margin:0">
@@ -292,11 +292,15 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <tr><td><code>Suppose, for contradiction, P.  (*)</code></td><td>anything</td><td><code>by_contra!</code> / <code>intro</code></td></tr>
       <tr><td><code>Take m = 2k².</code> · <code>Take a = 1 and b = 2.</code></td><td>there is …, even, divides, congruence, span</td><td><code>use</code>; the name then means the value</td></tr>
       <tr><td><code>There is k ∈ ℤ with n = 2k, by (H).</code></td><td>(a known line says there is …)</td><td><code>obtain ⟨k, l⟩ := H</code></td></tr>
-      <tr><td><code>Then P.</code> · <code>So P.</code> · <code>In particular, P.</code> · <code>Since Q, P.</code></td><td>P follows from what's cited</td><td><code>have l : P := by</code> a standard step</td></tr>
+      <tr><td><code>Take x = 0.</code></td><td>not for every x: the counterexample</td><td><code>push_neg; use 0</code></td></tr>
+      <tr><td><code>Let m = n! + 1.</code></td><td>(anything): a new name for a value</td><td>the name stands for the value</td></tr>
+      <tr><td><code>Then P.</code> · <code>So P.</code> · <code>In particular, P.</code> · <code>Similarly, P.</code> · <code>Since Q, P.</code></td><td>P follows from what's cited</td><td><code>have l : P := by</code> a standard step</td></tr>
       <tr><td><code>Then a = b ≤ c.</code></td><td>a calculation</td><td><code>calc</code>, one step per link</td></tr>
       <tr><td><code>First, P.</code> + indented lines</td><td>a step that needs its own proof</td><td><code>have l : P := by …</code></td></tr>
-      <tr><td><code>Case P:</code> … <code>Otherwise:</code> …</td><td>cases that cover everything</td><td><code>obtain h | h : P ∨ ¬P</code></td></tr>
+      <tr><td><code>Case P:</code> … <code>Case Q:</code> … <code>Otherwise:</code> … · <code>Similarly.</code></td><td>cases that cover everything; a case like the one before</td><td><code>obtain h | h | h : P ∨ Q ∨ ¬(P ∨ Q)</code></td></tr>
+      <tr><td><code>We prove the contrapositive: if ¬Q then ¬P.</code></td><td>if P then Q</td><td><code>contrapose!</code>, checked</td></tr>
       <tr><td><code>By induction on n.</code> <code>Base case: …</code> <code>Induction step: …  (IH)</code></td><td>every n ∈ ℕ</td><td><code>induction'</code></td></tr>
+      <tr><td><code>By strong induction on n.</code> <code>Suppose for every m &lt; n, P(m).  (IH)</code></td><td>P(n) from smaller cases</td><td><code>Nat.strong_induction_on</code></td></tr>
       <tr><td><code>Contradiction.</code> · <code>Done.</code> · <code>We must show P.</code> · <code>…</code></td><td>two lines clash · it follows · restating · a gap still to fill</td><td>close · close · <code>show</code> · <code>sorry</code> (⚠)</td></tr>
     </tbody>
   </table>
@@ -609,7 +613,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <p class="label">The tutor</p>
     <h2 id="h-tutor">From 1 + 1 to induction, one move at a time</h2>
     <p>The tutor assumes you have never written a proof. Each chapter teaches the idea on paper first, then the qed word, then a worked example with the solution shown and every line annotated, then exercises that change one small thing at a time. Answers sit at the bottom of each chapter. When nothing is left to fix, qed says so and <code>:next</code> opens the next chapter.</p>
-    <p>There are two tutors with the same eighteen chapters. <code>qed tutor --paper</code> writes every proof in sentences (chapter 4: <code>Claim.</code> <code>Let</code> <code>Then</code> <code>…</code>; 5: <code>Suppose</code>, labels, <code>by (H)</code>; 6: chains, <code>since</code>, blocks; 7: <code>Take</code>; 8: cases; 9: <code>There is</code>, <code>That is</code>; 10: <code>Contradiction</code>; 11: library facts; 13: induction; 14: <code>We must show</code>, <code>Done</code>, <kbd>Space</kbd> <kbd>o</kbd>). <code>qed tutor</code> teaches the short moves shown below. A test plays both tutors in full.</p>
+    <p>There are two tutors with the same eighteen chapters. <code>qed tutor --paper</code> writes every proof in sentences (chapter 4: <code>Claim.</code> <code>Let</code> <code>Then</code> <code>…</code>; 5: <code>Suppose</code>, labels, <code>by (H)</code>; 6: chains, <code>since</code>, blocks, <code>In particular</code>; 7: <code>Take</code>; 8: cases, <code>|x|</code>, <code>by the case</code>; 9: <code>There is</code>, <code>That is</code>; 10: <code>Contradiction</code>, opposites, counterexamples, the contrapositive; 11: library facts; 12: sets and functions; 13: induction and strong induction; 14: <code>We must show</code>, primes, <kbd>Space</kbd> <kbd>o</kbd>). Every paper chapter runs in strict mode (<code># qed: strict</code>): a sentence may use only the line above and the lines it cites. <code>qed tutor</code> teaches the short moves shown below. A test plays both tutors in full.</p>
     <p>In the short-move tutor every proof runs on one method, introduced in chapter 4 and repeated in every worked example after it:</p>
   </div>
   <figure class="board" style="margin:0">
@@ -698,9 +702,9 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <div class="stack">
       <h3>How this was verified</h3>
       <ul class="list">
-        <li><b>314 tests pass</b>, including end-to-end runs against real Lean: the paper grammar (every sentence form, reasons, labels, spoken formulas, outlines, two columns), parser, golden translations, notation, editor keys, every example, every broken example, full play-throughs of both tutors, and a check that every help link leads somewhere.</li>
+        <li><b>337 tests pass</b>, including end-to-end runs against real Lean: adversarial checks that nothing unproved can show ∎ (sorry, axioms, look-alike names, wrong opposites), the paper grammar (every sentence form, reasons, labels, spoken formulas, outlines, two columns), parser, golden translations, notation, editor keys, every example, every broken example, full play-throughs of both tutors, and a check that every help link leads somewhere.</li>
         <li><b>Both tutors play through.</b> For each chapter: worked examples reach ∎, exercises start unfinished, the answers verify, and no chapter uses a sentence or symbol before a chapter teaches it.</li>
-        <li><b>The skill's 34 paper-style recipes verify</b>, from parity to ε–M limits, groups and kernels. An AI agent given only the skill proved three new statements in two check runs; the two snags it hit were fixed in the engine.</li>
+        <li><b>The skill's 52 paper-style recipes verify</b>, from parity, primes and the contrapositive to strong induction, ε–M limits, groups and kernels. An AI agent given only the skill proved three new statements in two check runs; the two snags it hit were fixed in the engine.</li>
         <li><b>The exported Lean compiles on its own.</b> The Lean that <code>qed check --lean</code> writes compiles with plain <code>lake env lean</code>, with zero errors.</li>
         <li><b>Facts can't drift.</b> All 92 fact statements were read from Lean itself.</li>
         <li><b>Pinned:</b> Lean v4.35.0, Mathlib v4.35.0, REPL v4.35.0.</li>
@@ -709,7 +713,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <div class="stack">
       <h3>Known limits today</h3>
       <ul class="list limits">
-        <li><b>A fixed grammar, not free English.</b> Each sentence starts with one of the openers above. “Similarly, …” is not understood yet: write the second case out.</li>
+        <li><b>A fixed grammar, not free English.</b> Each sentence starts with one of the openers above. “Similarly” replays the step or case just before; a symmetry with swapped names must be written out.</li>
         <li><b>How big a step may be</b> is decided by the list of standard steps. Deeper library facts are cited by name (<code>by sq_nonneg(a − b)</code>).</li>
         <li><b>Lean warm-up</b> takes 12–19 s per editor session on this Mac, which was short on memory (swap nearly full). You can type during warm-up.</li>
         <li><b>Integer definitions divide like Lean does.</b> After <code>let price := 120</code>, <code>price / 7</code> rounds down to 17. Literal-only lines with <code>/</code> are exact.</li>
@@ -726,7 +730,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <li><b>A Neovim client.</b> <span>The same engine, inline in your own nvim, with virtual text and a goal split.</span></li>
       <li><b>Typed definitions.</b> <span><code>let price in Q := 120</code>, so division stays exact.</span></li>
       <li><b>Exact real computation.</b> <span>Compute with SymPy, then have Lean prove the result with <code>norm_num</code>.</span></li>
-      <li><b>“Similarly”.</b> <span>Re-check the previous block with the names swapped.</span></li>
+      <li><b>“Similarly” with swapped names.</b> <span>Replay the previous case with x and y exchanged (today it replays it as is).</span></li>
       <li><b>More levels.</b> <span>Sequences and limits, polynomials, modular arithmetic.</span></li>
     </ul>
   </div>
