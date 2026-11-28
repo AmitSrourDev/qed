@@ -4,6 +4,7 @@ For each chapter in tutor/ (or tutor-paper/ with --paper):
   1. as shipped: worked examples are ∎, exercises are unfinished (⚠ todo or a false line), nothing ✘
   2. with the answer key applied (`# @answer NAME` blocks and `# @fix` lines): everything ✔ / ∎
   3. it only uses words taught in this chapter or earlier (`# @teaches:` lines)
+  1 and 2 also hold as the editor shows the chapter: with its symbols drawn (H2 → H₂, iff → ⇔)
 
 In the paper tutor an exercise is a claim with … gaps; its `# @answer NAME` block (NAME is the
 name in `Claim (NAME).`, as qed spells it) replaces the gaps. Sentence kinds count as words:
@@ -25,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from qed.lang import ast as A  # noqa: E402
 from qed.lang.lexer import tokenize  # noqa: E402
 from qed.lang.parser import parse_document, strip_comment  # noqa: E402
+from qed.lang.symbols import to_unicode  # noqa: E402
 
 TUTOR = ROOT / "tutor"
 TUTOR_PAPER = ROOT / "tutor-paper"
@@ -261,13 +263,22 @@ def check(chapters: list[Chapter], only: set[int] | None = None) -> int:
         for row, r in rep.results.items():
             if r.status == "error" and row not in exercise_rows:
                 problems.append(f"line {row + 1}: ✘ as shipped: {r.detail}  [{lines[row].strip()}]")
-        # 2. solved
+        # 1b. as the editor shows it: the same results with its symbols drawn
+        drawn = to_unicode(ch.text)
+        rep_drawn = session.check(drawn)
+        for row, r in sorted(rep.results.items()):
+            d = rep_drawn.results.get(row)
+            if d is None or d.status != r.status:
+                problems.append(f"line {row + 1}: {r.status} on disk, {d.status if d else 'nothing'} in the editor "
+                                f"{d.inline if d else ''}  [{drawn.splitlines()[row].strip()}]")
+        # 2. solved, as typed and as the editor draws it while typing
         solved = solve(ch)
-        rep2 = session.check(solved)
-        slines = solved.splitlines()
-        for row, r in sorted(rep2.results.items()):
-            if r.status not in ("ok", "done"):
-                problems.append(f"solved line {row + 1}: {r.status} {r.inline}  [{slines[row].strip()}]")
+        for text in dict.fromkeys((solved, to_unicode(solved))):
+            rep2 = session.check(text)
+            slines = text.splitlines()
+            for row, r in sorted(rep2.results.items()):
+                if r.status not in ("ok", "done"):
+                    problems.append(f"solved line {row + 1}: {r.status} {r.inline}  [{slines[row].strip()}]")
         # 3. only taught words
         verbs, words = words_used(solved)
         verbs -= {"raw"}

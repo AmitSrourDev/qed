@@ -445,3 +445,15 @@ def test_reported_linear_algebra_proofs_are_verified(session):
 def test_a_sentence_that_cant_be_read_is_not_an_empty_proof(session):
     report = session.check("Claim (c). 1 = 1.\nProof.\n  Then 1 = 1 by (,).\n∎\n")
     assert "fix the line" in report.results[0].inline
+
+
+def test_a_label_drawn_with_a_subscript_is_the_same_label():
+    s = parse_sentence(0, "  Suppose x > 2.  (H₂)")
+    assert s.kind == "suppose" and s.label == "H2"
+    t = parse_sentence(0, "  Then x + 1 > 3, by (H₂).")
+    assert t.reason.refs == [("H2", [])]
+
+
+def test_a_claim_name_stays_as_written():
+    from qed.lang.symbols import to_unicode
+    assert to_unicode("Claim (iff again). For every x in R, x > 1 iff x > 1.").startswith("Claim (iff again). ∀")

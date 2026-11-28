@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 from ..lang import ast as A
 from ..lang.lexer import QedSyntaxError
-from ..lang.paper import label_name
+from ..lang.paper import label_name, label_text
 from ..lang.translate import Kind, Translator, lean_name, OPS, TYPES
 from ..lang.pretty import pretty_expr
 from .errors import friendly, paper_friendly
@@ -519,6 +519,7 @@ class PaperProver:
         args = []
         for a in e.args:
             word = a.text if isinstance(a, A.Num) else a.id if isinstance(a, A.Name) else None
+            word = label_text(word) if word and not st.bound(word) else word  # mpr(H₂) is (H2)
             if word in st.labels and not st.bound(word):
                 name = st.labels[word]
                 args.append(A.Raw(st.wholes.get(name, name) if whole else name))

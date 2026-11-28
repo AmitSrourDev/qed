@@ -31,7 +31,13 @@ END = {"∎", "□", "■", "qed", "QED", "Q.E.D.", "q.e.d."}
 DEFINE = re.compile(r"^define\s+(.+?)\s*(?::=|==|=)\s*(.+)$")
 OP_NAMES = {"⊕": "oplus", "⊗": "otimes", "⊙": "odot", "⋆": "star_op", "∘": "circ", "△": "triangle"}
 
-LABEL = r"\*{1,3}|★|†|‡|\d+|[A-Z][A-Za-z]*\d*'*"
+LABEL = r"\*{1,3}|★|†|‡|\d+|[A-Z][A-Za-z]*[\d₀-₉]*'*"  # (H2) is drawn (H₂) in the editor: the same label
+_SUB_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+
+
+def label_text(label: str) -> str:
+    """One spelling per label: (H₂) and (H2) are the same."""
+    return label.translate(_SUB_DIGITS)
 _LABEL_END = re.compile(rf"\s+\(({LABEL})\)\s*\.?\s*$")
 _REASON_AT = re.compile(r"(?:,\s*|\s+)(by|since|because)\s+")
 _LABEL_REF = re.compile(rf"^\(({LABEL})\)(?:\s+with\s+(.+))?$")
@@ -130,7 +136,7 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
                     bindings.append((canonical_name(name.strip()), parse_expr(val)))
                 except QedSyntaxError:
                     return None
-            r.refs.append((m.group(1), bindings))
+            r.refs.append((label_text(m.group(1)), bindings))
             continue
         plain = PLAIN_FACTS.get(re.sub(r"^the\s+", "", part.lower()).rstrip("."))
         if plain:  # by the triangle inequality, by linearity, …
@@ -214,7 +220,7 @@ def split_reason(text: str) -> tuple[str, A.Reason | None]:
 def split_label(text: str) -> tuple[str, str | None]:
     m = _LABEL_END.search(text)
     if m:
-        return text[: m.start()].rstrip(), m.group(1)
+        return text[: m.start()].rstrip(), label_text(m.group(1))
     return text, None
 
 
@@ -517,7 +523,7 @@ def parse_statement(text: str) -> tuple[list[A.Param], A.Expr]:
     for p in re.split(r"(?<=\.)\s+(?=[A-Z∀∃¬(|])", text.strip()):
         m = re.match(rf"^\(({LABEL})\)\s*", p)
         if m and parts:  # `Suppose w = …. (*) If …`: the label belongs to the sentence before
-            parts[-1] = f"{_strip_period(parts[-1])} ({m.group(1)})."
+            parts[-1] = f"{_strip_period(parts[-1])} ({label_text(m.group(1))})."
             p = p[m.end():]
         if p.strip():
             parts.append(p)

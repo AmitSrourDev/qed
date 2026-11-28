@@ -250,6 +250,14 @@ def _paper_to_ascii(code: str, context: str) -> str:
 
 # ── live typing ──────────────────────────────────────────────────────────────
 
+_CLAIM_NAME = re.compile(r"^\s*(?:Claim|Theorem|Lemma|Proposition|Corollary|Exercise|Example)\s*\([^)]*\)?$")
+
+
+def _in_claim_name(before: str, context: str | None) -> bool:
+    """Claim (iff again): the name is yours, words and all; nothing in it becomes a symbol."""
+    return context == "claim" and bool(_CLAIM_NAME.match(before))
+
+
 def _in_code(line: str) -> bool:
     """Is the end of this line (where the cursor is) code, not a comment or raw Lean?"""
     segs = _segments(line)
@@ -309,7 +317,7 @@ def live(before: str, ascii: bool = False, context: str | None = None) -> tuple[
     mode only your aliases convert, and they become qed's standard spelling (fa → all).
     `context` is "claim" or "sentence" inside a proof written as on paper (see above).
     """
-    if not before or not _in_code(before):
+    if not before or not _in_code(before) or _in_claim_name(before, context):
         return None
     last = before[-1]
     if ascii:
@@ -383,7 +391,7 @@ def _alias_to_canonical(before: str, last: str) -> tuple[int, str] | None:
 
 def finish_word(before: str, ascii: bool = False, context: str | None = None) -> tuple[int, str] | None:
     """At Enter / Esc: a word or name at the very end of the line is complete too."""
-    if not before or not _in_code(before):
+    if not before or not _in_code(before) or _in_claim_name(before, context):
         return None
     if context == "sentence" and not ascii and before.strip() in ("qed", "QED"):  # the end of a paper proof
         word = before.strip()
