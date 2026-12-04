@@ -207,7 +207,7 @@ fits: *for every … → Let x ∈ … .*
 - "Similarly" reuses the step or the case just before; a symmetry it can't replay must be
   written out.
 - What "then" may skip is the list in 5; deeper library facts are cited by name.
-- Lean's library is loaded in part (for start-up speed); see the README to add more.
+- Lean's library is loaded in part (for start-up speed); to add more, import it in `lean/Qed/Prelude.lean` (see [How it works](internals.md)).
 
 ## Examples (all checked by `tests/test_paper.py`)
 
