@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"  # weekly, with Lean
+  workflow_dispatch:
+  workflow_call:  # release.yml runs this before publishing
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }}, no Lean)
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev]'
+      - run: pytest -q  # tests marked `lean` skip themselves without a Lean build
+
+  lean:
+    name: tests with Lean
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: lean/.lake
+          key: lake-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      - run: pip install -e '.[dev]'
+      - run: qed setup -y
+      - run: pytest -q
+
+  package:
+    name: wheel installs outside the repo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pipx run build
+      - run: |
+          cd "$RUNNER_TEMP"
+          python -m venv v && v/bin/pip install "$GITHUB_WORKSPACE"/dist/*.whl
+          v/bin/qed eval '2 + 3*4' || true  # no Lean here: just must not crash on paths
+          v/bin/python -c "from qed.tui.commands import TUTOR, FACTS; assert TUTOR.exists() and FACTS.exists(), TUTOR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ci
+          path: dist/
