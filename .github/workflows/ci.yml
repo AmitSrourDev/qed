@@ -23,8 +23,8 @@ jobs:
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e '.[dev]'
@@ -35,11 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: lean/.lake
           key: lake-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ hashFiles('lean/Qed/**', 'lean/Qed.lean') }}
@@ -53,8 +53,8 @@ jobs:
     name: wheel installs outside the repo
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pipx run build
@@ -65,16 +65,46 @@ jobs:
           v/bin/qed translate "$GITHUB_WORKSPACE/examples/09-paper-proofs.qed" > /dev/null
           v/bin/python -c "from qed.tui.commands import TUTOR, FACTS; assert TUTOR.exists() and FACTS.exists(), TUTOR"
           v/bin/python -c "from qed.paths import LEAN_SRC; assert (LEAN_SRC / 'Qed' / 'Paper.lean').exists()"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-ci
           path: dist/
+
+  artifact:
+    name: the wheel survives an artifact round trip (as the release passes it to PyPI)
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-ci
+          path: dist/
+      - run: ls dist/qed_lean-*-py3-none-any.whl dist/qed_lean-*.tar.gz
+
+  npm:
+    name: npm shim
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: it parses, packs, and without uv or pipx says how to install qed
+        working-directory: packaging/npm
+        run: |
+          node --check bin/qed.js
+          npm pack --dry-run
+          set +e
+          out=$(env PATH=/usr/bin:/bin "$(command -v node)" bin/qed.js --help 2>&1); code=$?
+          set -e
+          echo "$out"
+          [ "$code" = 1 ] && grep -q "pipx install qed-lean" <<< "$out"
 
   homebrew:
     name: brew formula installs
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pipx run build --sdist
       - name: render the formula against this sdist, in a local tap
         run: |
