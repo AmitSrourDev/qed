@@ -41,7 +41,7 @@ jobs:
             echo "::notice::qed-lean ${GITHUB_REF_NAME#v} is already on PyPI: not uploading it again"
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.pypi.outputs.published != 'true'
         with:
           name: dist
