@@ -4,7 +4,7 @@ Output docs/demo.gif
 Set Shell "bash"
 Set FontSize 16
 Set Width 1500
-Set Height 380
+Set Height 560
 Set Padding 20
 Set Theme "Catppuccin Mocha"
 Set TypingSpeed 45ms
@@ -15,15 +15,26 @@ Sleep 25s
 Show
 
 Type "i"
-Type "# legs (a, b) and (c, d) at a right angle; hypotenuse (a + c, b + d)" Enter
-Type "Claim (Pythagoras). For all a, b, c, d in R, if ac + bd = 0 then (a + c)^2 + (b + d)^2 = a^2 + b^2 + c^2 + d^2." Enter
-Sleep 1s
+# Plain keys turn into symbols as you type (all → ∀, in → ∈, R → ℝ, sum → ∑, * → ·, ^4 → ⁴);
+# letter exponents are typed as superscripts.
+Type "Claim (binomial theorem). For all n in N, for all a, b in R: (a + b)ⁿ = sum k in 0..n: choose(n, k)*aᵏ*b^(n - k)." Enter
 Type "Proof." Enter
-Type "  Let a, b, c, d in R." Enter
+Type "  Let n in N." Enter
 Sleep 500ms
-Type "Suppose ac + bd = 0.  (H)" Enter
+Type "Let a, b in R." Enter
 Sleep 500ms
-Type "Then (a + c)^2 + (b + d)^2 = a^2 + b^2 + c^2 + d^2 + 2(ac + bd) = a^2 + b^2 + c^2 + d^2, by (H)." Enter
+Type "Then (a + b)ⁿ = sum k in 0..n: choose(n, k)*aᵏ*b^(n - k), by add_pow." Enter
+Sleep 1s
+Backspace 2
+Type "qed" Enter
+Enter
+Type "Claim (Pascal, row 4). For all a, b in R: (a + b)^4 = b^4 + 4ab^3 + 6a^2b^2 + 4a^3b + a^4." Enter
+Type "Proof." Enter
+Type "  Let a, b in R." Enter
+Sleep 500ms
+Type "Then (a + b)^4 = sum k in 0..4: choose(4, k)*aᵏ*b^(4 - k), by binomial_theorem." Enter
+Sleep 1s
+Type "So (a + b)^4 = b^4 + 4ab^3 + 6a^2b^2 + 4a^3b + a^4." Enter
 Sleep 1s
 Backspace 2
 Type "qed"
