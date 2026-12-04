@@ -1,0 +1,14 @@
+{
+  "name": "qed-lean",
+  "version": "0.1.0",
+  "description": "Math proofs written as on paper, checked by Lean 4 + Mathlib, in a vim-keyed editor",
+  "bin": { "qed": "bin/qed.js" },
+  "files": ["bin"],
+  "engines": { "node": ">=18" },
+  "keywords": ["lean4", "mathlib", "theorem-proving", "proofs", "math", "tui", "vim"],
+  "homepage": "https://github.com/AmitSrourDev/qed",
+  "repository": { "type": "git", "url": "git+https://github.com/AmitSrourDev/qed.git" },
+  "bugs": "https://github.com/AmitSrourDev/qed/issues",
+  "author": "Amit Srour",
+  "license": "MIT"
+}

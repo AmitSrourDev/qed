@@ -59,3 +59,21 @@ jobs:
         with:
           name: dist-ci
           path: dist/
+
+  homebrew:
+    name: brew formula installs
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build --sdist
+      - name: render the formula against this sdist, in a local tap
+        run: |
+          sdist=$(ls "$PWD"/dist/qed_lean-*.tar.gz)
+          version=$(basename "$sdist" .tar.gz | sed 's/qed_lean-//')
+          brew tap-new --no-git qedtest/local
+          tap=$(brew --repository qedtest/local)
+          sed -e "s|@VERSION@|$version|" -e "s|@SHA256@|$(shasum -a 256 "$sdist" | cut -d' ' -f1)|" \
+              -e "s|url \"https://files.pythonhosted.org/.*\"|url \"file://$sdist\"|" \
+              packaging/homebrew/qed.rb > "$tap/Formula/qed.rb"
+      - run: brew install --formula qedtest/local/qed
+      - run: brew test qedtest/local/qed
