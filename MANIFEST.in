@@ -1,0 +1,8 @@
+graft tutor
+graft tutor-paper
+graft examples
+graft facts
+graft lean
+prune lean/.lake
+global-exclude .progress.json __pycache__ *.pyc
+include LICENSE

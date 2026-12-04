@@ -17,8 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-LEAN_DIR = Path(__file__).resolve().parents[2] / "lean"
-REPL_BIN = LEAN_DIR / ".lake" / "packages" / "REPL" / ".lake" / "build" / "bin" / "repl"
+from ..paths import LEAN_DIR, REPL_BIN
 
 
 class ReplError(Exception):
@@ -40,8 +39,8 @@ class LeanRepl:
 
     def start(self) -> None:
         lake = shutil.which("lake") or str(Path.home() / ".elan" / "bin" / "lake")
-        if not REPL_BIN.exists():
-            raise ReplError(f"Lean REPL not built. Run:  cd {self.lean_dir} && lake build")
+        if not REPL_BIN.exists() or not (self.lean_dir / "lakefile.toml").exists():
+            raise ReplError("Lean isn't set up yet. Run:  qed setup")
         env = dict(os.environ)
         env["PATH"] = f"{Path.home() / '.elan' / 'bin'}:{env.get('PATH', '')}"
         self.proc = subprocess.Popen(

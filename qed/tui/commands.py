@@ -13,16 +13,16 @@ from prompt_toolkit.document import Document
 
 from ..lang.parser import parse_document
 from ..lang.translate import translate_document
+from ..paths import DATA as ROOT, HOME
 
 if TYPE_CHECKING:
     from .app import QedApp
 
-ROOT = Path(__file__).resolve().parents[2]
 FACTS = ROOT / "facts" / "starter.json"
 TUTOR = ROOT / "tutor"
-TUTOR_HOME = Path.home() / ".qed" / "tutor"
+TUTOR_HOME = HOME / "tutor"
 TUTOR_PAPER = ROOT / "tutor-paper"  # the same lessons, with proofs written as on paper
-TUTOR_PAPER_HOME = Path.home() / ".qed" / "tutor-paper"
+TUTOR_PAPER_HOME = HOME / "tutor-paper"
 TUTOR_FOLDERS = ("tutor", "tutor-paper")
 
 

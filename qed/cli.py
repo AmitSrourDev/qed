@@ -10,8 +10,6 @@ from .lang.parser import parse_document
 from .lang.pretty import pretty_expr, pretty_goal
 from .lang.translate import translate_document
 
-ROOT = Path(__file__).resolve().parents[1]
-
 C = {"ok": "32", "done": "1;32", "error": "31", "warn": "33", "false": "35", "info": "36",
      "pending": "33", "blocked": "2", "dim": "2", "bold": "1"}
 
@@ -175,6 +173,12 @@ def cmd_tutor(args: argparse.Namespace) -> int:
     return run(tutor_chapter(args.chapter, reset=args.reset, paper=args.paper))
 
 
+def cmd_setup(args: argparse.Namespace) -> int:
+    from . import lean_setup
+
+    return lean_setup.run(yes=args.yes)
+
+
 def cmd_config(args: argparse.Namespace) -> int:
     from . import config
 
@@ -225,7 +229,7 @@ def cmd_format(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    commands = {"check", "translate", "eval", "tutor", "config", "suggest", "outline", "format"}
+    commands = {"check", "translate", "eval", "tutor", "config", "suggest", "outline", "format", "setup"}
     if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
         argv = ["edit", *argv]
     p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
@@ -267,6 +271,9 @@ def main(argv: list[str] | None = None) -> int:
     fm.add_argument("file")
     fm.add_argument("--write", action="store_true", help="rewrite the file (default: print)")
     fm.set_defaults(fn=cmd_format)
+    su = sub.add_parser("setup", help="install Lean + Mathlib for qed (once, ~6 GB)")
+    su.add_argument("-y", "--yes", action="store_true", help="install elan without asking")
+    su.set_defaults(fn=cmd_setup)
     cf = sub.add_parser("config", help="create / show ~/.qed/config.toml (aliases, default notation)")
     cf.set_defaults(fn=cmd_config)
     args = p.parse_args(argv)
