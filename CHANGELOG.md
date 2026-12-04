@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 — unreleased
+
+- The Lean pane shows a paper proof's whole theorem, the sentence under the cursor
+  highlighted; the goal of an induction step shows (IH), not Lean's internal names; an
+  unfinished part says what's left in the proof's notation.
+- The README and the package descriptions lead with what qed is: proofs in plain
+  mathematical language, checked by Lean (and the PyPI page gets the demo GIF).
+- `npx qed-lean` no longer makes pipx or uv warn that `qed` is already on the PATH.
+
 ## 0.1.0 — 2026-12-04
 
 First public release.
