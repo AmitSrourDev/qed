@@ -1,10 +1,10 @@
-name: Demo GIF
+name: Demo GIFs
 
 on:
   workflow_dispatch:  # by hand, after the editor changes
   push:  # and whenever the tape does (its own commit of the GIF doesn't start it again)
     branches: [main]
-    paths: [docs/demo.tape, .github/workflows/demo.yml]
+    paths: [docs/*.tape, .github/workflows/demo.yml]
 
 jobs:
   render:
@@ -25,10 +25,13 @@ jobs:
       - uses: charmbracelet/vhs-action@v2
         with:
           path: docs/demo.tape
+      - uses: charmbracelet/vhs-action@v2
+        with:
+          path: docs/typing.tape
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/demo.gif
-          if git diff --cached --quiet; then echo "the GIF is unchanged"; exit 0; fi
-          git commit -m "Demo GIF rendered from docs/demo.tape"
+          git add docs/demo.gif docs/typing.gif
+          if git diff --cached --quiet; then echo "the GIFs are unchanged"; exit 0; fi
+          git commit -m "Demo GIFs rendered from docs/*.tape"
           git push

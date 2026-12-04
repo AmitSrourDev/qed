@@ -247,7 +247,7 @@ cd ~/Projects/qed/lean &amp;&amp; lake exe cache get &amp;&amp; lake build</pre>
     <li><strong>Install qed.</strong><div>
 <pre class="cmd">cd ~/Projects/qed &amp;&amp; python3 -m venv .venv &amp;&amp; .venv/bin/pip install -e '.[dev]'</pre></div></li>
     <li><strong>Take the tutor.</strong><div><p>Eighteen chapters, from 1 + 1 to groups and linear algebra, written for someone who has never seen a proof. Each exercise is a proof with a <code>…</code> gap to fill, or a false line to fix. <code>qed tutor</code> teaches the same chapters with short proof moves instead of sentences.</p>
-<pre class="cmd">qed tutor --paper</pre></div></li>
+<pre class="cmd">qed tutor</pre></div></li>
     <li><strong>Type your first proof the way you'd say it.</strong><div><p>Open a file and type plain keys. The words of a sentence stay words; what you say for the mathematics becomes its symbol as soon as it's complete. Results appear on the right.</p>
 <pre class="cmd">qed myproofs.qed
 
@@ -613,7 +613,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
     <p class="label">The tutor</p>
     <h2 id="h-tutor">From 1 + 1 to induction, one move at a time</h2>
     <p>The tutor assumes you have never written a proof. Each chapter teaches the idea on paper first, then the qed word, then a worked example with the solution shown and every line annotated, then exercises that change one small thing at a time. Answers sit at the bottom of each chapter. When nothing is left to fix, qed says so and <code>:next</code> opens the next chapter.</p>
-    <p>There are two tutors with the same eighteen chapters. <code>qed tutor --paper</code> writes every proof in sentences (chapter 4: <code>Claim.</code> <code>Let</code> <code>Then</code> <code>…</code>; 5: <code>Suppose</code>, labels, <code>by (H)</code>; 6: chains, <code>since</code>, blocks, <code>In particular</code>; 7: <code>Take</code>; 8: cases, <code>|x|</code>, <code>by the case</code>; 9: <code>There is</code>, <code>That is</code>; 10: <code>Contradiction</code>, opposites, counterexamples, the contrapositive; 11: library facts; 12: sets and functions; 13: induction and strong induction; 14: <code>We must show</code>, primes, <kbd>Space</kbd> <kbd>o</kbd>). Every paper chapter runs in strict mode (<code># qed: strict</code>): a sentence may use only the line above and the lines it cites. <code>qed tutor</code> teaches the short moves shown below. A test plays both tutors in full.</p>
+    <p>There are two tutors with the same eighteen chapters. <code>qed tutor</code> writes every proof in sentences (chapter 4: <code>Claim.</code> <code>Let</code> <code>Then</code> <code>…</code>; 5: <code>Suppose</code>, labels, <code>by (H)</code>; 6: chains, <code>since</code>, blocks, <code>In particular</code>; 7: <code>Take</code>; 8: cases, <code>|x|</code>, <code>by the case</code>; 9: <code>There is</code>, <code>That is</code>; 10: <code>Contradiction</code>, opposites, counterexamples, the contrapositive; 11: library facts; 12: sets and functions; 13: induction and strong induction; 14: <code>We must show</code>, primes, <kbd>Space</kbd> <kbd>o</kbd>). Every paper chapter runs in strict mode (<code># qed: strict</code>): a sentence may use only the line above and the lines it cites. <code>qed tutor --script</code> teaches the short moves shown below. A test plays both tutors in full.</p>
     <p>In the short-move tutor every proof runs on one method, introduced in chapter 4 and repeated in every worked example after it:</p>
   </div>
   <figure class="board" style="margin:0">
@@ -688,7 +688,7 @@ qed check myproofs.qed --lean out.lean  <span class="t-dim"># only what Lean acc
       <dt><kbd>:set rnu</kbd></dt><dd>relative line numbers</dd>
       <dt><kbd>:help next</kbd></dt><dd>straight to one page: any command, verb, key or topic</dd>
       <dt><kbd>:</kbd> <kbd>Tab</kbd></dt><dd>command line with completion: each command, what it does, its shortcut</dd>
-      <dt><kbd>:tutor paper 5</kbd></dt><dd>open chapter 5 of the paper tutor (<kbd>:tutor 5</kbd> for the short-move tutor)</dd>
+      <dt><kbd>:tutor 5</kbd></dt><dd>open chapter 5 of the tutor (<kbd>:tutor script 5</kbd> for the short-move tutor)</dd>
     </dl>
   </div>
 </section>

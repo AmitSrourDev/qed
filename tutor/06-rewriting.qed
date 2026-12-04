@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════════════════
-#   qed tutor · Chapter 6 · Using an equation: rewrite, chain, stepping stones
+#   qed tutor --script · Chapter 6 · Using an equation: rewrite, chain, stepping stones
 # ══════════════════════════════════════════════════════════════════════════
 # @teaches: rw calc have
 #

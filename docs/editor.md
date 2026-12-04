@@ -39,7 +39,7 @@ Type `:` and a command; `Tab` completes. Every command is also a page in `:help`
 | `:next` (`:n`) | next chapter (next .qed file in this folder) | `gt` |
 | `:prev` (`:previous`, `:N`) | previous chapter (previous .qed file in this folder) | `gT` |
 | `:chapters` (`:toc`) | list the tutor chapters; Enter opens one | `Space c` |
-| `:tutor [paper] [N]` | open the tutor (chapter N; paper: proofs written as on paper; :tutor! starts over) |  |
+| `:tutor [script] [N]` | open the tutor (chapter N; script: the short-move tutor; :tutor! starts over) |  |
 | `:help [topic]` (`:h`) | this help (or the page for a topic, command, verb or key) | `F1` |
 | `:notation [search]` (`:symbols`, `:digraphs`) | the notation palette, optionally searching | `Ctrl-k` · `Space n` |
 | `:aliases` | show your typing shortcuts (from ~/.qed/config.toml) |  |

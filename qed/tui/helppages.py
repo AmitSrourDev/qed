@@ -229,15 +229,17 @@ KEYS
   Space =   line up the reasons in a column                        (:format)
 
 The full language, with every rule: docs/proof-language.md in the qed folder.
-The lessons, from your first proof to linear algebra:  qed tutor --paper  (or :tutor paper)
+The lessons, from your first proof to linear algebra:  qed tutor  (or :tutor)
 
 See also: |tutor| · |results| · |hints| · |notation|""",
     "tutor": """Tutor
 ═════
-  qed tutor          (in the shell) opens the first unfinished chapter
-  qed tutor --paper  the same lessons, with proofs written as on paper (Claim. Proof. Let … ∎)
-  :tutor 5           open chapter 5               :tutor! start over (fresh copies)
-  :tutor paper 5     chapter 5 of the paper tutor
+  qed tutor           (in the shell) opens the first unfinished chapter: proofs written
+                      as on paper (Claim. Proof. Let … ∎)
+  qed tutor --script  the same lessons in the short-move language (claim … qed, one
+                      Lean step per line)
+  :tutor 5            open chapter 5               :tutor! start over (fresh copies)
+  :tutor script 5     chapter 5 of the short-move tutor
   gt   or :next      next chapter                  (saves your work first)
   gT   or :prev      previous chapter              (saves your work first)
   :chapters          list of chapters; Enter opens one   [Space c]

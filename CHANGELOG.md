@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — unreleased
+
+- `qed tutor` opens the lessons with proofs written as on paper; `qed tutor --script`
+  (`:tutor script`) opens the short-move tutor. `--paper` still works.
+- The README shows typing and qed's answers to wrong steps (a second GIF), and has a
+  section on the tutor. npm's package page shows the README.
+
 ## 0.1.1 — 2026-12-04
 
 - The Lean pane shows a paper proof's whole theorem, the sentence under the cursor

@@ -170,7 +170,7 @@ def cmd_tutor(args: argparse.Namespace) -> int:
     from .tui.app import run
     from .tui.commands import tutor_chapter
 
-    return run(tutor_chapter(args.chapter, reset=args.reset, paper=args.paper))
+    return run(tutor_chapter(args.chapter, reset=args.reset, paper=not args.script))
 
 
 def cmd_report(args: argparse.Namespace) -> int:
@@ -280,10 +280,12 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("expr", nargs="+")
     v.add_argument("--raw", action="store_true")
     v.set_defaults(fn=cmd_eval)
-    tu = sub.add_parser("tutor", help="interactive lessons (like vimtutor)")
+    tu = sub.add_parser("tutor", help="lessons in writing proofs, from the first Let to linear algebra (like vimtutor)")
     tu.add_argument("chapter", nargs="?", type=int, help="chapter number (default: first unfinished)")
     tu.add_argument("--reset", action="store_true", help="start the lessons over")
-    tu.add_argument("--paper", action="store_true", help="the lessons with proofs written as on paper")
+    tu.add_argument("--script", action="store_true",
+                    help="the short-move tutor: the same lessons, one Lean step per line (claim … qed)")
+    tu.add_argument("--paper", action="store_true", help=argparse.SUPPRESS)  # the default; kept for old habits
     tu.set_defaults(fn=cmd_tutor)
     sg = sub.add_parser("suggest", help="the goal at a line, and what Lean suggests (like ? and Space s)")
     sg.add_argument("file")

@@ -215,6 +215,19 @@ def test_paper_examples_are_verified(session):
 
 
 @pytest.mark.lean
+@pytest.mark.parametrize("path", sorted((ROOT / "proofs").rglob("*.qed")),
+                         ids=lambda p: str(p.relative_to(ROOT / "proofs")))
+def test_proofs_are_verified(session, path):
+    """proofs/ holds finished theorems: every claim ∎, nothing ✘, ⚠ or false."""
+    text = path.read_text()
+    report = session.check(text)
+    bad = {k: v for k, v in report.counts().items() if k in ("error", "false", "warn")}
+    assert not bad, bad
+    claims = [i for i in parse_document(text) if isinstance(i, A.PaperClaim)]
+    assert claims and all(report.results[c.lineno].status == "done" for c in claims)
+
+
+@pytest.mark.lean
 @pytest.mark.parametrize("proof, line, message", [
     ("Claim. ∀ x ∈ ℝ: x > 2 ⇒ x > 1.\nProof.\n  Let x ∈ ℝ.\n  Suppose x > 2.\n  Then x < 1.\n∎",
      4, "This is false here"),

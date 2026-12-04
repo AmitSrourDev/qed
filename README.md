@@ -28,6 +28,8 @@ Proof.
 You type plain keys (`for every n in N, sum i in 0..n: (2i + 1)`) and they appear as you'd write
 them on paper. And when a step is wrong, qed says so in words, the way a careful reader would:
 
+![Typing a claim in plain keys that turn into symbols; a false step is refused in words, a reason the line doesn't rest on is flagged, and the fixed proof ends with ∎](https://raw.githubusercontent.com/qed-lean/qed/main/docs/typing.gif)
+
 ```text
   Then x < 1.               ✘ This is false here: Lean proved the opposite from what we know so far.
   Then x³ > 8, by (H).      ✘ I can't see why this follows from (H). Add a line in between, or say why …
@@ -42,10 +44,9 @@ them on paper. And when a step is wrong, qed says so in words, the way a careful
   you give must be what Lean's proof rests on, and *So* must follow from the line above.
 - **See what's left to prove** in the goal pane, in your notation and with your labels, and
   `Space o` writes the outline of a claim (its givens and what to show) for you.
-- **Learn to write proofs.** `qed tutor --paper` is 18 chapters, from the first "Let" to groups
-  and linear algebra, assuming no proof experience.
+- **Learn to write proofs** with the tutor (below).
 
-## Install## Install
+## Install
 
 | | |
 |---|---|
@@ -62,10 +63,27 @@ qed setup
 
 Needs Python 3.11+, macOS or Linux, and `curl` and `git` for Lean's installer.
 
+## Learn with the tutor
+
+```sh
+qed tutor
+```
+
+Eighteen chapters that assume you have never written a proof: numbers and true/false first,
+then "for all", "if … then", "there is", contradiction, inequalities, sets, induction, and
+on to vectors, groups and linear algebra. Each chapter explains an idea on paper, works an
+example sentence by sentence, then gives exercises with `…` gaps for you to fill; Lean checks
+your answers as you type, and the answers are at the bottom when you're stuck. The tutor runs
+in strict mode: every sentence may use only the line above and what it cites, as a reader
+would judge it. qed remembers where you stopped (`:chapters` lists them, `gt` goes on).
+
+`qed tutor --script` is the same eighteen chapters in the short-move language, one Lean step
+per line, for people who want to see how Lean itself works.
+
 ## Quick start
 
 ```sh
-qed tutor --paper         # 18 chapters on writing proofs, from the first "Let" to linear algebra
+qed tutor                 # the lessons (above)
 qed myproofs.qed          # the editor (F1 for help, K on anything explains it, Space t shows the Lean)
 qed check myproofs.qed --goals                 # check a file from the shell
 qed outline myproofs.qed --line 5              # the outline of the claim on line 5: givens, what to show

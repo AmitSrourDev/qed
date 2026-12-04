@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════════════════
-#   qed tutor · Chapter 9 · Definitions: even, odd, divides
+#   qed tutor --script · Chapter 9 · Definitions: even, odd, divides
 # ══════════════════════════════════════════════════════════════════════════
 # @teaches: even odd dvd unfold equiv
 #

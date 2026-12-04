@@ -28,7 +28,7 @@ Expressions qed can't spell go in backticks.
 | `qed suggest FILE --line N` | the goal at line N (put `todo` there), the move that fits, finishers Lean confirms (`hint`), a library fact (`exact?`) |
 | `qed translate FILE` | print the Lean 4 the file becomes |
 | `qed eval 'EXPR'` | check one line |
-| `qed tutor [N] [--reset] [--paper]` | open the lessons (chapter N; default: first unfinished); `--paper`: the same lessons with paper-style proofs; work is kept in `~/.qed/tutor` (`~/.qed/tutor-paper`) |
+| `qed tutor [N] [--reset] [--script]` | open the lessons, proofs written as on paper (chapter N; default: first unfinished); `--script`: the same lessons in the short-move style; work is kept in `~/.qed/tutor-paper` (`~/.qed/tutor`) |
 | `qed outline FILE --line N [--write]` | the outline of the claim on line N (givens spelled out, what to show, `…` gaps); `--write` puts it into the proof |
 | `qed format FILE [--write]` | line up the `by …` reasons of every paper proof in a column |
 | `qed config` | create or show `~/.qed/config.toml` |
@@ -57,7 +57,7 @@ each line. Panes: goal (follows the cursor, says whose move it is), Lean
 | `:` + `Tab` | command line with completion |
 
 Commands: `:w [file]`, `:q`, `:q!`, `:wq`, `:e file`, `:next`, `:prev`, `:chapters`,
-`:tutor [paper] [N]`, `:outline`, `:format`, `:help [topic]` (`:help paper`), `:notation [search]`, `:aliases`, `:facts [topic]`,
+`:tutor [script] [N]`, `:outline`, `:format`, `:help [topic]` (`:help paper`), `:notation [search]`, `:aliases`, `:facts [topic]`,
 `:set ascii|symbols|rnu|nornu|raw|noraw`, `:export [file]`, `:check`, `:lean`,
 `:restart`, `:42`.
 
@@ -71,8 +71,8 @@ switches to plain ASCII.
 
 ## The tutors (18 chapters each)
 
-`qed tutor` teaches the short-move style; `qed tutor --paper` the same chapters with
-proofs written as on paper (chapter 4 introduces `Claim.`/`Proof.`/`Let`/`Then`, 5 `Suppose`
+`qed tutor` teaches proofs written as on paper; `qed tutor --script` the same chapters
+in the short-move style. The paper tutor (chapter 4 introduces `Claim.`/`Proof.`/`Let`/`Then`, 5 `Suppose`
 and labels, 6 chains/`since`/blocks, 7 `Take`, 8 cases, 9 `There is`/`That is`,
 10 `Contradiction`, 11 library facts, 13 induction, 14 `We must show`/`Done`/`Space o`).
 In the paper tutor an exercise is a claim with `…` gaps (or a ✎ line);

@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════════════════
-#   qed tutor · Chapter 17 · Linear algebra: spaces, subspaces, linear maps
+#   qed tutor --script · Chapter 17 · Linear algebra: spaces, subspaces, linear maps
 # ══════════════════════════════════════════════════════════════════════════
 # @teaches: VectorSpace Subspace Lin ker im module
 #

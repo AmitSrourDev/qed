@@ -107,7 +107,8 @@ def _aliases(ui: "QedApp", arg: str, force: bool) -> None:
 
 def _tutor(ui: "QedApp", arg: str, force: bool) -> None:
     words = arg.split()
-    paper = "paper" in words or (not words and ui.path.parent.name == "tutor-paper")
+    script = "script" in words or (not words and ui.path.parent.name == "tutor")  # the paper tutor is the default
+    paper = "paper" in words or not script
     number = next((int(w) for w in words if w.isdigit()), None)
     open_file(ui, tutor_chapter(number, reset=force, paper=paper))
 
@@ -195,7 +196,7 @@ COMMANDS: list[Command] = [
             detail="Saves your work first, then opens the previous file in the folder. In the tutor: the chapter before."),
     Command(("chapters", "toc"), "", "list the tutor chapters; Enter opens one", _chapters, keys="Space c",
             detail="Shows every chapter with whether it is done. Move to one and press Enter."),
-    Command(("tutor",), "[paper] [N]", "open the tutor (chapter N; paper: proofs written as on paper; :tutor! starts over)", _tutor,
+    Command(("tutor",), "[script] [N]", "open the tutor (chapter N; script: the short-move tutor; :tutor! starts over)", _tutor,
             detail="Without N: the first chapter that still has a todo. Your work is kept in ~/.qed/tutor; "
                    ":tutor! copies fresh chapters over it."),
     Command(("help", "h"), "[topic]", "this help (or the page for a topic, command, verb or key)", _help, keys="F1",
@@ -306,7 +307,7 @@ def is_done(chapter: Path) -> bool:
         return False
 
 
-def tutor_chapter(number: int | None = None, reset: bool = False, paper: bool = False) -> Path:
+def tutor_chapter(number: int | None = None, reset: bool = False, paper: bool = True) -> Path:
     """Copy the lessons to ~/.qed/tutor (or ~/.qed/tutor-paper), keeping your work, and pick a
     chapter: the one asked for, else the first one not finished yet."""
     source, home = (TUTOR_PAPER, TUTOR_PAPER_HOME) if paper else (TUTOR, TUTOR_HOME)

@@ -8,8 +8,8 @@
 # they are written on paper, and Lean (the proof checker mathematicians use)
 # will confirm every sentence. You need no background at all. We start from 1 + 1.
 #
-# (There is a second tutor, `qed tutor`, with the same lessons written as short
-#  proof moves. This one writes proofs in sentences: Let …, Suppose …, Then ….)
+# (There is a second tutor, `qed tutor --script`, with the same lessons written as
+#  short proof moves. This one writes proofs in sentences: Let …, Suppose …, Then ….)
 #
 # HOW TO READ A CHAPTER
 #   Lines that start with # are notes for you. Lean ignores them.

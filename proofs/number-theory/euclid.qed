@@ -1,0 +1,50 @@
+# There are infinitely many primes.                  Euclid, Elements IX.20 (c. 300 BC)
+#
+# On paper. Let n be a natural number. Every prime factor q of n! + 1 is larger than n:
+# if q ≤ n, then q divides n!, so it divides (n! + 1) − n! = 1, which no prime does.
+# Since n! + 1 ≥ 2, it has a prime factor, and that prime is larger than n.
+#
+# The lemma is the fact the argument rests on, proved by induction. The theorem cites it
+# by name, the way a book cites "Lemma 1". Four steps cite Mathlib by name, for facts a
+# book would use without comment: factorials are positive, every number other than 1 has
+# a prime factor, a prime is at least 2, and a common divisor divides a difference.
+#
+# qed: strict
+
+Lemma (factors of a factorial). For every n ∈ ℕ, for every q ∈ ℕ, if 1 ≤ q ≤ n then q ∣ n!.
+Proof.
+  Let n ∈ ℕ.
+  By induction on n.
+  Base case (n = 0): for every q ∈ ℕ, if 1 ≤ q ≤ 0 then q ∣ 0!.
+  Induction step: Let k ∈ ℕ and suppose for every q ∈ ℕ, if 1 ≤ q ≤ k then q ∣ k!.  (IH)
+    Let q ∈ ℕ.
+    Suppose 1 ≤ q ≤ k + 1.  (H)
+    Then (k + 1)! = (k + 1)·k!.  (F)
+    Case q ≤ k:
+      Then q ∣ k!.  (D)                    by (IH) and (H) and the case
+      There is c ∈ ℕ with k! = q·c.  (C)   by (D)
+      Take m = (k + 1)c.
+      Then (k + 1)! = (k + 1)·k! = (k + 1)(q·c) = q·((k + 1)c), by (F) and (C).
+    Otherwise:
+      Then q = k + 1.  (E)                 by (H) and the case
+      Take m = k!.
+      Then (k + 1)! = (k + 1)·k! = q·k!, by (F) and (E).
+∎
+
+Theorem (Euclid). For every n ∈ ℕ, there is a prime p with p > n.
+Proof.
+  Let n ∈ ℕ.
+  Then n! ≥ 1.                                    by Nat.factorial_pos(n)
+  So n! + 1 ≠ 1.
+  There is a prime q with q ∣ n! + 1.  (Q)        by Nat.exists_prime_and_dvd
+  Then q ≥ 2.  (Q2)                               by Nat.Prime.two_le and (Q)
+  Take p = q.
+  Suppose, for contradiction, q ≤ n.  (*)
+  Then 1 ≤ q ≤ n.  (B)                            by (Q2) and (*)
+  In particular, if 1 ≤ q ≤ n then q ∣ n!.  (L)   by factors_of_a_factorial
+  So q ∣ n!.  (D)                                 by (L) and (B)
+  So q ∣ (n! + 1) − n!.  (S)                      by Nat.dvd_sub and (Q) and (D)
+  So q ∣ 1.                                       by (S)
+  Hence q ≤ 1.
+  This contradicts (Q2).
+∎
