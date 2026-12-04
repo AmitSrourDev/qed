@@ -285,6 +285,9 @@ class QedApp:
                     [item.lineno] + [ln for s in item.steps for ln in s.lines])
                 if item.lineno <= row <= end:
                     return item
+            elif isinstance(item, A.PaperClaim):
+                if item.lineno <= row <= (item.end_line if item.end_line is not None else row):
+                    return item
             elif item.lineno == row:
                 return item
         return None
@@ -297,6 +300,21 @@ class QedApp:
         if item is None:
             res = self.report.results.get(row)
             return [(res.lean, True)] if res and res.lean else []
+        if isinstance(item, A.PaperClaim):  # the theorem so far: each sentence's Lean, yours highlighted
+            lines = self.buffer.document.lines
+            out = []
+            end = item.end_line if item.end_line is not None else row
+            for i in range(item.lineno, min(end, len(lines) - 1) + 1):
+                res = self.report.results.get(i)
+                if not (res and res.lean):
+                    continue
+                if i == item.lineno:
+                    out.append((res.lean.removesuffix(" := by sorry") + (" := by" if "sorry" in res.lean else ""),
+                                row == i))
+                    continue
+                pad = " " * max(2, len(lines[i]) - len(lines[i].lstrip()))
+                out.append(("\n".join(pad + l for l in res.lean.splitlines()), row == i))
+            return out
         if not isinstance(item, A.Claim):
             res = self.report.results.get(item.lineno)
             return [(res.lean, True)] if res and res.lean else []

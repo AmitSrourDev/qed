@@ -1,7 +1,7 @@
 {
   "name": "qed-lean",
   "version": "0.1.0",
-  "description": "Math proofs written as on paper, checked by Lean 4 + Mathlib, in a vim-keyed editor",
+  "description": "Write proofs in plain mathematical language; Lean 4 + Mathlib checks every sentence",
   "bin": { "qed": "bin/qed.js" },
   "files": ["bin"],
   "engines": { "node": ">=18" },

@@ -298,3 +298,16 @@ def test_p_over_a_selection_replaces_it(tmp_path):
     ui = make_ui(tmp_path, "aa bb cc\n")
     press(ui, "y", "w", "w", "v", "e", "p")  # within a line
     assert ui.buffer.text == "aa aa  cc\n"
+
+
+def test_the_lean_pane_shows_the_whole_theorem_of_a_paper_proof(tmp_path):
+    text = "Claim (c). ∀ x ∈ ℝ: x + 0 = x.\nProof.\n  Let x ∈ ℝ.\n  Then x + 0 = x.\n∎\n"
+    ui = make_ui(tmp_path, text)
+    fake_report(ui, {0: LineResult("done", "∎", lean="theorem c : ∀ x : ℝ, x + 0 = x := by"),
+                     2: LineResult("ok", "✔", lean="intro (x : ℝ)"),
+                     3: LineResult("ok", "✔", lean="have l4 : x + 0 = x := by ring")})
+    ui.buffer.document = Document(text, cursor_position=text.index("Then"))
+    shown = ui.lean_for_cursor()
+    assert [lean for lean, _ in shown] == ["theorem c : ∀ x : ℝ, x + 0 = x := by", "  intro (x : ℝ)",
+                                           "  have l4 : x + 0 = x := by ring"]
+    assert [here for _, here in shown] == [False, False, True]  # the sentence under the cursor

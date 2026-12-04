@@ -583,3 +583,15 @@ def test_strict_mode_refuses_a_reason_lean_didnt_use(session):
         assert res.status == "error" and "doesn't rest on" in res.inline
     for name in ("honest so", "so chain", "since", "binomial theorem", "row 4"):
         assert report.results[_line(text, f"Claim ({name})")].status == "done", name
+
+
+@pytest.mark.lean
+def test_the_goal_of_an_induction_step_shows_the_label_not_lean_names(session):
+    text = ("Claim (odd). For every n ∈ ℕ, ∑ i in 0..n: (2i + 1) = (n + 1)².\nProof.\n  Let n ∈ ℕ.\n"
+            "  By induction on n.\n  Base case (n = 0): ∑ i in 0..0: (2i + 1) = (0 + 1)².\n"
+            "  Induction step: Let k ∈ ℕ and suppose ∑ i in 0..k: (2i + 1) = (k + 1)².  (IH)\n∎\n")
+    res = session.check(text).results[5]
+    assert res.status == "error" and "∑ᵢ₌₀ᵏ⁺¹" in res.inline  # what's left, as the proof writes it
+    goal = "\n".join(res.goals or [])
+    assert "(IH)" in goal and "✝" not in goal and "L_IH" not in goal
+    assert "Finset" not in res.detail  # the insight pane says what to do; the goal pane shows the goal

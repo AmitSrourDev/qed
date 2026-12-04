@@ -160,6 +160,7 @@ class PaperProver:
             parts = names.split()
             if typ.strip() == "Type" or all(n.endswith("✝") for n in parts):
                 continue  # Lean's bookkeeping: a type variable, or a shadowed copy
+            parts = [n for n in parts if not n.endswith("✝")]  # (IH) restated: L_IH✝ L_IH is just (IH)
             if all(n in variables for n in parts):  # a declaration: x y : ℝ, u : ℕ → ℝ (arrows stay)
                 out.append(line)
                 continue
@@ -1464,9 +1465,14 @@ class PaperProver:
             inner.append(Node(closed))
             return True
         last = _last_line(s.children) or s.lineno
-        msg = "This part isn't finished. Still to show:\n" + self.display(before[0], st)
-        self._result(last, "error", "✘ this part isn't finished — still to show: " + _goal_line(self.display(before[0], st)),
-                     msg, st=st)
+        left = _goal_line(self.display(before[0], st))
+        try:
+            left = pretty_expr(left)  # as the proof writes it: ∑ᵢ₌₀ᵏ⁺¹, not Finset.range
+        except Exception:
+            pass
+        msg = ("This part isn't finished: the goal pane shows what is still to show. Write the sentences that "
+               "prove it, indented under this line (Space o writes their outline).")
+        self._result(last, "error", "✘ this part isn't finished — still to show: " + left, msg, st=st)
         st.failed = True
         return False
 

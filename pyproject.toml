@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "qed-lean"
 version = "0.1.0"
-description = "Math proofs with calculator muscle memory, checked by Lean 4 + Mathlib"
+description = "Write proofs in plain mathematical language; Lean 4 + Mathlib checks every sentence"
 requires-python = ">=3.11"
 readme = "README.md"
 license = "MIT"

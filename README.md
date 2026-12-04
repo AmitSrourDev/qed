@@ -4,47 +4,48 @@
 [![CI](https://github.com/qed-lean/qed/actions/workflows/ci.yml/badge.svg)](https://github.com/qed-lean/qed/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/qed-lean/qed/blob/main/LICENSE)
 
-**Write math proofs the way you write them on paper, and have Lean 4 + Mathlib check
-every line**, in a terminal editor with vim keys.
+**Write a proof the way you would on paper. Lean checks every sentence.**
 
-You never write Lean. Every line you type is translated to Lean, and Lean answers on the
-right as you type. A ∎ means Lean's kernel checked the whole proof.
+![Typing a proof by induction in qed: each sentence gets ✔, the goal pane shows what is left, and the Lean pane shows the theorem the sentences become](https://raw.githubusercontent.com/qed-lean/qed/main/docs/demo.gif)
 
-```text
-2 + 3*4                                        = 14  ✔
-2^10 > 1000                                    true  ✔
-all n in N: n^2 >= n + 1                       false — counterexample n = 0
-
-claim even_sq: all n in Z: even n => even (n^2) ∎ verified by Lean
-  take n                                       ✔     # ∀: the opponent picks n
-  assume h                                     ✔     # h : n is even
-  get k, hk from h                             ✔     # n = k + k
-  pick 2*k^2                                   ✔     # ∃: you pick the witness
-  rw hk                                        ✔
-  ring                                         ✔  ∎
-qed
-```
-
-### Or write it as on paper
+qed is a terminal editor for mathematical proofs written in plain mathematical language:
+*Claim. Proof. Let … Suppose … Then … ∎.* Every sentence becomes one step of
+[Lean 4](https://lean-lang.org), the proof assistant behind [Mathlib](https://leanprover-community.github.io),
+and Lean answers next to it as you type. A ∎ means Lean's kernel checked the whole proof. You
+never have to write Lean; `Space t` shows it if you're curious.
 
 ```text
-Claim. For every n ∈ ℤ, if n is even then n² is even.        ∎ verified by Lean
+Claim (odd numbers add up to a square). ∀ n ∈ ℕ, ∑ᵢ₌₀ⁿ (2i + 1) = (n + 1)².      ∎ verified by Lean
 Proof.
-  Let n ∈ ℤ.                                                 ✔
-  Suppose n is even.  (H)                                    ✔
-  There is k ∈ ℤ with n = 2k, by (H).                        ✔
-  Take m = 2k².                                              ✔
-  Then n² = (2k)² = 2(2k²).                                  ✔  ∎
-∎
+  Let n ∈ ℕ.                                                        ✔
+  By induction on n.                                                ✔
+  Base case (n = 0): ∑ᵢ₌₀⁰ (2i + 1) = (0 + 1)².                     ✔
+  Induction step: Let k ∈ ℕ and suppose ∑ᵢ₌₀ᵏ (2i + 1) = (k + 1)².  (IH)    ✔
+    Then ∑ᵢ₌₀ᵏ⁺¹ (2i + 1) = (k + 1)² + (2(k + 1) + 1) = (k + 2)², by (IH).  ✔  ∎
+∎                                                                   ∎ verified by Lean
 ```
 
-One sentence per line, each starting with an opener you'd write on paper (**Let**,
-**Suppose**, **Take**, **There is**, **Then**, **Case**, **By induction on** …), labels like
-`(H)` and reasons like `by (H)` or `since |x| ≥ 0`. Type plain keys (`for all n in Z, …`)
-and they appear in symbols. If you'd rather think in moves, the short-move language
-(`take`, `assume`, `pick`, `ring` …) maps one line to one Lean step.
+You type plain keys (`for every n in N, sum i in 0..n: (2i + 1)`) and they appear as you'd write
+them on paper. And when a step is wrong, qed says so in words, the way a careful reader would:
 
-## Install
+```text
+  Then x < 1.               ✘ This is false here: Lean proved the opposite from what we know so far.
+  Then x³ > 8, by (H).      ✘ I can't see why this follows from (H). Add a line in between, or say why …
+  Then x² > 4, by (1).      ⚠ true, but Lean's proof doesn't rest on (1): it follows from (H)
+```
+
+- **Mathematical language, real checking.** One sentence per line, each starting with an
+  opener you'd write anyway: **Let**, **Suppose**, **Take**, **There is**, **Then**, **So**,
+  **Case**, **By induction on**, **Contradiction**. Each is a Lean step, and nothing is
+  accepted that Lean didn't prove.
+- **Reasons are checked too.** `by (H)`, `since x² ≥ 0`, `by the triangle inequality`: the reason
+  you give must be what Lean's proof rests on, and *So* must follow from the line above.
+- **See what's left to prove** in the goal pane, in your notation and with your labels, and
+  `Space o` writes the outline of a claim (its givens and what to show) for you.
+- **Learn to write proofs.** `qed tutor --paper` is 18 chapters, from the first "Let" to groups
+  and linear algebra, assuming no proof experience.
+
+## Install## Install
 
 | | |
 |---|---|
@@ -64,30 +65,29 @@ Needs Python 3.11+, macOS or Linux, and `curl` and `git` for Lean's installer.
 ## Quick start
 
 ```sh
-qed tutor                 # 18 chapters, from 1 + 1 to groups and linear algebra; no proof experience needed
-qed tutor --paper         # the same chapters, with proofs written as on paper
-qed myproofs.qed          # the editor (F1 for help, K on anything explains it)
+qed tutor --paper         # 18 chapters on writing proofs, from the first "Let" to linear algebra
+qed myproofs.qed          # the editor (F1 for help, K on anything explains it, Space t shows the Lean)
 qed check myproofs.qed --goals                 # check a file from the shell
-qed translate myproofs.qed                     # see the Lean underneath
-qed eval '2^10 > 1000'                         # one line
-qed suggest myproofs.qed --line 7              # the goal at a line and what Lean suggests
-qed outline myproofs.qed --line 5              # the outline of the claim on line 5
-qed format myproofs.qed --write                # line up the `by …` reasons
+qed outline myproofs.qed --line 5              # the outline of the claim on line 5: givens, what to show
+qed suggest myproofs.qed --line 7              # what's left at a line, and the sentence that fits
+qed format myproofs.qed --write                # line up the `by …` reasons in a column
+qed translate myproofs.qed                     # the Lean underneath
+qed eval '2^10 > 1000'                         # one formula, checked
 qed config                                     # ~/.qed/config.toml: aliases, default notation
 qed report myproofs.qed --line 7               # qed got line 7 wrong? a pre-filled issue (:report in the editor)
 ```
 
-Lean loads once per session (a few seconds). After that each line answers in
+Lean loads once per session (a few seconds). After that each sentence answers in
 milliseconds, because Lean's answers are cached per line.
 
 ## Documentation
 
-- [Proofs written as on paper](https://github.com/qed-lean/qed/blob/main/docs/proof-language.md): the full language
-- [The short-move language](https://github.com/qed-lean/qed/blob/main/docs/short-moves.md): one Lean step per line, notation, matrices, groups
-- [The tutor](https://github.com/qed-lean/qed/blob/main/docs/tutor.md): what the 18 chapters teach
+- [The proof language](https://github.com/qed-lean/qed/blob/main/docs/proof-language.md): every sentence, reason and message, with examples
+- [The tutor](https://github.com/qed-lean/qed/blob/main/docs/tutor.md): what the chapters teach
 - [The editor](https://github.com/qed-lean/qed/blob/main/docs/editor.md): keys and commands
-- [How it works](https://github.com/qed-lean/qed/blob/main/docs/internals.md): architecture, tests
+- [How it works](https://github.com/qed-lean/qed/blob/main/docs/internals.md): from sentences to Lean, and the tests
 - Examples: [`examples/`](https://github.com/qed-lean/qed/tree/main/examples)
+- For people who know Lean: [the short-move language](https://github.com/qed-lean/qed/blob/main/docs/short-moves.md), one Lean step per line (`qed tutor` teaches it)
 
 ## Develop
 

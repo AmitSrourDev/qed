@@ -260,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = {"check", "translate", "eval", "tutor", "config", "suggest", "outline", "format", "setup", "report"}
     if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
         argv = ["edit", *argv]
-    p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
+    p = argparse.ArgumentParser(prog="qed", description="Write proofs in plain mathematical language; Lean 4 + Mathlib checks every sentence.")
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("edit", help="open the interactive editor (default)")
     e.add_argument("file", nargs="?")
