@@ -12,7 +12,7 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: tag matches the versions, and the CHANGELOG has an entry for it
         run: |
           v=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
@@ -55,7 +55,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: the files exactly as PyPI has them
         run: |
           v=${GITHUB_REF_NAME#v}
@@ -84,7 +84,7 @@ jobs:
             echo "::notice::no TAP_DEPLOY_KEY secret: the Homebrew formula is not updated (CONTRIBUTING.md)"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.tap.outputs.skip != 'true'
       - name: wait for the sdist on PyPI, render the formula
         if: steps.tap.outputs.skip != 'true'
@@ -94,7 +94,7 @@ jobs:
           for _ in $(seq 30); do curl -fsSL "$url" -o sdist.tar.gz && break; sleep 20; done
           sed -e "s|@VERSION@|$v|" -e "s|@SHA256@|$(sha256sum sdist.tar.gz | cut -d' ' -f1)|" \
               packaging/homebrew/qed.rb > qed.rb
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.tap.outputs.skip != 'true'
         with:
           repository: qed-lean/homebrew-tap
@@ -122,7 +122,7 @@ jobs:
             echo "::notice::qed-lean isn't on npm yet: publish it once by hand (CONTRIBUTING.md, step 5)"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.npm.outputs.skip != 'true'
       - uses: actions/setup-node@v4
         if: steps.npm.outputs.skip != 'true'
