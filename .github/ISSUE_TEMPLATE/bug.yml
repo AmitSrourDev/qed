@@ -1,5 +1,6 @@
 name: Bug
-description: qed did something wrong
+description: qed crashed, hung, or the editor misbehaved
+labels: [bug]
 body:
   - type: textarea
     id: what
@@ -15,5 +16,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: qed version and how you installed it
-      placeholder: "0.1.0, uv / pipx / brew / npm / from source"
+      label: qed version, OS, and how you installed it
+      placeholder: "0.1.0, macOS 15, uv / pipx / brew / npm / from source"

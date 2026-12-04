@@ -1,0 +1,35 @@
+name: qed got a line wrong
+description: A line qed flags (⚠) or refuses (✘) although the step is right on paper. `:report` in the editor fills this in.
+labels: [checker]
+body:
+  - type: textarea
+    id: line
+    attributes:
+      label: The line
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What qed said
+      render: text
+  - type: textarea
+    id: claim
+    attributes:
+      label: The claim, with its proof
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why qed is wrong here
+      description: The step on paper, or what qed should have said.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: qed version
+      placeholder: "0.1.0 · # qed: strict"

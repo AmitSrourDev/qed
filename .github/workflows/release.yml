@@ -13,10 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: tag matches pyproject version
+      - name: tag matches the versions, and the CHANGELOG has an entry for it
         run: |
           v=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME ≠ version $v"; exit 1; }
+          npm=$(grep -m1 '"version"' packaging/npm/package.json | cut -d'"' -f4)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME ≠ pyproject version $v"; exit 1; }
+          [ "$npm" = "$v" ] || { echo "npm package.json says $npm, pyproject says $v"; exit 1; }
+          grep -q "^## $v" CHANGELOG.md || { echo "CHANGELOG.md has no '## $v' entry"; exit 1; }
+          if grep -q "^## $v.*unreleased" CHANGELOG.md; then echo "CHANGELOG.md still says $v is unreleased"; exit 1; fi
       - run: pipx run build
       - uses: actions/upload-artifact@v4
         with:
@@ -42,11 +46,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: dist
           path: dist/
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+      - name: release notes from the CHANGELOG entry
+        run: awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --notes-file notes.md --title "qed $GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -59,7 +66,7 @@ jobs:
         run: |
           v=${GITHUB_REF_NAME#v}
           url="https://files.pythonhosted.org/packages/source/q/qed-lean/qed_lean-$v.tar.gz"
-          for i in $(seq 30); do curl -fsSL "$url" -o sdist.tar.gz && break; sleep 20; done
+          for _ in $(seq 30); do curl -fsSL "$url" -o sdist.tar.gz && break; sleep 20; done
           sed -e "s|@VERSION@|$v|" -e "s|@SHA256@|$(sha256sum sdist.tar.gz | cut -d' ' -f1)|" \
               packaging/homebrew/qed.rb > qed.rb
       - uses: actions/checkout@v4

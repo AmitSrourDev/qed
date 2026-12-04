@@ -1,5 +1,6 @@
 name: A proof qed can't express
-description: You know the proof on paper, but qed refuses a sentence or a word
+description: You know the proof on paper, but qed has no sentence or word for it
+labels: [language]
 body:
   - type: textarea
     id: paper

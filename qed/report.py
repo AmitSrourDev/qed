@@ -30,24 +30,20 @@ def claim_around(lines: list[str], line: int) -> str:
 
 
 def issue_url(text: str, line: int, inline: str = "", detail: str = "", strict: bool = False) -> str:
-    """The new-issue link for 0-based `line` of `text`, with what qed said about it."""
+    """The new-issue link for 0-based `line` of `text`, filling the "qed got a line wrong" form
+    (.github/ISSUE_TEMPLATE/checker.yml) with the line, what qed said, and the claim."""
     lines = text.splitlines()
     sentence = lines[line].strip() if line < len(lines) else ""
     said = inline.strip() or "(nothing)"
-    body = "\n".join([
-        f"**qed** {qed_version()}" + (" · `# qed: strict`" if strict else ""),
-        "",
-        f"**The line** (line {line + 1})",
-        "```", sentence, "```",
-        "**What qed said**",
-        "```", said, *(detail.strip().splitlines() if detail.strip() else []), "```",
-        "**The claim**",
-        "```", claim_around(lines, line), "```",
-        "**Why I think qed is wrong here**",
-        "(the step on paper, or what qed should have said)",
-    ])
-    title = f"qed: {said[:60]} — {sentence[:60]}"
-    return f"{ISSUES}?{urlencode({'title': title, 'body': body, 'labels': 'checker'})}"
+    fields = {
+        "template": "checker.yml",
+        "title": f"qed: {said[:60]} — {sentence[:60]}",
+        "line": f"line {line + 1}:  {sentence}",
+        "said": "\n".join([said, *([detail.strip()] if detail.strip() else [])]),
+        "claim": claim_around(lines, line),
+        "version": qed_version() + (" · # qed: strict" if strict else ""),
+    }
+    return f"{ISSUES}?{urlencode(fields)}"
 
 
 def open_issue(url: str) -> bool:

@@ -1,0 +1,3 @@
+docs/** linguist-documentation
+*.qed text eol=lf
+*.lean text eol=lf
