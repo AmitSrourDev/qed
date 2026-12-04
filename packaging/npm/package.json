@@ -1,6 +1,6 @@
 {
   "name": "qed-lean",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Write proofs in plain mathematical language; Lean 4 + Mathlib checks every sentence",
   "bin": { "qed": "bin/qed.js" },
   "files": ["bin"],

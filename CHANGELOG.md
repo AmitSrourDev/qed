@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 — unreleased
+## 0.1.1 — 2026-12-04
 
 - The Lean pane shows a paper proof's whole theorem, the sentence under the cursor
   highlighted; the goal of an induction step shows (IH), not Lean's internal names; an
