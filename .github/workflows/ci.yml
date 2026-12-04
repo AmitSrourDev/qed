@@ -83,7 +83,7 @@ jobs:
           brew tap-new --no-git qedtest/local
           tap=$(brew --repository qedtest/local)
           sed -e "s|@VERSION@|$version|" -e "s|@SHA256@|$(shasum -a 256 "$sdist" | cut -d' ' -f1)|" \
-              -e "s|url \"https://files.pythonhosted.org/.*\"|url \"file://$sdist\"|" \
+              -e "s|url \"https://files.pythonhosted.org/packages/source/q/qed-lean/.*\"|url \"file://$sdist\"|" \
               packaging/homebrew/qed.rb > "$tap/Formula/qed.rb"
       - run: brew install --formula qedtest/local/qed
       - run: brew test qedtest/local/qed
