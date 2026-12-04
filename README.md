@@ -1,8 +1,8 @@
 # qed
 
 [![PyPI](https://img.shields.io/pypi/v/qed-lean)](https://pypi.org/project/qed-lean/)
-[![CI](https://github.com/AmitSrourDev/qed/actions/workflows/ci.yml/badge.svg)](https://github.com/AmitSrourDev/qed/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/AmitSrourDev/qed/blob/main/LICENSE)
+[![CI](https://github.com/qed-lean/qed/actions/workflows/ci.yml/badge.svg)](https://github.com/qed-lean/qed/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/qed-lean/qed/blob/main/LICENSE)
 
 **Write math proofs the way you write them on paper, and have Lean 4 + Mathlib check
 every line**, in a terminal editor with vim keys.
@@ -50,7 +50,7 @@ and they appear in symbols. If you'd rather think in moves, the short-move langu
 |---|---|
 | **uv** | `uv tool install qed-lean` |
 | **pipx** | `pipx install qed-lean` |
-| **Homebrew** | `brew install AmitSrourDev/tap/qed` |
+| **Homebrew** | `brew install qed-lean/tap/qed` |
 | **npm** | `npm install -g qed-lean` (runs the Python package through uv or pipx) |
 
 Then, once, let qed install Lean and Mathlib's prebuilt cache (~6 GB, in `~/.qed`):
@@ -82,17 +82,17 @@ milliseconds, because Lean's answers are cached per line.
 
 ## Documentation
 
-- [Proofs written as on paper](https://github.com/AmitSrourDev/qed/blob/main/docs/proof-language.md): the full language
-- [The short-move language](https://github.com/AmitSrourDev/qed/blob/main/docs/short-moves.md): one Lean step per line, notation, matrices, groups
-- [The tutor](https://github.com/AmitSrourDev/qed/blob/main/docs/tutor.md): what the 18 chapters teach
-- [The editor](https://github.com/AmitSrourDev/qed/blob/main/docs/editor.md): keys and commands
-- [How it works](https://github.com/AmitSrourDev/qed/blob/main/docs/internals.md): architecture, tests
-- Examples: [`examples/`](https://github.com/AmitSrourDev/qed/tree/main/examples)
+- [Proofs written as on paper](https://github.com/qed-lean/qed/blob/main/docs/proof-language.md): the full language
+- [The short-move language](https://github.com/qed-lean/qed/blob/main/docs/short-moves.md): one Lean step per line, notation, matrices, groups
+- [The tutor](https://github.com/qed-lean/qed/blob/main/docs/tutor.md): what the 18 chapters teach
+- [The editor](https://github.com/qed-lean/qed/blob/main/docs/editor.md): keys and commands
+- [How it works](https://github.com/qed-lean/qed/blob/main/docs/internals.md): architecture, tests
+- Examples: [`examples/`](https://github.com/qed-lean/qed/tree/main/examples)
 
 ## Develop
 
 ```sh
-git clone https://github.com/AmitSrourDev/qed && cd qed
+git clone https://github.com/qed-lean/qed && cd qed
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/qed setup       # in a checkout, Lean is built in lean/
 .venv/bin/pytest
@@ -104,9 +104,9 @@ after changing commands; `tests/test_docs.py` fails when the docs drift from the
 ## Status
 
 A small personal project, built in a garage, maintained when there's time. Issues and
-pull requests are welcome ([CONTRIBUTING](https://github.com/AmitSrourDev/qed/blob/main/CONTRIBUTING.md)); answers may be slow.
-Changes: [CHANGELOG](https://github.com/AmitSrourDev/qed/blob/main/CHANGELOG.md).
+pull requests are welcome ([CONTRIBUTING](https://github.com/qed-lean/qed/blob/main/CONTRIBUTING.md)); answers may be slow.
+Changes: [CHANGELOG](https://github.com/qed-lean/qed/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](https://github.com/AmitSrourDev/qed/blob/main/LICENSE). Lean 4 and Mathlib are Apache-2.0.
+[MIT](https://github.com/qed-lean/qed/blob/main/LICENSE). Lean 4 and Mathlib are Apache-2.0.

@@ -1,10 +1,10 @@
 # Template: the release workflow fills in @VERSION@ and @SHA256@ and pushes it to
-# github.com/AmitSrourDev/homebrew-tap as Formula/qed.rb.
+# github.com/qed-lean/homebrew-tap as Formula/qed.rb.
 class Qed < Formula
   include Language::Python::Virtualenv
 
   desc "Math proofs written as on paper, checked by Lean 4 + Mathlib, in a vim-keyed editor"
-  homepage "https://github.com/AmitSrourDev/qed"
+  homepage "https://github.com/qed-lean/qed"
   url "https://files.pythonhosted.org/packages/source/q/qed-lean/qed_lean-@VERSION@.tar.gz"
   sha256 "@SHA256@"
   license "MIT"

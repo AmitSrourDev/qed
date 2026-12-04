@@ -3,7 +3,7 @@
 # description, topics, labels the issue forms use, and the `pypi` environment the release needs.
 # Safe to run again.
 set -euo pipefail
-REPO=${1:-AmitSrourDev/qed}
+REPO=${1:-qed-lean/qed}
 
 gh repo edit "$REPO" \
   --description "Write math proofs as on paper; Lean 4 + Mathlib checks every line. A vim-keyed terminal editor with two tutors." \
@@ -25,4 +25,4 @@ gh api -X PUT "repos/$REPO/environments/pypi" > /dev/null
 # private vulnerability reports (SECURITY.md)
 gh api -X PUT "repos/$REPO/private-vulnerability-reporting" > /dev/null || true
 
-echo "done. Still by hand: PyPI pending publisher, the TAP_TOKEN secret, npm (see CONTRIBUTING.md → Releasing)."
+echo "done. Next: scripts/tap_key.sh (the Homebrew tap), then PyPI and npm by hand (CONTRIBUTING.md)."

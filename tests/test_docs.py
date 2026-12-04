@@ -36,7 +36,7 @@ def test_readme_links_work_on_pypi_too():
     """PyPI shows the README without the repository around it: links into it are absolute."""
     readme = (ROOT / "README.md").read_text()
     assert not [t for t in re.findall(r"\]\(([^)#\s]+)\)", readme) if not re.match(r"[a-z]+:", t)]
-    for kind, path in re.findall(r"github\.com/AmitSrourDev/qed/(blob|tree)/main/([^)#\s]+)", readme):
+    for kind, path in re.findall(r"github\.com/qed-lean/qed/(blob|tree)/main/([^)#\s]+)", readme):
         assert (ROOT / path).exists(), f"README links to {path}, which isn't in the repository"
 
 

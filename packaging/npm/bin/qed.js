@@ -18,6 +18,6 @@ for (const [cmd, argv] of runners) {
 console.error(`qed runs on Python. Install it with one of:
   uv tool install qed-lean      (https://docs.astral.sh/uv/)
   pipx install qed-lean
-  brew install AmitSrourDev/tap/qed
+  brew install qed-lean/tap/qed
 then run:  qed setup`);
 process.exit(1);

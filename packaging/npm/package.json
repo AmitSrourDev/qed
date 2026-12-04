@@ -6,9 +6,9 @@
   "files": ["bin"],
   "engines": { "node": ">=18" },
   "keywords": ["lean4", "mathlib", "theorem-proving", "proofs", "math", "tui", "vim"],
-  "homepage": "https://github.com/AmitSrourDev/qed",
-  "repository": { "type": "git", "url": "git+https://github.com/AmitSrourDev/qed.git" },
-  "bugs": "https://github.com/AmitSrourDev/qed/issues",
+  "homepage": "https://github.com/qed-lean/qed",
+  "repository": { "type": "git", "url": "git+https://github.com/qed-lean/qed.git" },
+  "bugs": "https://github.com/qed-lean/qed/issues",
   "author": "Amit Srour",
   "license": "MIT"
 }

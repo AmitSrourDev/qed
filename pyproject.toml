@@ -27,11 +27,11 @@ dependencies = ["prompt_toolkit>=3.0"]
 dev = ["pytest", "pyte"]  # pyte: scripts/screen.py renders the editor headlessly
 
 [project.urls]
-Homepage = "https://github.com/AmitSrourDev/qed"
-Documentation = "https://github.com/AmitSrourDev/qed/blob/main/docs/proof-language.md"
-Changelog = "https://github.com/AmitSrourDev/qed/blob/main/CHANGELOG.md"
-Source = "https://github.com/AmitSrourDev/qed"
-Issues = "https://github.com/AmitSrourDev/qed/issues"
+Homepage = "https://github.com/qed-lean/qed"
+Documentation = "https://github.com/qed-lean/qed/blob/main/docs/proof-language.md"
+Changelog = "https://github.com/qed-lean/qed/blob/main/CHANGELOG.md"
+Source = "https://github.com/qed-lean/qed"
+Issues = "https://github.com/qed-lean/qed/issues"
 
 [project.scripts]
 qed = "qed.cli:main"

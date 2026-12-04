@@ -10,5 +10,5 @@ for candidate in "${QED:-}" "$(command -v qed 2>/dev/null || true)" \
   fi
 done
 echo "qed not found. Set QED_HOME to the qed repository (it contains .venv/bin/qed), or QED to the executable." >&2
-echo "Install: 'uv tool install qed-lean' (or pipx, or 'brew install AmitSrourDev/tap/qed'), then 'qed setup'." >&2
+echo "Install: 'uv tool install qed-lean' (or pipx, or 'brew install qed-lean/tap/qed'), then 'qed setup'." >&2
 exit 2

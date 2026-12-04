@@ -8,7 +8,7 @@ import re
 from importlib.metadata import PackageNotFoundError, version
 from urllib.parse import urlencode
 
-ISSUES = "https://github.com/AmitSrourDev/qed/issues/new"
+ISSUES = "https://github.com/qed-lean/qed/issues/new"
 OPENS = re.compile(r"^\s*(Claim|Theorem|Lemma|Proposition|Corollary|Exercise|claim)\b")
 CLOSES = re.compile(r"^\s*(∎|□|qed)\s*$")
 MAX_PROOF = 4000  # characters of the claim's text; a URL has room for about 8000
