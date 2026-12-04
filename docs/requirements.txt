@@ -1,0 +1,3 @@
+# the docs website (mkdocs.yml); pinned so the site builds the same way each time
+mkdocs==1.6.1
+mkdocs-material==9.8.2

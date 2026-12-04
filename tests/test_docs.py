@@ -40,6 +40,21 @@ def test_readme_links_work_on_pypi_too():
         assert (ROOT / path).exists(), f"README links to {path}, which isn't in the repository"
 
 
+SITE = "https://qed-lean.github.io/qed/"
+
+
+def test_the_readme_links_the_docs_website_and_its_pages_exist():
+    readme = (ROOT / "README.md").read_text()
+    assert f"]({SITE})" in readme
+    for page in re.findall(re.escape(SITE) + r"([\w-]+)/", readme):  # …/qed/tutor/ is built from docs/tutor.md
+        assert (ROOT / "docs" / f"{page}.md").exists(), f"README links {SITE}{page}/, but docs/{page}.md is missing"
+
+
+def test_every_docs_page_is_on_the_website():
+    nav = re.findall(r":\s*([\w-]+\.md)\s*$", (ROOT / "mkdocs.yml").read_text(), re.M)
+    assert sorted(nav) == sorted(p.name for p in (ROOT / "docs").glob("*.md")), "add the page to mkdocs.yml's nav"
+
+
 def test_generated_sections_are_current():
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_docs.py"), "--check"],
                        capture_output=True, text=True)

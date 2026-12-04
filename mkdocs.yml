@@ -1,0 +1,50 @@
+# The docs website: https://qed-lean.github.io/qed/ (built and published by .github/workflows/docs.yml)
+site_name: qed
+site_description: Write proofs in plain mathematical language; Lean 4 + Mathlib checks every sentence.
+site_url: https://qed-lean.github.io/qed/
+repo_url: https://github.com/qed-lean/qed
+repo_name: qed-lean/qed
+edit_uri: edit/main/docs/
+copyright: MIT licensed · Lean 4 and Mathlib are Apache-2.0
+
+nav:
+  - Home: index.md
+  - The proof language: proof-language.md
+  - The tutor: tutor.md
+  - The editor: editor.md
+  - How it works: internals.md
+  - The short-move language: short-moves.md
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - toc: {permalink: true}
+  - pymdownx.superfences
+  - pymdownx.highlight: {use_pygments: true}
+
+not_in_nav: |
+  design.html
+
+exclude_docs: |
+  *.tape
+  requirements.txt

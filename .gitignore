@@ -8,3 +8,4 @@ tutor/.progress.json
 .claude/skills/qed-workspace/
 build/
 dist/
+site/

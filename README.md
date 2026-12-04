@@ -3,6 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/qed-lean)](https://pypi.org/project/qed-lean/)
 [![CI](https://github.com/qed-lean/qed/actions/workflows/ci.yml/badge.svg)](https://github.com/qed-lean/qed/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/qed-lean/qed/blob/main/LICENSE)
+[![Docs](https://img.shields.io/badge/docs-qed--lean.github.io-7e57c2)](https://qed-lean.github.io/qed/)
 
 **Write a proof the way you would on paper. Lean checks every sentence.**
 
@@ -100,12 +101,14 @@ milliseconds, because Lean's answers are cached per line.
 
 ## Documentation
 
-- [The proof language](https://github.com/qed-lean/qed/blob/main/docs/proof-language.md): every sentence, reason and message, with examples
-- [The tutor](https://github.com/qed-lean/qed/blob/main/docs/tutor.md): what the chapters teach
-- [The editor](https://github.com/qed-lean/qed/blob/main/docs/editor.md): keys and commands
-- [How it works](https://github.com/qed-lean/qed/blob/main/docs/internals.md): from sentences to Lean, and the tests
+**[qed-lean.github.io/qed](https://qed-lean.github.io/qed/)** has everything below, searchable:
+
+- [The proof language](https://qed-lean.github.io/qed/proof-language/): every sentence, reason and message, with examples
+- [The tutor](https://qed-lean.github.io/qed/tutor/): what the chapters teach
+- [The editor](https://qed-lean.github.io/qed/editor/): keys and commands
+- [How it works](https://qed-lean.github.io/qed/internals/): from sentences to Lean, and the tests
+- [The short-move language](https://qed-lean.github.io/qed/short-moves/): one Lean step per line, for people who know Lean (`qed tutor --script` teaches it)
 - Examples: [`examples/`](https://github.com/qed-lean/qed/tree/main/examples)
-- For people who know Lean: [the short-move language](https://github.com/qed-lean/qed/blob/main/docs/short-moves.md), one Lean step per line (`qed tutor` teaches it)
 
 ## Develop
 
