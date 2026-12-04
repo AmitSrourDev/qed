@@ -630,7 +630,8 @@ class PaperProver:
         report = next((e for e in check if "qed_uses: unused" in e), None)
         if ok is not None or report is None:  # it does (or the check itself couldn't run: Lean already agreed)
             return tac, resp, errs, None
-        later = {_wrap_uses(c, spec): c for c in cands[cands.index(tac) + 1:] + (deriving or [])}
+        names = [n.replace("«", "").replace("»", "") for _, ns in groups for n in ns]
+        later = {_wrap_uses(c, spec): c for c in cands[cands.index(tac) + 1:] + (deriving or []) if _could_use(c, names)}
         ok2, resp2, _ = self._send(list(later), st, budget=True, close=close)  # a step that does rest on them
         if ok2 is not None:
             return _found(later[ok2], resp2), resp2, errs, None
@@ -650,7 +651,7 @@ class PaperProver:
                     f"(have hfw := {c}; simp at hfw ⊢; first | exact hfw | linarith | tauto)"]
         lines = [c for c in cites if re.fullmatch(r"[\w']+", c)]
         if lines:  # last, and slowest: Mathlib's library search for a lemma that turns these lines into this one
-            out.append(f"(set_option maxHeartbeats 100000 in exact? using {', '.join(lines)})")
+            out.append(f"(set_option maxHeartbeats 40000 in exact? using {', '.join(lines)})")  # quick: only to avoid a false ⚠
         return out
 
     def _unused_reason(self, report: str, groups: list[tuple[str, list[str]]], tac: str, st: State,
@@ -1832,7 +1833,19 @@ def _found(tac: str, resp: dict) -> str:
     if found is None:
         return tac
     found = found.removeprefix("[apply] ").strip()
-    return re.sub(r"\(set_option maxHeartbeats 100000 in exact\? using [^)]*\)", f"({found})", tac)
+    return re.sub(r"\(set_option maxHeartbeats \d+ in exact\? using [^)]*\)", f"({found})", tac)
+
+
+# steps that read the lines in view; any other step (ring, norm_num, positivity …) can only use a
+# cited line by naming it, so a retry that must rest on the reason skips it unless it does
+READS_CONTEXT = re.compile(r"\b(n?linarith|simp_all|tauto|assumption|omega|aesop|subst_vars|exact\?|contradiction)\b"
+                           r"|‹_›|\bat \*|\[\*")
+
+
+def _could_use(tac: str, names: list[str]) -> bool:
+    proof = re.sub(r"clear \* -[^;]*;", "", tac.split(":= by", 1)[-1])  # keeping a line in view isn't using it
+    return bool(READS_CONTEXT.search(proof)) or any(re.search(rf"(?<![\w.']){re.escape(n)}(?![\w'])", proof)
+                                                    for n in names)
 
 
 def _wrap_uses(tac: str, spec: str) -> str:

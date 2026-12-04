@@ -35,7 +35,8 @@ Sleep 500ms
 Type "cc"
 Type "Then x + 0 = x, by (H)."
 Escape
-Sleep 4s
+# before flagging a reason, qed looks hard for a proof that does rest on it: a few seconds
+Sleep 9s
 # the real step, then the conclusion
 Type "cc"
 Type "Then x^2 > 2x, by (H)." Enter
