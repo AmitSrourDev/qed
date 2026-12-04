@@ -1,7 +1,10 @@
 name: Demo GIF
 
 on:
-  workflow_dispatch:  # run by hand after the editor or the tape changes
+  workflow_dispatch:  # by hand, after the editor changes
+  push:  # and whenever the tape does (its own commit of the GIF doesn't start it again)
+    branches: [main]
+    paths: [docs/demo.tape, .github/workflows/demo.yml]
 
 jobs:
   render:
@@ -12,11 +15,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - uses: actions/cache@v4
         with:
           path: lean/.lake
-          key: lake-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+          key: lake-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ hashFiles('lean/Qed/**', 'lean/Qed.lean') }}
+          restore-keys: lake-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-  # CI's cache
       - run: pip install -e . && qed setup -y
       - uses: charmbracelet/vhs-action@v2
         with:
@@ -25,4 +29,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/demo.gif
-          git commit -m "Demo GIF rendered from docs/demo.tape" && git push || echo "unchanged"
+          if git diff --cached --quiet; then echo "the GIF is unchanged"; exit 0; fi
+          git commit -m "Demo GIF rendered from docs/demo.tape"
+          git push
