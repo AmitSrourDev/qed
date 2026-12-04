@@ -1,0 +1,14 @@
+name: A proof qed can't express
+description: You know the proof on paper, but qed refuses a sentence or a word
+body:
+  - type: textarea
+    id: paper
+    attributes:
+      label: The proof as you'd write it on paper
+    validations:
+      required: true
+  - type: textarea
+    id: qed
+    attributes:
+      label: What you typed in qed, and what it answered
+      render: text

@@ -103,7 +103,8 @@ after changing commands; `tests/test_docs.py` fails when the docs drift from the
 ## Status
 
 A small personal project, built in a garage, maintained when there's time. Issues and
-pull requests are welcome; answers may be slow.
+pull requests are welcome ([CONTRIBUTING](CONTRIBUTING.md)); answers may be slow.
+Changes: [CHANGELOG](CHANGELOG.md).
 
 ## License
 

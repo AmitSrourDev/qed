@@ -1,0 +1,28 @@
+name: Demo GIF
+
+on:
+  workflow_dispatch:  # run by hand after the editor or the tape changes
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: lean/.lake
+          key: lake-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}
+      - run: pip install -e . && qed setup -y
+      - uses: charmbracelet/vhs-action@v2
+        with:
+          path: docs/demo.tape
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/demo.gif
+          git commit -m "Demo GIF rendered from docs/demo.tape" && git push || echo "unchanged"

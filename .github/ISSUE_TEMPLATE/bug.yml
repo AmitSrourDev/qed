@@ -1,0 +1,19 @@
+name: Bug
+description: qed did something wrong
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: qed
+    attributes:
+      label: The .qed text (the smallest that shows it)
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: qed version and how you installed it
+      placeholder: "0.1.0, uv / pipx / brew / npm / from source"
