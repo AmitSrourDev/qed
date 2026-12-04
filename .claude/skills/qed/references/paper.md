@@ -50,7 +50,8 @@ renames it. Without a name: `claim_<line>`.
 | `Take x = 0.` | not (for every x, P): x is the counterexample | `push_neg; use` |
 | `Let m = n! + 1.` · `Set m = …` · `Define m = …` | anything | m is a new name for the value (never a choice) |
 | `There is k ∈ ℤ with n = 2k, by (H).` · `Choose N ∈ ℕ with N > 1/ε, by exists_nat_gt(1/ε).` · `There is a prime p with p ∣ n, by …` | a known line (or fact) says there is … | `obtain` (finishes the goal if it is what's left) |
-| `Then P.` · `So P.` · `Hence P.` · `Thus P.` · `Therefore P.` · `We get P.` · `Also P.` · `But P.` · a bare `P.` | P follows from the line above (and everything qed can combine) | `have h : P := by <a standard step>` |
+| `Then P.` · `We get P.` · `Also P.` · `But P.` · a bare `P.` | P follows from the line above (and everything qed can combine) | `have h : P := by <a standard step>` |
+| `So P.` · `Hence P.` · `Thus P.` · `Therefore P.` | P follows from the line above, and Lean must use that line (else ⚠) | same |
 | `In particular, P.` | P is the line above (or a cited line) with its "for every" filled in | same |
 | `Similarly, P.` | P follows the way the line above did | same, the last step tried first |
 | `By (H), P.` · `P, by (H).` · `Since Q, P.` · `P, since Q.` | P follows from what is cited | same, using it |
@@ -94,6 +95,10 @@ number). Reasons at the end (`…, by (H).`) or the start (`By (H), …`):
 
 Without a reason, the line above is cited (arithmetic steps use every known fact anyway).
 Under `# qed: strict` nothing else is used: only the line above and what the reason cites.
+
+A reason must be what Lean used: `Then y > 0, by (1).` when the proof goes through (H)
+instead is marked `⚠ true, but not because of (1): it follows from (H)` (✘ under strict).
+A line saying the same as (1) counts as (1), and `by mul_assoc` covers `Matrix.mul_assoc`.
 
 ## 4. What "then" can do
 

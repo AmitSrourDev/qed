@@ -38,6 +38,12 @@ class LeanRepl:
     # ── lifecycle ────────────────────────────────────────────────────────────
 
     def start(self) -> None:
+        from ..lean_setup import refresh
+
+        try:
+            refresh()  # an upgraded qed brings new Lean files (its prelude): rebuild them first
+        except (subprocess.CalledProcessError, OSError) as e:
+            raise ReplError(f"Lean couldn't rebuild qed's files ({e}). Run:  qed setup") from e
         lake = shutil.which("lake") or str(Path.home() / ".elan" / "bin" / "lake")
         if not REPL_BIN.exists() or not (self.lean_dir / "lakefile.toml").exists():
             raise ReplError("Lean isn't set up yet. Run:  qed setup")

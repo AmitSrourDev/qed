@@ -212,9 +212,16 @@ TYPE AS YOU SAY IT
   it is not true that P → ¬(P)     there is a prime p with …
   Words of the sentence stay words: Let, and, In particular, there is.
 
+REASONS
+  A reason you give is what Lean must use:  …, by (1)   …, by add_pow   …, since 2x = 6.
+  So / Hence / Thus / Therefore say "from the line above": Lean must use that line.
+  Then says only "this holds". A true line whose reason Lean didn't use is marked
+  ⚠ true, but not because of (1): it follows from (H) — cite that, or drop the reason.
+
 STRICT MODE
   A line  # qed: strict  in the file: each sentence may use only the line above and
-  the lines it cites, as a reader would judge it. The paper tutor is strict.
+  the lines it cites, as a reader would judge it, and a reason Lean didn't use is ✘.
+  The paper tutor is strict.
 
 KEYS
   Space o   outline: the givens and what to show, with … gaps      (:outline)

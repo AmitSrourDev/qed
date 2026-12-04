@@ -141,6 +141,7 @@ def parse_reason(word: str, tail: str) -> A.Reason | None:
         plain = PLAIN_FACTS.get(re.sub(r"^the\s+", "", part.lower()).rstrip("."))
         if plain:  # by the triangle inequality, by linearity, …
             r.terms += [parse_expr(name) for name in plain]
+            r.plain.append((part, plain))
             continue
         m = re.match(r"^(?:the\s+)?(?:definition|def\.?)(?:\s+of\s+(.+))?$", part, re.I)
         if m:

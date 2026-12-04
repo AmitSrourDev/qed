@@ -92,7 +92,8 @@ step whose statement is your sentence's own formula — what you read is what Le
 | `Take x = 0.` | not (for every x, P): x is the counterexample | `push_neg; use 0` |
 | `Let m = n! + 1.` · `Set m = …` · `Define m = …` | (anything) | m is a new name for n! + 1 — never a choice |
 | `There is k ∈ ℤ with n = 2k, by (H).` · `Choose N ∈ ℕ with N > 1/ε, by fact(…)` · `There is a prime p with p ∣ n, by …` | (a line says there is …) | `obtain ⟨k, h⟩ := H` (and it finishes the goal if that is what's left) |
-| `Then P.` · `So P.` · `Hence P.` · `Thus P.` · `Therefore P.` · `We get P.` · bare `P.` | anything: P follows from the lines above | `have h : P := by <a standard step>` |
+| `Then P.` · `We get P.` · bare `P.` | anything: P holds, given the lines above | `have h : P := by <a standard step>` |
+| `So P.` · `Hence P.` · `Thus P.` · `Therefore P.` | anything: P follows **from the line above** (Lean must use it — see 4) | the same |
 | `In particular, P.` | P is a special case of the line above (or of the cited one) | the same, filling in its "for all" |
 | `Similarly, P.` | P follows the way the line above did | the same, trying the last step first |
 | `By (H), P.` · `P, by (H).` · `Since Q, P.` · `P, since Q.` | P follows from (H), or from Q | the same, using what you cite |
@@ -139,7 +140,20 @@ After `Suppose there is x ∈ ℝ³ with x ≠ 0 and M x = 0. (H)`, (H) is both 
 (`by (H)` gives x ≠ 0) and the whole 'there is' statement (`by Matrix.exists_mulVec_eq_zero_iff.mp(H)`).
 
 Without a reason, a sentence follows from the line above it (and anything qed can combine
-with it — see 5). `Space =` (or `:format`) lines the reasons up in a column, as in a
+with it — see 5).
+
+**A reason is what the line rests on.** When a sentence gives a reason (`by (1)`, `by add_pow`,
+`since 2x = 6`), Lean must use it: qed looks at the proof Lean built, and if the sentence is
+true but the proof doesn't use the reason, the line is marked
+`⚠ true, but not because of (1): it follows from (H)` (or `…: it holds on its own`). The
+same goes for *so, hence, thus, therefore*, which say "from the line above": the line above
+must be used. *Then* claims no source, so `Then (a + b)² = a² + 2ab + b².` after an unrelated
+line is fine, while `So …` there is marked. A cited line counts as used when Lean used it or
+a line saying the same thing, and a library fact counts in any namespace (`by mul_assoc`
+covers `Matrix.mul_assoc`). Before marking a line, qed looks for a proof that does go
+through the reason — cancelling, rewriting with it, using only it — so `So T(0) = 0, by (1).`
+after `T(0) = T(0) + T(0)  (1)` is accepted even though Lean knows T(0) = 0 directly. The
+claim itself is still proved (its ∎ stands); the mark is about the write-up. `Space =` (or `:format`) lines the reasons up in a column, as in a
 two-column proof.
 
 ## 5. What "then" may skip
@@ -160,7 +174,8 @@ it didn't prove; the list only decides how big a step may be.
 A file with the line `# qed: strict` is checked strictly: each sentence may use only the
 line just above it and the lines it cites — nothing else Lean happens to know from earlier
 lines — and `Done.` may not do work of its own. A reason that doesn't suffice is refused
-instead of silently helped, which is how a reader of a written proof judges it. The paper
+instead of silently helped, and a reason Lean didn't use (4) is an error, not a warning:
+this is how a reader of a written proof judges it. The paper
 tutor runs in strict mode.
 
 ## 7. The outline (Space o, `:outline`, `qed outline FILE --line N`)
@@ -192,6 +207,7 @@ mathematics goes. Lean checks the outline at once (only the gaps are open).
 | `∎ verified by Lean` | on the claim and on ∎: the kernel checked the whole proof |
 | `⚠ … your part: still to show …` | an open gap |
 | `⚠ accepted for now — it should follow once the … above is filled` | a line right after a gap |
+| `⚠ true, but not because of (1): it follows from (H)` | the sentence holds, but not for the reason it gives (4): cite what it uses, or drop the reason; in strict mode this is ✘ |
 | `✘ I can't see why this follows from …` | the step is too big: add a line, or a reason |
 | `✘ This is false here: Lean proved the opposite …` | the sentence is wrong |
 | `✘ There is nothing to let / suppose here …` | the opener doesn't fit what's left to show (the goal pane says what fits) |

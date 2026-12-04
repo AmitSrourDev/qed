@@ -195,6 +195,7 @@ class Reason:
     terms: list[Expr] = field(default_factory=list)  # library facts by name
     since: list[Expr] = field(default_factory=list)  # formulas Lean proves first, then uses
     definitions: list[str] = field(default_factory=list)  # by definition (of ⊕)
+    plain: list[tuple[str, list[str]]] = field(default_factory=list)  # by linearity → the facts it names
 
 
 @dataclass

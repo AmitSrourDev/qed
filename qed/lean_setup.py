@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from .paths import DEV, LEAN_DIR, LEAN_SRC, REPL_BIN
@@ -24,6 +25,31 @@ def _sync_sources() -> None:
             shutil.copytree(src, dst, dirs_exist_ok=True)
         else:
             shutil.copy2(src, dst)
+
+
+def _stale() -> bool:
+    """The Lean sources in LEAN_DIR are not the ones this qed ships (qed was upgraded)."""
+    for name in SOURCES:
+        src, dst = LEAN_SRC / name, LEAN_DIR / name
+        files = [f for f in src.rglob("*") if f.is_file()] if src.is_dir() else [src]
+        for f in files:
+            g = dst / f.relative_to(src) if src.is_dir() else dst
+            if not g.exists() or g.read_bytes() != f.read_bytes():
+                return True
+    return False
+
+
+def refresh() -> None:
+    """After an upgrade: copy qed's Lean files over and rebuild them (seconds; Mathlib is kept).
+    Raises CalledProcessError when the build fails."""
+    if DEV or not REPL_BIN.exists() or not _stale():
+        return
+    print("qed: updating its Lean files after an upgrade…", file=sys.stderr, flush=True)
+    _sync_sources()
+    env = dict(os.environ)
+    env["PATH"] = f"{ELAN_BIN}:{env.get('PATH', '')}"
+    subprocess.run(["lake", "build", "Qed", "repl"], cwd=LEAN_DIR, env=env, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
 def _run(cmd: list[str] | str, env: dict[str, str]) -> None:

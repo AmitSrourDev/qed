@@ -45,3 +45,4 @@ import Mathlib.Algebra.Module.Submodule.Ker
 import Mathlib.Algebra.Module.Submodule.Range
 import Mathlib.Algebra.Module.Submodule.Lattice
 import Mathlib.Tactic.Module
+import Mathlib.Tactic.LinearCombination  -- So x = 3, by (1): (1) is 2x = 6, divided by 2

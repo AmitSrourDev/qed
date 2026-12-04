@@ -108,10 +108,11 @@ PAPER_HELP = {
             "\n   On 'not for every x': Take x = 0. names the counterexample.",
     "Choose": "Choose N ∈ ℕ with N > 1/ε, by fact. — name a value a fact says exists (like There is … with …).",
     "Then": "Then P. — P follows from the line above (and what you cite: by (H), since Q)."
+            "\n   A reason you give must be what Lean used: …, by (1) when (1) isn't used is marked ⚠."
             "\n   Then a = b ≤ c.  a chain: each step is checked, and the line gives a ≤ c.",
-    "So": "So P. — like Then: P follows from the line above (and what you cite).",
-    "Hence": "Hence P. — like Then: P follows from the line above (and what you cite).",
-    "Thus": "Thus P. — like Then.", "Therefore": "Therefore P. — like Then.",
+    "So": "So P. — P follows from the line above: Lean must use that line (else ⚠). Then P. only says P holds.",
+    "Hence": "Hence P. — like So: P follows from the line above, and Lean must use it.",
+    "Thus": "Thus P. — like So.", "Therefore": "Therefore P. — like So.",
     "Also": "Also P. — another fact, like Then.", "But": "But P. — like Then; often the line before a Contradiction.",
     "There": "There is k ∈ ℤ with n = 2k, by (H). — (H) says 'there is …' (or even, ∣): name what it gives.",
     "Contradiction": "Contradiction. — two known lines clash; this finishes what's left.  This contradicts (H). names one.",

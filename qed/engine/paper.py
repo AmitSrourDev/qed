@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 from ..lang import ast as A
 from ..lang.lexer import QedSyntaxError
-from ..lang.paper import label_name, label_text
+from ..lang.paper import cite_of, label_name, label_text
 from ..lang.translate import Kind, Translator, lean_name, OPS, TYPES
 from ..lang.pretty import pretty_expr
 from .errors import friendly, paper_friendly
@@ -52,6 +52,7 @@ LATTICE = ["exact bot_le", "exact le_top", "exact inf_le_left", "exact inf_le_ri
            "exact le_sup_right", "exact le_rfl", "(apply Submodule.span_mono; intro x hx; simp_all)",
            "(apply Submodule.span_mono; intro x hx; simp at hx ⊢; tauto)"]
 TRANSITIVE = {"==", "<", "<=", ">", ">=", "dvd"}
+CONSEQUENCE = {"So", "Hence", "Thus", "Therefore"}  # these say: from the line above (Then only says: true now)
 
 
 @dataclass
@@ -80,6 +81,7 @@ class State:
     last_alt: str | None = None  # the standard step behind the last 'then' (Similarly, … tries it first)
     prev_case: tuple[str, list] | None = None  # the case before this one: its assumption and its steps
     wholes: dict[str, str] = field(default_factory=dict)  # Suppose there is … (H): H's 'there is' statement itself
+    fresh: str | None = None  # the fact the sentence just before stated (So … must rest on it)
 
     @property
     def last(self) -> str | None:
@@ -104,6 +106,8 @@ class State:
 class PaperProver:
     def __init__(self, session, tr: Translator, rep, lean_parts: list[str], strict: bool = False):
         self._pending: list[Node] = []  # steps a `since` added before the sentence's own
+        self._groups: list[tuple[str, list[str]]] = []  # the reasons the last sentence gave (see _cites)
+        self._chain_unused: str | None = None
         self._looks_false: str | None = None
         self.strict = strict  # `# qed: strict`: a sentence may use only the line above and what it cites
         self.s = session
@@ -415,11 +419,13 @@ class PaperProver:
             return None
         handler = getattr(self, f"_s_{s.kind}", None)
         before, ps_before = list(st.goals), st.ps
+        facts_before = list(st.facts)
         try:
             node = handler(s, st)
         except QedSyntaxError as e:
             self._fail(s, st, e.message, before, ps_before)
             return None
+        st.fresh = st.last if st.facts != facts_before else None
         if node is None and st.failed:
             return None
         if s.then is not None and not st.failed:  # Let k ∈ ℕ and suppose P
@@ -530,6 +536,12 @@ class PaperProver:
     def _cites(self, s: A.Sentence, st: State, default_last: bool = True) -> tuple[list[str], list[str]]:
         """(Lean terms to use, extra unfold names). Unknown labels raise."""
         cites, defs = [], []
+        groups: list[tuple[str, list[str]]] = []  # each reason given: (as written, the Lean names that count as it)
+        self._groups = groups
+
+        def fact(shown: str, name: str) -> None:
+            groups.append((shown, [name, *st.parts.get(name, []), *([st.wholes[name]] if name in st.wholes else [])]))
+
         r = s.reason
         if r is not None:
             for label, bindings in r.refs:
@@ -538,19 +550,23 @@ class PaperProver:
                     if n not in st.by_line:
                         raise QedSyntaxError(f"line {n} doesn't state a fact this sentence can use")
                     cites.append(st.by_line[n])
+                    fact(label, cites[-1])
                     continue
                 if label == "IH" and "IH" not in st.labels and st.ih.get("ih"):
                     cites.append(st.ih["ih"])
+                    fact("the induction hypothesis", cites[-1])
                     continue
                 if label == "the case":
                     if "the case" not in st.labels:
                         raise QedSyntaxError("'by the case' is for a line inside a Case: … or Otherwise: block")
                     cites.append(st.labels["the case"])
+                    fact("the case", cites[-1])
                     continue
                 if label not in st.labels:
                     raise QedSyntaxError(f"no line is labelled ({label}) yet. Put ({label}) at the end of the line "
                                          "you mean")
                 name = st.labels[label]
+                fact(f"({label})", name)
                 if bindings:
                     args = " ".join(f"({lean_name(n)} := {self.term(v, st)})" for n, v in bindings)
                     cites.append(f"({name} {args})")
@@ -560,10 +576,16 @@ class PaperProver:
                     cites.append(name)
                     if name in st.wholes:
                         cites.append(st.wholes[name])
+            plain = {n for _, names in r.plain for n in names}
             for t in r.terms:
                 cites.append(f"({self.term(self._label_args(t, st), st)})")
                 if any(n in st.wholes for n in st.labels.values()):
                     cites.append(f"({self.term(self._label_args(t, st, whole=True), st)})")
+                words = [w for w in re.findall(r"[A-Za-z_][\w.']*", cites[-1].replace("«", "").replace("»", ""))
+                         if w not in LEAN_KEYWORDS and not st.bound(w)]
+                if words and not set(words) <= plain:  # add_pow, e3(a, b): the fact (or a line fed to it)
+                    groups.append((pretty_expr(cites[-1].strip("()")).split(" ")[0], words))
+            groups += [(phrase, names) for phrase, names in r.plain]
             for d in r.definitions:
                 sym = d.strip()
                 if sym in self.tr.operators:
@@ -580,11 +602,85 @@ class PaperProver:
                 self._advance(st, resp)
                 self._pending.append(Node(tac))
                 cites.append(aux)
+                groups.append((f"since {pretty_expr(plean)}", [aux]))
         if not cites and default_last and st.last:
             cites.append(st.last)
         for c in list(cites):  # citing "P and Q" also cites P and Q on their own
             cites += [p for p in st.parts.get(c, []) if p not in cites]
         return cites, defs
+
+    # ── reasons must be used: what a sentence says it follows from is what Lean used ──
+
+    def _send_reasoned(self, cands: list[str], st: State, groups: list[tuple[str, list[str]]],
+                       close: bool = False, deriving: list[str] | None = None
+                       ) -> tuple[str | None, dict | None, list[str], str | None]:
+        """Like _send, but the step must rest on every reason the sentence gives (Lean's qed_uses
+        looks at the proof it built). Returns (tactic, response, errors, unused): unused is None,
+        or Lean's report when the sentence is true but no candidate uses its reasons. `deriving` are
+        steps that work from the reason itself, tried only when the first proof went around it
+        (T(0) = 0 follows from T(0) = T(0) + T(0), even though Lean knows T(0) = 0 directly)."""
+        tac, resp, errs = self._send(cands, st, budget=True, close=close)
+        if tac is None or not groups:
+            return tac, resp, errs, None
+        spec = ";".join(",".join(n.replace("«", "").replace("»", "") for n in names) for _, names in groups)
+        ok, _, check = self._send([_wrap_uses(tac, spec)], st, budget=True, close=close)
+        report = next((e for e in check if "qed_uses: unused" in e), None)
+        if ok is not None or report is None:  # it does (or the check itself couldn't run: Lean already agreed)
+            return tac, resp, errs, None
+        later = {_wrap_uses(c, spec): c for c in cands[cands.index(tac) + 1:] + (deriving or [])}
+        ok, resp2, _ = self._send(list(later), st, budget=True, close=close)  # another step that does use them
+        if ok is not None:
+            return later[ok], resp2, errs, None
+        return tac, resp, errs, report
+
+    def _deriving(self, cites: list[str], st: State) -> list[str]:
+        """Steps that get a sentence out of the lines it cites: cancel, rewrite with them, take a
+        multiple of an equation. A proof found this way rests on the reason, as the sentence says."""
+        out = []
+        for c in cites:
+            out += [f"exact {lemma}.mp {c}" for lemma in ("left_eq_add", "right_eq_add", "add_eq_left", "add_eq_right")]
+            out += [f"linear_combination {c}", f"linear_combination -{c}",
+                    f"linear_combination (norm := module) {c}", f"linear_combination (norm := module) (-1 : ℝ) • {c}",
+                    f"(rw [{c}]; simp [Finset.sum_range_succ, Nat.choose]; try ring)",
+                    f"(rw [← {c}]; simp [Finset.sum_range_succ, Nat.choose]; try ring)",
+                    f"(rw [{c}] at *; simp_all)", f"(simp only [{c}]; norm_num; try ring)",
+                    f"(have hfw := {c}; simp at hfw ⊢; first | exact hfw | linarith | tauto)"]
+        return out
+
+    def _unused_reason(self, report: str, groups: list[tuple[str, list[str]]], tac: str, st: State) -> tuple[str, str]:
+        """(inline, detail) for a true sentence whose reason Lean didn't need."""
+        m = re.search(r"unused (.*?) \| used:(.*)", report)
+        unused, used = (m.group(1).split(), m.group(2).split()) if m else ([], [])
+        said = [shown for shown, names in groups if names[0].replace("«", "").replace("»", "") in unused] \
+            or [shown for shown, _ in groups]
+        what = " and ".join(said)
+        instead = [st.shown.get(u) or cite_of(u) for u in used]
+        instead = list(dict.fromkeys(i for i in instead if i))
+        if instead:
+            how = f"it follows from {' and '.join(instead)}"
+            fix = f"cite {' and '.join(instead)} instead (… by {', '.join(instead)}), or drop the reason"
+        else:
+            proof = tac.split(":= by ", 1)[-1]
+            kind = ("by algebra" if re.search(r"\b(ring|ring_nf|field_simp|module|group|abel|noncomm_ring)\b", proof)
+                    else "by computation" if re.search(r"\b(norm_num|decide|simp|rfl|omega|positivity)\b", proof)
+                    else "on its own")
+            how = "it holds on its own" if kind == "on its own" else f"it holds {kind} alone"
+            fix = "drop the reason (Then … needs none), or cite what it really rests on"
+        return (f"true, but not because of {what}: {how}",
+                f"Lean proved this sentence without {what}; {how}. The reason a sentence gives should be "
+                f"what it rests on: {fix}.")
+
+    def _reason_check(self, s: A.Sentence, st: State, report: str | None, groups, tac: str,
+                      before, ps_before) -> tuple[str, str, str] | None:
+        """After a step whose reason Lean didn't use: in strict mode the sentence is refused (None);
+        otherwise it stands, marked ⚠. Returns (inline, detail, status) for _ok."""
+        if report is None:
+            return "✔", "", "ok"
+        inline, detail = self._unused_reason(report, groups, tac, st)
+        if self.strict:
+            self._fail(s, st, f"{inline[0].upper()}{inline[1:]}\n{detail}", before, ps_before)
+            return None
+        return "⚠ " + inline, detail, "warn"
 
     # ── the justification: the standard steps behind "then / so / by" ───────
 
@@ -1051,13 +1147,19 @@ class PaperProver:
         pat_plain = "⟨" + ", ".join(pieces + [hyp]) + "⟩"
         cands += [f"obtain {pat_plain} : {ex} := by {alt}" for alt in
                   self._strictly(self._alternatives(None, ex, cites, st) + [f"exact ⟨_, {c}⟩" for c in cites], cites, st)]
-        won, resp, errs = self._send(cands, st, budget=True)
+        groups = self._groups
+        won, resp, errs, unused = self._send_reasoned(cands, st, groups)
         if won is None:
             st.env.clear()
             st.env.update(env_before)
             src = ", ".join(st.shown.get(c, c) for c in cites) or "the lines above"
             self._fail(s, st, f"I can't get this from {src}. Is that the fact that says 'there is …'?",
                        before, ps_before, errs[0] if errs else "")
+            return None
+        verdict = self._reason_check(s, st, unused, groups, won, before, ps_before)
+        if verdict is None:
+            st.env.clear()
+            st.env.update(env_before)
             return None
         self._advance(st, resp)
         self._remember(st, hyp)
@@ -1069,7 +1171,7 @@ class PaperProver:
             st.done_ps = st.ps
             self._advance(st, cresp)
             parts.append(Node(closer))
-        self._ok(s, st, won, before, ps_before)
+        self._ok(s, st, won, before, ps_before, *verdict)
         return _seq(self._pending + [Node(won)] + parts)
 
     def _s_fact(self, s: A.Sentence, st: State, extra_forms: bool = False) -> Node | None:
@@ -1079,10 +1181,26 @@ class PaperProver:
         cites, defs = self._cites(s, st)
         name = self._fact_name(s, st)
         chain = isinstance(prop, A.Chain) and set(prop.ops) <= TRANSITIVE and prop.modulus is None
+        groups = list(self._groups)
+        if s.reason is None and s.args.get("opener") in CONSEQUENCE and st.fresh:
+            groups.append(("the line above", [st.fresh, *st.parts.get(st.fresh, [])]))
+        self._groups = groups  # a chain checks them too
+        unused = None
         if chain:
+            ps0, goals0 = st.ps, list(st.goals)
             tac = self._chain(s, prop, cites, defs, st, name, before, ps_before)
             if tac is None:
                 return None
+            unused, self._chain_unused = self._chain_unused, None
+            if unused and not self.strict:  # the links went around the reason: again, with only it in view
+                kept = st.ps, list(st.goals), self._chain_links
+                st.ps, st.goals = ps0, goals0
+                again = self._chain(s, prop, cites, defs, st, name, before, ps_before, probe=True)
+                if again is not None and self._chain_unused is None:
+                    tac, unused = again, None
+                else:
+                    st.ps, st.goals, self._chain_links = kept
+                self._chain_unused = None
         else:
             variants, first_err = [], None  # 2·(7/2) = 7: as ℕ, 7/2 would be 3
             readings = self._number_variants(prop, st)
@@ -1107,7 +1225,13 @@ class PaperProver:
                 if s.args.get("opener") == "Similarly" and st.last_alt:
                     alts = [st.last_alt] + alts  # the same kind of step as the line before
                 alts = self._strictly(alts, cites, st)
-                tac, resp, errs = self._send([f"have {name} : {plean} := by {a}" for a in alts], st, budget=True)
+                # when the first proof goes around the reason: steps from the reason itself, then every
+                # step with only the cited lines (and the line above) in view
+                deriving = self._strictly(self._deriving(cites, st) + ([] if self.strict else alts), cites, st,
+                                          force=True) if groups else []
+                tac, resp, errs, unused = self._send_reasoned([f"have {name} : {plean} := by {a}" for a in alts],
+                                                              st, groups, deriving=[f"have {name} : {plean} := by {a}"
+                                                                                    for a in deriving])
                 if tac is not None:
                     break
             if tac is None and st.after_gap:
@@ -1117,6 +1241,9 @@ class PaperProver:
                 return None
             self._advance(st, resp)
             st.last_alt = tac.split(":= by ", 1)[1] if ":= by " in tac else None
+        verdict = self._reason_check(s, st, unused, groups, tac, before, ps_before)
+        if verdict is None:
+            return None
         self._remember(st, name)
         node_list = self._pending + [Node(tac)] + (self._split_and(prop, name, st) if not chain else [])
         links = getattr(self, "_chain_links", None)
@@ -1134,13 +1261,15 @@ class PaperProver:
             st.done_ps = st.ps
             self._advance(st, resp)
             node_list.append(Node(closer))
-        self._ok(s, st, tac, before, ps_before)
+        inline, detail, status = verdict
+        self._ok(s, st, tac, before, ps_before, inline, detail, status)
         return _seq(node_list)
 
-    def _strictly(self, alts: list[str], cites: list[str], st: State) -> list[str]:
+    def _strictly(self, alts: list[str], cites: list[str], st: State, force: bool = False) -> list[str]:
         """In strict mode, give Lean only the line above and the cited lines (and the parts of an
-        'and' among them): a reason that doesn't suffice is refused instead of silently helped."""
-        if not self.strict:
+        'and' among them): a reason that doesn't suffice is refused instead of silently helped.
+        force=True does the same outside strict mode (a proof found so rests on what's cited)."""
+        if not self.strict and not force:
             return alts
         names = set()
         for c in cites + ([st.last] if st.last else []):
@@ -1174,8 +1303,10 @@ class PaperProver:
                     tr._ascribe = tr._default_ty = None
         return list(dict.fromkeys(out + [plain]))
 
-    def _chain(self, s, prop: A.Chain, cites, defs, st: State, name, before, ps_before) -> str | None:
-        """Then a = b ≤ c: each link by its own standard step, then calc gives a ≤ c."""
+    def _chain(self, s, prop: A.Chain, cites, defs, st: State, name, before, ps_before,
+               probe: bool = False) -> str | None:
+        """Then a = b ≤ c: each link by its own standard step, then calc gives a ≤ c.
+        probe=True: only the cited lines in view, and a failure is quiet (None)."""
         terms = [self.term(t, st) for t in prop.terms]
         links = []
         for k, (op, lhs, rhs, ast_l, ast_r) in enumerate(zip(prop.ops, terms, terms[1:], prop.terms, prop.terms[1:])):
@@ -1185,8 +1316,11 @@ class PaperProver:
             if errors_of(check):
                 self._fail(s, st, paper_friendly(errors_of(check)[0]), before, ps_before, errors_of(check)[0])
                 return None
-            alts = self._strictly(self._alternatives(A.BinOp(op, ast_l, ast_r), link, cites, st, defs), cites, st)
+            alts = self._strictly(self._alternatives(A.BinOp(op, ast_l, ast_r), link, cites, st, defs), cites, st,
+                                  force=probe)
             won, _, _ = self._send([f"have _link : {link} := by {a}" for a in alts], st, budget=True)
+            if won is None and probe:
+                return None
             if won is None:
                 self._fail(s, st, f"I can't see why {lhs} {sym} {rhs} (step {k + 1} of the chain). "
                            "Add a line in between, or say why: … by (label)", before, ps_before)
@@ -1200,7 +1334,9 @@ class PaperProver:
             rel = "∣"
         body = "\n".join(f"    {terms[0] if k == 0 else '_'} {sym} {rhs} := by {proof}" for k, (sym, rhs, proof) in enumerate(links))
         tac = f"have {name} : {terms[0]} {rel} {terms[-1]} := by\n  calc\n{body}"
-        won, resp, errs = self._send([tac], st)
+        won, resp, errs, self._chain_unused = self._send_reasoned([tac], st, self._groups)
+        if won is None and probe:
+            return None
         if won is None:
             self._fail(s, st, "Lean couldn't put the chain together: " + (paper_friendly(errs[0]) if errs else ""),
                        before, ps_before, errs[0] if errs else "")
@@ -1341,15 +1477,19 @@ class PaperProver:
         alts = self._alternatives(A.Name("false"), "False", cites, st)
         is_false = _goal_line(before[0]) == "False"
         cands = alts if is_false else [f"(exfalso; {a})" for a in alts]
-        won, resp, errs = self._send(cands, st, budget=True, close=True)
+        groups = self._groups
+        won, resp, errs, unused = self._send_reasoned(cands, st, groups, close=True)
         if won is None and st.after_gap:
             return self._provisional(s, st, None, "sorry", before, ps_before)
         if won is None:
             self._fail(s, st, "I don't see the contradiction yet. Which two lines clash? Write the clash as a line, "
                        "e.g.  Then −1 ≥ 0.", before, ps_before)
             return None
+        verdict = self._reason_check(s, st, unused, groups, won, before, ps_before)
+        if verdict is None:
+            return None
         self._advance(st, resp)
-        self._ok(s, st, won, before, ps_before)
+        self._ok(s, st, won, before, ps_before, *verdict)
         return _seq(self._pending + [Node(won)])
 
     def _s_show(self, s: A.Sentence, st: State) -> Node | None:
@@ -1647,6 +1787,13 @@ EQUIV = ("first | (push_neg; rfl) | (push_neg; exact Iff.rfl) | (simp only [not_
 def _raw_target(goal: str) -> str:
     """The ⊢ part of a goal exactly as Lean printed it (to send back to Lean)."""
     return next((line[1:].strip() for line in reversed(goal.strip().splitlines()) if line.startswith("⊢")), "")
+
+
+def _wrap_uses(tac: str, spec: str) -> str:
+    """Run a step under qed_uses: it must use a name from every group of spec (see Qed/Paper.lean)."""
+    if "\n" in tac:
+        return f'qed_uses "{spec}" =>\n' + "\n".join("  " + line for line in tac.splitlines())
+    return f'qed_uses "{spec}" => ({tac})'
 
 
 def _with_budget(tac: str) -> str:

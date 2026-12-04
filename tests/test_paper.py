@@ -457,3 +457,107 @@ def test_a_label_drawn_with_a_subscript_is_the_same_label():
 def test_a_claim_name_stays_as_written():
     from qed.lang.symbols import to_unicode
     assert to_unicode("Claim (iff again). For every x in R, x > 1 iff x > 1.").startswith("Claim (iff again). ∀")
+
+
+# A reason a sentence gives is the reason Lean used: `by (1)`, `by add_pow`, `since …`, and the
+# "from the line above" that So / Hence / Thus / Therefore promise. Then promises only "true now".
+REASONS = """\
+Claim (fact). ∀ x ∈ ℝ: x + 0 = x.
+Proof.
+  Let x ∈ ℝ.
+  Then x + 0 = x, by add_pow.
+∎
+Claim (line). ∀ x, y ∈ ℝ, if x > 1 and y = 3 then y > 0.
+Proof.
+  Let x, y ∈ ℝ.
+  Suppose x > 1 and y = 3.  (H)
+  Then x > 1.  (1)
+  Then y = 3.  (2)
+  Then y > 0, by (1).
+∎
+Claim (so). ∀ a, b ∈ ℝ: (a + b)² = a² + 2ab + b².
+Proof.
+  Let a, b ∈ ℝ.
+  Then a² ≥ 0.
+  So (a + b)² = a² + 2ab + b².
+∎
+Claim (then). ∀ a, b ∈ ℝ: (a + b)² = a² + 2ab + b².
+Proof.
+  Let a, b ∈ ℝ.
+  Then a² ≥ 0.
+  Then (a + b)² = a² + 2ab + b².
+∎
+Claim (honest so). ∀ x ∈ ℝ, if 2x + 1 = 7 then x = 3.
+Proof.
+  Let x ∈ ℝ.
+  Suppose 2x + 1 = 7.  (H)
+  Then 2x = 6, by (H).
+  So x = 3.
+∎
+Claim (so chain). ∀ x ∈ ℝ, if 2x + 1 = 7 then x = 3.
+Proof.
+  Let x ∈ ℝ.
+  Suppose 2x + 1 = 7.  (H)
+  Then 2x = 6, by (H).
+  So x = 6/2 = 3.
+∎
+Claim (since). ∀ x ∈ ℝ, if 2x + 1 = 7 then x = 3.
+Proof.
+  Let x ∈ ℝ.
+  Suppose 2x + 1 = 7.  (H)
+  First, 2x = 6.
+    Then 2x = (2x + 1) − 1 = 7 − 1 = 6, by (H).
+  So x = 3, since 2x = 6.
+∎
+Claim (binomial theorem). ∀ n ∈ ℕ, ∀ a, b ∈ ℝ: (a + b)ⁿ = ∑ k in 0..n: choose(n, k)·aᵏ·b^(n − k).
+Proof.
+  Let n ∈ ℕ.
+  Let a, b ∈ ℝ.
+  Then (a + b)ⁿ = ∑ k in 0..n: choose(n, k)·aᵏ·b^(n − k), by add_pow.
+∎
+Claim (row 4). ∀ a, b ∈ ℝ: (a + b)⁴ = b⁴ + 4ab³ + 6a²b² + 4a³b + a⁴.
+Proof.
+  Let a, b ∈ ℝ.
+  Then (a + b)⁴ = ∑ k in 0..4: choose(4, k)·aᵏ·b^(4 − k), by binomial_theorem.
+  So (a + b)⁴ = b⁴ + 4ab³ + 6a²b² + 4a³b + a⁴.
+∎
+"""
+
+
+def _line(text: str, start: str) -> int:
+    return next(i for i, line in enumerate(text.splitlines()) if line.strip().startswith(start))
+
+
+@pytest.mark.lean
+@pytest.mark.parametrize("sentence, flagged", [
+    ("Then x + 0 = x, by add_pow.", "not because of add_pow: it holds on its own"),
+    ("Then y > 0, by (1).", "not because of (1): it follows from (H)"),
+    ("So (a + b)² = a² + 2ab + b².", "not because of the line above"),
+    ("Then (a + b)² = a² + 2ab + b².", None),  # Then claims no source
+    ("So x = 3.", None),  # rests on 2x = 6, though (H) would do too
+    ("So x = 6/2 = 3.", None),
+    ("So x = 3, since 2x = 6.", None),  # the block above says 2x = 6: that's the reason
+    ("Then (a + b)ⁿ", None),
+    ("Then (a + b)⁴", None),  # by the claim above
+    ("So (a + b)⁴", None),  # the line above, with the sum worked out
+])
+def test_a_reason_is_what_the_line_rests_on(session, sentence, flagged):
+    report = session.check(REASONS)
+    res = report.results[_line(REASONS, sentence)]
+    if flagged:
+        assert res.status == "warn" and flagged in res.inline, res.inline
+    else:
+        assert res.status == "ok", res.inline
+    assert all(report.results[_line(REASONS, f"Claim ({n})")].status == "done"
+               for n in ("fact", "line", "so", "then"))  # a misused reason doesn't make the claim false
+
+
+@pytest.mark.lean
+def test_strict_mode_refuses_a_reason_lean_didnt_use(session):
+    text = "# qed: strict\n" + REASONS
+    report = session.check(text)
+    for sentence in ("Then x + 0 = x, by add_pow.", "So (a + b)² = a² + 2ab + b²."):
+        res = report.results[_line(text, sentence)]
+        assert res.status == "error" and "not because of" in res.inline
+    for name in ("honest so", "so chain", "since", "binomial theorem", "row 4"):
+        assert report.results[_line(text, f"Claim ({name})")].status == "done", name
