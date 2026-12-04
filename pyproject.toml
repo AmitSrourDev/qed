@@ -28,6 +28,9 @@ dev = ["pytest", "pyte"]  # pyte: scripts/screen.py renders the editor headlessl
 
 [project.urls]
 Homepage = "https://github.com/AmitSrourDev/qed"
+Documentation = "https://github.com/AmitSrourDev/qed/blob/main/docs/proof-language.md"
+Changelog = "https://github.com/AmitSrourDev/qed/blob/main/CHANGELOG.md"
+Source = "https://github.com/AmitSrourDev/qed"
 Issues = "https://github.com/AmitSrourDev/qed/issues"
 
 [project.scripts]

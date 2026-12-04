@@ -32,6 +32,14 @@ def test_links_resolve():
                 assert (path.parent / target).exists(), f"{path.name}: broken link {target}"
 
 
+def test_readme_links_work_on_pypi_too():
+    """PyPI shows the README without the repository around it: links into it are absolute."""
+    readme = (ROOT / "README.md").read_text()
+    assert not [t for t in re.findall(r"\]\(([^)#\s]+)\)", readme) if not re.match(r"[a-z]+:", t)]
+    for kind, path in re.findall(r"github\.com/AmitSrourDev/qed/(blob|tree)/main/([^)#\s]+)", readme):
+        assert (ROOT / path).exists(), f"README links to {path}, which isn't in the repository"
+
+
 def test_generated_sections_are_current():
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_docs.py"), "--check"],
                        capture_output=True, text=True)

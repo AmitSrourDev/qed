@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/qed-lean)](https://pypi.org/project/qed-lean/)
 [![CI](https://github.com/AmitSrourDev/qed/actions/workflows/ci.yml/badge.svg)](https://github.com/AmitSrourDev/qed/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/AmitSrourDev/qed/blob/main/LICENSE)
 
 **Write math proofs the way you write them on paper, and have Lean 4 + Mathlib check
 every line**, in a terminal editor with vim keys.
@@ -82,12 +82,12 @@ milliseconds, because Lean's answers are cached per line.
 
 ## Documentation
 
-- [Proofs written as on paper](docs/proof-language.md): the full language
-- [The short-move language](docs/short-moves.md): one Lean step per line, notation, matrices, groups
-- [The tutor](docs/tutor.md): what the 18 chapters teach
-- [The editor](docs/editor.md): keys and commands
-- [How it works](docs/internals.md): architecture, tests
-- Examples: [`examples/`](examples/)
+- [Proofs written as on paper](https://github.com/AmitSrourDev/qed/blob/main/docs/proof-language.md): the full language
+- [The short-move language](https://github.com/AmitSrourDev/qed/blob/main/docs/short-moves.md): one Lean step per line, notation, matrices, groups
+- [The tutor](https://github.com/AmitSrourDev/qed/blob/main/docs/tutor.md): what the 18 chapters teach
+- [The editor](https://github.com/AmitSrourDev/qed/blob/main/docs/editor.md): keys and commands
+- [How it works](https://github.com/AmitSrourDev/qed/blob/main/docs/internals.md): architecture, tests
+- Examples: [`examples/`](https://github.com/AmitSrourDev/qed/tree/main/examples)
 
 ## Develop
 
@@ -104,9 +104,9 @@ after changing commands; `tests/test_docs.py` fails when the docs drift from the
 ## Status
 
 A small personal project, built in a garage, maintained when there's time. Issues and
-pull requests are welcome ([CONTRIBUTING](CONTRIBUTING.md)); answers may be slow.
-Changes: [CHANGELOG](CHANGELOG.md).
+pull requests are welcome ([CONTRIBUTING](https://github.com/AmitSrourDev/qed/blob/main/CONTRIBUTING.md)); answers may be slow.
+Changes: [CHANGELOG](https://github.com/AmitSrourDev/qed/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE). Lean 4 and Mathlib are Apache-2.0.
+[MIT](https://github.com/AmitSrourDev/qed/blob/main/LICENSE). Lean 4 and Mathlib are Apache-2.0.
