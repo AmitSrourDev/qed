@@ -97,7 +97,7 @@ Without a reason, the line above is cited (arithmetic steps use every known fact
 Under `# qed: strict` nothing else is used: only the line above and what the reason cites.
 
 A reason must be what Lean used: `Then y > 0, by (1).` when the proof goes through (H)
-instead is marked `⚠ true, but not because of (1): it follows from (H)` (✘ under strict).
+instead is marked `⚠ true, but Lean's proof doesn't rest on (1): it follows from (H)` (✘ under strict).
 A line saying the same as (1) counts as (1), and `by mul_assoc` covers `Matrix.mul_assoc`.
 
 ## 4. What "then" can do

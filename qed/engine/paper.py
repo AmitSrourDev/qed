@@ -31,7 +31,7 @@ from ..lang.paper import cite_of, label_name, label_text
 from ..lang.translate import Kind, Translator, lean_name, OPS, TYPES
 from ..lang.pretty import pretty_expr
 from .errors import friendly, paper_friendly
-from .repl import errors_of, warnings_of
+from .repl import errors_of, infos_of, warnings_of
 from .session import STRICT, rests_on
 
 LEAN_KEYWORDS = {"show", "have", "calc", "example", "theorem", "lemma", "def", "by", "fun", "let", "in", "at",
@@ -632,7 +632,7 @@ class PaperProver:
         later = {_wrap_uses(c, spec): c for c in cands[cands.index(tac) + 1:] + (deriving or [])}
         ok2, resp2, _ = self._send(list(later), st, budget=True, close=close)  # a step that does rest on them
         if ok2 is not None:
-            return later[ok2], resp2, errs, None
+            return _found(later[ok2], resp2), resp2, errs, None
         return tac, resp, errs, report
 
     def _deriving(self, cites: list[str], st: State) -> list[str]:
@@ -647,6 +647,9 @@ class PaperProver:
                     f"(rw [← {c}]; simp [Finset.sum_range_succ, Nat.choose]; try ring)",
                     f"(simp only [{c}]; norm_num; try ring)",
                     f"(have hfw := {c}; simp at hfw ⊢; first | exact hfw | linarith | tauto)"]
+        lines = [c for c in cites if re.fullmatch(r"[\w']+", c)]
+        if lines:  # last, and slowest: Mathlib's library search for a lemma that turns these lines into this one
+            out.append(f"(set_option maxHeartbeats 100000 in exact? using {', '.join(lines)})")
         return out
 
     def _unused_reason(self, report: str, groups: list[tuple[str, list[str]]], tac: str, st: State,
@@ -669,20 +672,24 @@ class PaperProver:
                     else "by computation" if re.search(r"\b(norm_num|decide|simp|rfl|omega|positivity)\b", proof)
                     else "on its own")
             how = "it holds on its own" if kind == "on its own" else f"it holds {kind} alone"
-        cite = f"… by {', '.join(instead)}"
-        if said == ["the line above"]:  # So / Hence / Thus / Therefore
+        others = " and ".join(instead)
+        if said == ["the line above"]:  # So / Hence / Thus / Therefore / In particular / That is
             claim = f"'{opener}' says this line follows from the line above"
-            fix = (f"Cite what it uses ({cite}), or write 'Then' instead of '{opener}'." if instead else
+            fix = (f"Write 'Then' instead of '{opener}', or cite what it uses (… by {others})." if instead else
                    f"Write 'Then' instead of '{opener}': it doesn't need the line above.")
         else:
             claim = f"this line gives {what} as its reason"
-            fix = (f"Cite {' and '.join(instead)} instead ({cite}), or drop the reason." if instead else
+            fix = (f"If {what} alone isn't enough, cite the other line too (… by {what} and {others}); "
+                   f"if it plays no part, cite {others} instead or drop it." if instead else
                    "Drop the reason: the line holds without it.")
-        detail = (f"Why ⚠: {claim}, but Lean's proof doesn't use {what}: {how}. The line is true and the "
-                  f"claim is still proved — only the stated reason doesn't match the proof. {fix}")
+        rests = f"rests on {others}" if instead else "needs no line at all (" + how.removeprefix("it ") + ")"
+        detail = (f"Why ⚠: {claim}, but the proof Lean found {rests}, and qed found no proof that goes through "
+                  f"{what}, even with a library search. The line is true and the claim is still proved — only "
+                  f"the stated reason doesn't match. {fix}")
         if not self.strict:
             detail += " (Under # qed: strict this is an error.)"
-        return f"true, but not because of {what}: {how}", detail
+        detail += f" If you're sure {what} is the reason, :report sends this case to qed's issues."
+        return f"true, but Lean's proof doesn't rest on {what}: {how}", detail
 
     def _reason_check(self, s: A.Sentence, st: State, report: str | None, groups, tac: str,
                       before, ps_before) -> tuple[str, str, str] | None:
@@ -1250,6 +1257,11 @@ class PaperProver:
                                                                                     for a in deriving])
                 if tac is not None:
                     break
+            lines = [c for c in cites if re.fullmatch(r"[\w']+", c)]
+            if tac is None and s.reason is not None and lines:  # a step from what's cited, by a library lemma
+                search = f"have {name} : {plean} := by (set_option maxHeartbeats 100000 in exact? using {', '.join(lines)})"
+                tac, resp, errs = self._send([search], st)
+                tac = _found(tac, resp) if tac is not None else None
             if tac is None and st.after_gap:
                 return self._provisional(s, st, name, f"have {name} : {plean} := by sorry", before, ps_before)
             if tac is None:
@@ -1803,6 +1815,18 @@ EQUIV = ("first | (push_neg; rfl) | (push_neg; exact Iff.rfl) | (simp only [not_
 def _raw_target(goal: str) -> str:
     """The ⊢ part of a goal exactly as Lean printed it (to send back to Lean)."""
     return next((line[1:].strip() for line in reversed(goal.strip().splitlines()) if line.startswith("⊢")), "")
+
+
+def _found(tac: str, resp: dict) -> str:
+    """A step that ran a library search, with the search replaced by what it found (fast to replay)."""
+    if "exact?" not in tac:
+        return tac
+    found = next((m.split("Try this:", 1)[1].strip() for m in infos_of(resp) + warnings_of(resp)
+                  if "Try this:" in m), None)
+    if found is None:
+        return tac
+    found = found.removeprefix("[apply] ").strip()
+    return re.sub(r"\(set_option maxHeartbeats 100000 in exact\? using [^)]*\)", f"({found})", tac)
 
 
 def _wrap_uses(tac: str, spec: str) -> str:

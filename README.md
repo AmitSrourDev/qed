@@ -74,6 +74,7 @@ qed suggest myproofs.qed --line 7              # the goal at a line and what Lea
 qed outline myproofs.qed --line 5              # the outline of the claim on line 5
 qed format myproofs.qed --write                # line up the `by …` reasons
 qed config                                     # ~/.qed/config.toml: aliases, default notation
+qed report myproofs.qed --line 7               # qed got line 7 wrong? a pre-filled issue (:report in the editor)
 ```
 
 Lean loads once per session (a few seconds). After that each line answers in

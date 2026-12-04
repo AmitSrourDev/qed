@@ -94,6 +94,13 @@ elab "qed_uses " spec:str " => " t:tacticSeq : tactic => do
       let pf ← instantiateMVars (mkMVar g)
       return !pf.hasSorry && ((← Core.getMessageLog).hasErrors == before)
     catch _ => return false
+  -- a line true by reflexivity (x = x, True) says nothing, so nothing can rest on it
+  let vacuous (t : Expr) : MetaM Bool := goal.withContext do
+    let t ← whnfR (← instantiateMVars t)
+    if t.isConstOf ``True then return true
+    match t.eq? with
+    | some (_, l, r) => withReducible (isDefEq l r)
+    | none => return false
   let mut unused : Array String := #[]
   for group in spec.getString.splitOn ";" do
     let names := (group.splitOn ",").filter (· ≠ "")
@@ -106,6 +113,7 @@ elab "qed_uses " spec:str " => " t:tacticSeq : tactic => do
         pure (names.any fun n => (lctx.findFromUserName? n.toName).isNone && usedConst n.toName) else do
       let cls ← sameAs facts.toArray
       if !cls.any (pf.containsFVar ·.fvarId) then pure false
+      else if ← facts.allM (vacuous ·.type) then pure false  -- x = x says nothing: no reason
       else pure !(← worksWithout cls)
     unless used do unused := unused.push names.head!
   after.restore

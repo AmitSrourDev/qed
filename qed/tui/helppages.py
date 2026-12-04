@@ -216,7 +216,8 @@ REASONS
   A reason you give is what Lean must use:  …, by (1)   …, by add_pow   …, since 2x = 6.
   So / Hence / Thus / Therefore say "from the line above": Lean must use that line.
   Then says only "this holds". A true line whose reason Lean didn't use is marked
-  ⚠ true, but not because of (1): it follows from (H) — cite that, or drop the reason.
+  ⚠ true, but Lean's proof doesn't rest on (1): it follows from (H) — cite that, or drop the reason.
+  Sure the step follows from (1)?  :report  opens a pre-filled issue for qed's authors.
 
 STRICT MODE
   A line  # qed: strict  in the file: each sentence may use only the line above and

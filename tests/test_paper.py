@@ -488,6 +488,17 @@ Proof.
   Then y = 3.  (1)
   So x > 0.
 ∎
+Claim (vacuous). ∀ x ∈ ℝ: 2x = x + x.
+Proof.
+  Let x ∈ ℝ.
+  Then x = x.  (V)
+  Then 2x = x + x, by (V).
+∎
+Claim (inverse). Let G be a group. Let a, b ∈ G. If a·b = 1, then b = a⁻¹.
+Proof.
+  Suppose a·b = 1.  (G1)
+  Then b = a⁻¹, by (G1).
+∎
 Claim (then). ∀ a, b ∈ ℝ: (a + b)² = a² + 2ab + b².
 Proof.
   Let a, b ∈ ℝ.
@@ -537,10 +548,12 @@ def _line(text: str, start: str) -> int:
 
 @pytest.mark.lean
 @pytest.mark.parametrize("sentence, flagged", [
-    ("Then x + 0 = x, by add_pow.", "not because of add_pow: it holds on its own"),
-    ("Then y > 0, by (1).", "not because of (1): it follows from (H)"),
-    ("So (a + b)² = a² + 2ab + b².", "not because of the line above"),
-    ("So x > 0.", "not because of the line above: it follows from (H)"),  # y = 3 only substituted in passing
+    ("Then x + 0 = x, by add_pow.", "doesn't rest on add_pow: it holds on its own"),
+    ("Then y > 0, by (1).", "doesn't rest on (1): it follows from (H)"),
+    ("So (a + b)² = a² + 2ab + b².", "doesn't rest on the line above"),
+    ("So x > 0.", "doesn't rest on the line above: it follows from (H)"),
+    ("Then 2x = x + x, by (V).", "doesn't rest on (V)"),  # x = x says nothing
+    ("Then b = a⁻¹, by (G1).", None),  # no step of qed's own: a library lemma, applied to (G1)  # y = 3 only substituted in passing
     ("Then (a + b)² = a² + 2ab + b².", None),  # Then claims no source
     ("So x = 3.", None),  # rests on 2x = 6, though (H) would do too
     ("So x = 6/2 = 3.", None),
@@ -567,6 +580,6 @@ def test_strict_mode_refuses_a_reason_lean_didnt_use(session):
     report = session.check(text)
     for sentence in ("Then x + 0 = x, by add_pow.", "So (a + b)² = a² + 2ab + b²."):
         res = report.results[_line(text, sentence)]
-        assert res.status == "error" and "not because of" in res.inline
+        assert res.status == "error" and "doesn't rest on" in res.inline
     for name in ("honest so", "so chain", "since", "binomial theorem", "row 4"):
         assert report.results[_line(text, f"Claim ({name})")].status == "done", name

@@ -163,7 +163,7 @@ the proof is for a person to read (the paper tutor is strict): cite every line y
   for what one sentence can skip.
 - **Cite what you use, and only that.** Without a reason a sentence uses the line above;
   arithmetic also sees every known fact, but substitution and "for every" facts need
-  `by (label)`. A reason Lean didn't use is marked `⚠ true, but not because of (1): it
+  `by (label)`. A reason Lean didn't use is marked `⚠ true, but Lean's proof doesn't rest on (1): it
   follows from (H)` (✘ under strict): cite the line it names, or drop the reason. *So /
   Hence / Thus / Therefore* promise the line above is used; write *Then* when it isn't.
 - **The last line of a block states what the block proves**, and cases must cover

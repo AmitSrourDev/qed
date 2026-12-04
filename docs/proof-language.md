@@ -145,7 +145,7 @@ with it — see 5).
 **A reason is what the line rests on.** When a sentence gives a reason (`by (1)`, `by add_pow`,
 `since 2x = 6`), Lean must use it: qed looks at the proof Lean built, and if the sentence is
 true but the proof doesn't use the reason, the line is marked
-`⚠ true, but not because of (1): it follows from (H)` (or `…: it holds on its own`). The
+`⚠ true, but Lean's proof doesn't rest on (1): it follows from (H)` (or `…: it holds on its own`). The
 same goes for *so, hence, thus, therefore*, which say "from the line above": the line above
 must be used. *Then* claims no source, so `Then (a + b)² = a² + 2ab + b².` after an unrelated
 line is fine, while `So …` there is marked. A cited line counts when Lean's proof uses it
@@ -157,7 +157,13 @@ through the reason — cancelling, rewriting with it, using only it — so `So T
 after `T(0) = T(0) + T(0)  (1)` is accepted even though Lean knows T(0) = 0 directly. The
 mark is yellow, between ✔ and ✘, and with the cursor on the line the insight pane says why
 (`qed check` prints it under the line). The claim itself is still proved (its ∎ stands):
-the mark is about the write-up, never about whether the mathematics is right. `Space =` (or `:format`) lines the reasons up in a column, as in a
+the mark is about the write-up, never about whether the mathematics is right.
+
+The check can be wrong in one direction: a step that really does follow from your reason,
+in a way neither qed's steps nor Lean's library search find, is still marked. If you're
+sure, `:report` (or `qed report FILE --line N`) opens a pre-filled GitHub issue with the
+line, what qed said and the claim, so the step can be taught to qed. Nothing is sent until
+you press Submit. `Space =` (or `:format`) lines the reasons up in a column, as in a
 two-column proof.
 
 ## 5. What "then" may skip
@@ -211,7 +217,7 @@ mathematics goes. Lean checks the outline at once (only the gaps are open).
 | `∎ verified by Lean` | on the claim and on ∎: the kernel checked the whole proof |
 | `⚠ … your part: still to show …` | an open gap |
 | `⚠ accepted for now — it should follow once the … above is filled` | a line right after a gap |
-| `⚠ true, but not because of (1): it follows from (H)` | the sentence holds, but not for the reason it gives (4): cite what it uses, or drop the reason; in strict mode this is ✘ |
+| `⚠ true, but Lean's proof doesn't rest on (1): it follows from (H)` | the sentence holds, but not for the reason it gives (4): cite what it uses, or drop the reason; in strict mode this is ✘ |
 | `✘ I can't see why this follows from …` | the step is too big: add a line, or a reason |
 | `✘ This is false here: Lean proved the opposite …` | the sentence is wrong |
 | `✘ There is nothing to let / suppose here …` | the opener doesn't fit what's left to show (the goal pane says what fits) |

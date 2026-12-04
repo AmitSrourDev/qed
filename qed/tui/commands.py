@@ -121,6 +121,21 @@ def _check(ui: "QedApp", arg: str, force: bool) -> None:
     ui.say("checking again")
 
 
+def _report(ui: "QedApp", arg: str, force: bool) -> None:
+    """Open a pre-filled GitHub issue about the line under the cursor (nothing is sent until Submit)."""
+    from ..report import issue_url, open_issue
+
+    res, row = ui.cursor_result()
+    row = ui.buffer.document.cursor_position_row if row is None else row
+    strict = bool(getattr(getattr(ui, "session", None), "strict", False))
+    url = issue_url(ui.buffer.text, row, res.inline if res else "", res.detail if res else "", strict)
+    if open_issue(url):
+        ui.say(f"opened a pre-filled issue about line {row + 1} in your browser: read it, add why qed is "
+               "wrong here, and press Submit (nothing is sent before that)")
+    else:
+        ui.say(f"no browser here. The pre-filled issue about line {row + 1}:\n{url}")
+
+
 def _lean(ui: "QedApp", arg: str, force: bool) -> None:
     ui.show_lean = not ui.show_lean
 
@@ -205,6 +220,10 @@ COMMANDS: list[Command] = [
             detail="Sentences on the left, reasons on the right, like a two-column proof."),
     Command(("lean",), "", "show or hide the Lean pane", _lean, keys="Space t"),
     Command(("restart",), "", "restart Lean (if it got stuck)", _restart),
+    Command(("report",), "", "tell qed's authors it got this line wrong: opens a pre-filled GitHub issue", _report,
+            detail="For a line qed flags or refuses although the step is right on paper. The issue holds the line, "
+                   "what qed said, the claim, and your qed version; it opens in your browser, and nothing is sent "
+                   "until you press Submit."),
 ]
 BY_NAME = {name: c for c in COMMANDS for name in c.names}
 

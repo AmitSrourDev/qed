@@ -51,6 +51,7 @@ Type `:` and a command; `Tab` completes. Every command is also a page in `:help`
 | `:format` (`:align`) | line up the `by …` reasons of every proof in a column | `Space =` |
 | `:lean` | show or hide the Lean pane | `Space t` |
 | `:restart` | restart Lean (if it got stuck) |  |
+| `:report` | tell qed's authors it got this line wrong: opens a pre-filled GitHub issue |  |
 <!-- commands:end -->
 
 ## Help

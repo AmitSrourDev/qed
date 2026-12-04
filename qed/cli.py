@@ -173,6 +173,34 @@ def cmd_tutor(args: argparse.Namespace) -> int:
     return run(tutor_chapter(args.chapter, reset=args.reset, paper=args.paper))
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    """Check the file, then open a pre-filled GitHub issue about one line (nothing is sent until Submit)."""
+    from .engine.repl import LeanRepl, ReplError
+    from .engine.session import Session
+    from .report import issue_url, open_issue
+
+    text = Path(args.file).read_text()
+    line = args.line - 1
+    if not 0 <= line < len(text.splitlines()):
+        print(f"qed: {args.file} has no line {args.line}", file=sys.stderr)
+        return 2
+    repl = LeanRepl()
+    try:
+        repl.start()
+    except ReplError as e:
+        print(f"qed: {e}", file=sys.stderr)
+        return 2
+    session = Session(repl)
+    res = session.check(text).results.get(line)
+    url = issue_url(text, line, res.inline if res else "", res.detail if res else "", session.strict)
+    print(f"line {args.line}: {res.inline if res else '(no verdict)'}")
+    if not args.no_open and open_issue(url):
+        print("opened a pre-filled issue in your browser: add why qed is wrong here, then press Submit")
+    else:
+        print(url)
+    return 0
+
+
 def cmd_setup(args: argparse.Namespace) -> int:
     from . import lean_setup
 
@@ -229,7 +257,7 @@ def cmd_format(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    commands = {"check", "translate", "eval", "tutor", "config", "suggest", "outline", "format", "setup"}
+    commands = {"check", "translate", "eval", "tutor", "config", "suggest", "outline", "format", "setup", "report"}
     if not argv or (argv[0] not in commands and not argv[0].startswith("-")):
         argv = ["edit", *argv]
     p = argparse.ArgumentParser(prog="qed", description="Math proofs with calculator muscle memory, checked by Lean 4.")
@@ -271,6 +299,11 @@ def main(argv: list[str] | None = None) -> int:
     fm.add_argument("file")
     fm.add_argument("--write", action="store_true", help="rewrite the file (default: print)")
     fm.set_defaults(fn=cmd_format)
+    rp = sub.add_parser("report", help="qed got a line wrong? open a pre-filled GitHub issue about it")
+    rp.add_argument("file")
+    rp.add_argument("--line", type=int, required=True, help="the line qed got wrong")
+    rp.add_argument("--no-open", action="store_true", help="print the link instead of opening a browser")
+    rp.set_defaults(fn=cmd_report)
     su = sub.add_parser("setup", help="install Lean + Mathlib for qed (once, ~6 GB)")
     su.add_argument("-y", "--yes", action="store_true", help="install elan without asking")
     su.set_defaults(fn=cmd_setup)
