@@ -481,6 +481,13 @@ Proof.
   Then a² ≥ 0.
   So (a + b)² = a² + 2ab + b².
 ∎
+Claim (passing). ∀ x, y ∈ ℝ, if x > 1 and y = 3 then x > 0.
+Proof.
+  Let x, y ∈ ℝ.
+  Suppose x > 1 and y = 3.  (H)
+  Then y = 3.  (1)
+  So x > 0.
+∎
 Claim (then). ∀ a, b ∈ ℝ: (a + b)² = a² + 2ab + b².
 Proof.
   Let a, b ∈ ℝ.
@@ -533,6 +540,7 @@ def _line(text: str, start: str) -> int:
     ("Then x + 0 = x, by add_pow.", "not because of add_pow: it holds on its own"),
     ("Then y > 0, by (1).", "not because of (1): it follows from (H)"),
     ("So (a + b)² = a² + 2ab + b².", "not because of the line above"),
+    ("So x > 0.", "not because of the line above: it follows from (H)"),  # y = 3 only substituted in passing
     ("Then (a + b)² = a² + 2ab + b².", None),  # Then claims no source
     ("So x = 3.", None),  # rests on 2x = 6, though (H) would do too
     ("So x = 6/2 = 3.", None),
@@ -546,6 +554,7 @@ def test_a_reason_is_what_the_line_rests_on(session, sentence, flagged):
     res = report.results[_line(REASONS, sentence)]
     if flagged:
         assert res.status == "warn" and flagged in res.inline, res.inline
+        assert res.detail.startswith("Why ⚠") and "still proved" in res.detail  # says why, and that the maths holds
     else:
         assert res.status == "ok", res.inline
     assert all(report.results[_line(REASONS, f"Claim ({n})")].status == "done"

@@ -48,14 +48,17 @@ private partial def qedLive (e : Expr) : Expr :=
       else none
 
 open Lean Elab Tactic Meta in
-/-- `qed_uses "H,H₁;add_pow" => tac` runs `tac`, then insists that the proof it built uses a name
-from every `;`-separated group (a hypothesis or a library fact). This is how qed checks that the
-reason a sentence gives is the reason Lean used, not just something true nearby. On failure the
-error lists the hypotheses the proof did use: `qed_uses: unused H₁ | used: l5 h`. -/
+/-- `qed_uses "H,H₁;add_pow" => tac` runs `tac`, then insists that the proof it built rests on a
+name from every `;`-separated group (a hypothesis or a library fact): the proof uses it, and for a
+hypothesis, the same step fails without it. This is how qed checks that the reason a sentence
+gives is the reason Lean used, not just something true nearby. On failure the error lists the
+other hypotheses the proof used: `qed_uses: unused H₁ | used: l5 h`. -/
 elab "qed_uses " spec:str " => " t:tacticSeq : tactic => do
   let goal ← getMainGoal
   let lctx := (← goal.getDecl).lctx
+  let before ← saveState
   evalTactic t
+  let after ← saveState
   let pf := qedLive (← instantiateMVars (mkMVar goal))
   let consts ← qedConsts pf
   let usedConst (n : Name) : Bool := Id.run do
@@ -65,25 +68,47 @@ elab "qed_uses " spec:str " => " t:tacticSeq : tactic => do
       if consts.contains m || consts.toList.any (m.isSuffixOf ·) then return true
       m := m.getPrefix
     return false
-  -- H counts as used when the proof uses H, or a line that says the same as H
+  -- a cited line stands for itself and every line that says the same thing
   -- (since 2x = 6, when line 5 already says 2x = 6)
-  let usedFact (d : LocalDecl) : MetaM Bool := goal.withContext do
+  let sameAs (ds : Array LocalDecl) : MetaM (Array LocalDecl) := goal.withContext do
+    let mut out := #[]
     for d' in lctx do
-      if d'.isImplementationDetail || !pf.containsFVar d'.fvarId then continue
-      if d'.fvarId == d.fvarId then return true
-      if (← isProp d'.type) && (← withReducible (isDefEq d'.type d.type)) then return true
-    return false
+      if d'.isImplementationDetail || !(← isProp d'.type) then continue
+      if ← ds.anyM (fun d => withReducible (isDefEq d'.type d.type)) then out := out.push d'
+    return out
+  -- the step without those lines: each becomes `name : True`, so a step that merely mentions
+  -- the name still runs. If it succeeds, the lines were touched in passing (subst_vars
+  -- substitutes y = 3 everywhere), not rested on.
+  let worksWithout (ds : Array LocalDecl) : TacticM Bool := do
+    before.restore
+    try
+      let mut g ← getMainGoal
+      g ← g.tryClearMany (ds.map (·.fvarId))
+      for d in ds do
+        let (_, g') ← (← g.assert d.userName (mkConst ``True) (mkConst ``True.intro)).intro1P
+        g := g'
+      setGoals [g]
+      let before := (← Core.getMessageLog).hasErrors
+      Term.withoutErrToSorry (withoutRecover (evalTactic t))
+      -- an inner `by` that fails is logged and replaced by sorry, not thrown: that is failing too
+      let pf ← instantiateMVars (mkMVar g)
+      return !pf.hasSorry && ((← Core.getMessageLog).hasErrors == before)
+    catch _ => return false
   let mut unused : Array String := #[]
   for group in spec.getString.splitOn ";" do
     let names := (group.splitOn ",").filter (· ≠ "")
     if names.isEmpty then continue
-    let mut used := false
-    for n in names do
-      used ← match lctx.findFromUserName? n.toName with
-        | some d => usedFact d
-        | none => pure (usedConst n.toName)
-      if used then break
+    let facts ← names.filterMapM fun n => do  -- lines of the proof; a letter like ε is no reason
+      match lctx.findFromUserName? n.toName with
+      | some d => return if ← goal.withContext (isProp d.type) then some d else none
+      | none => return none
+    let used ← if facts.isEmpty then
+        pure (names.any fun n => (lctx.findFromUserName? n.toName).isNone && usedConst n.toName) else do
+      let cls ← sameAs facts.toArray
+      if !cls.any (pf.containsFVar ·.fvarId) then pure false
+      else pure !(← worksWithout cls)
     unless used do unused := unused.push names.head!
+  after.restore
   unless unused.isEmpty do
     let used := lctx.foldl (init := #[]) fun acc d =>
       if !d.isImplementationDetail && pf.containsFVar d.fvarId then acc.push d.userName.toString else acc
@@ -91,4 +116,6 @@ elab "qed_uses " spec:str " => " t:tacticSeq : tactic => do
       match lctx.findFromUserName? n.toName with
       | some d => return (← isProp d.type)
       | none => return false
+    let mine := spec.getString.splitOn ";" |>.flatMap (·.splitOn ",")
+    let props := props.filter (!mine.contains ·)
     throwError "qed_uses: unused {" ".intercalate unused.toList} | used: {" ".intercalate props.toList}"

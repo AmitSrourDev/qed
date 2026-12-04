@@ -45,8 +45,8 @@ def cmd_check(args: argparse.Namespace) -> int:
             continue
         pad = " " * max(2, width - len(src))
         print(f"{num} {src}{pad}{color(res.inline, res.status, tty)}")
-        if res.status == "error" and res.detail and res.detail not in res.inline:
-            print(f"      {color('→ ' + res.detail, 'error', tty)}")
+        if res.status in ("error", "warn") and res.detail and res.detail not in res.inline:
+            print(f"      {color('→ ' + res.detail, res.status, tty)}")
         if args.raw and res.raw:
             for raw_line in res.raw.splitlines()[:8]:
                 print(f"      {color('lean: ' + raw_line, 'dim', tty)}")

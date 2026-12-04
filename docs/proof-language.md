@@ -148,12 +148,16 @@ true but the proof doesn't use the reason, the line is marked
 `⚠ true, but not because of (1): it follows from (H)` (or `…: it holds on its own`). The
 same goes for *so, hence, thus, therefore*, which say "from the line above": the line above
 must be used. *Then* claims no source, so `Then (a + b)² = a² + 2ab + b².` after an unrelated
-line is fine, while `So …` there is marked. A cited line counts as used when Lean used it or
-a line saying the same thing, and a library fact counts in any namespace (`by mul_assoc`
-covers `Matrix.mul_assoc`). Before marking a line, qed looks for a proof that does go
+line is fine, while `So …` there is marked. A cited line counts when Lean's proof uses it
+*and the same step fails without it* — a step like `subst_vars` that substitutes y = 3
+everywhere touches a line without resting on it. A line saying the same thing counts as the
+cited one, and a library fact counts in any namespace (`by mul_assoc` covers
+`Matrix.mul_assoc`). Before marking a line, qed looks for a proof that does go
 through the reason — cancelling, rewriting with it, using only it — so `So T(0) = 0, by (1).`
 after `T(0) = T(0) + T(0)  (1)` is accepted even though Lean knows T(0) = 0 directly. The
-claim itself is still proved (its ∎ stands); the mark is about the write-up. `Space =` (or `:format`) lines the reasons up in a column, as in a
+mark is yellow, between ✔ and ✘, and with the cursor on the line the insight pane says why
+(`qed check` prints it under the line). The claim itself is still proved (its ∎ stands):
+the mark is about the write-up, never about whether the mathematics is right. `Space =` (or `:format`) lines the reasons up in a column, as in a
 two-column proof.
 
 ## 5. What "then" may skip
